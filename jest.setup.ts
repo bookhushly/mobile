@@ -52,3 +52,13 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
+// react-native-maps registers a TurboModule on import; tests draw plain views in its place.
+jest.mock('react-native-maps', () => {
+  const { createElement } = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  const MapView = (props: object) => createElement(View, { testID: 'map-view', ...props });
+  const Marker = (props: object) => createElement(View, { testID: 'map-marker', ...props });
+  return { __esModule: true, default: MapView, Marker };
+});
+// expo-location: the geocoder answers nothing unless a test says otherwise.
+jest.mock('expo-location', () => ({ geocodeAsync: jest.fn(() => Promise.resolve([])) }));

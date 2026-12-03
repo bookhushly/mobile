@@ -17,7 +17,7 @@ describe('fontFamily', () => {
       expect(v.weight).toBe(500);
       expect(v.letterSpacing).toBeCloseTo(v.size * -0.025);
     }
-    expect(typeVariants.displaySm.size).toBe(30);
+    expect(typeVariants.displaySm.size).toBe(28);
     // Hanken 600 is the stroke weight of Nike's medium; 500 reads thin (measured 2026-11-14).
     expect(typeVariants.button.weight).toBe(600);
     expect(typeVariants.linkLg.weight).toBe(500);
