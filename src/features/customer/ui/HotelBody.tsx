@@ -3,10 +3,9 @@ import { View } from 'react-native';
 
 import type { HotelListing } from '@/features/customer/api/listingDetailDb';
 import { roomTypeFrom } from '@/features/customer/domain/discover';
-import { defaultBeds, hotelFacts } from '@/features/customer/domain/listingDetail';
+import { defaultBeds } from '@/features/customer/domain/listingDetail';
 import { clockLabel } from '@/features/customer/domain/myBookings';
 import { plainText } from '@/features/customer/domain/plainText';
-import { amenityIcon } from '@/features/customer/ui/amenityIcon';
 import { AmenityList } from '@/features/customer/ui/AmenityList';
 import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { IconRow } from '@/features/customer/ui/IconRow';
@@ -28,10 +27,9 @@ const at = (word: string, t: string | null) => {
   return c === null ? '' : `${word} ${c}`;
 };
 
-// Spec §3 hotel: facts (breakfast, power, transfer), amenities, room types, times, policies.
+// Spec §3 hotel: amenities (the facts — breakfast, power, transfer — are chips in the overview), room types, times, policies.
 export function HotelBody({ listing, onShowAmenities, onRoomsAt, onSelectRoom }: Props) {
   const { hotel: h, roomTypes, rates } = listing;
-  const facts = hotelFacts(h);
   const prices = roomTypes
     .map((t) => roomTypeFrom(t, rates))
     .filter((p): p is number => p !== null);
@@ -43,13 +41,6 @@ export function HotelBody({ listing, onShowAmenities, onRoomsAt, onSelectRoom }:
     .join('\n\n');
   return (
     <>
-      {facts.length > 0 ? (
-        <DetailSection label="Highlights" testID="hotel-facts">
-          {facts.map((f) => (
-            <IconRow key={f} icon={amenityIcon(f)} title={f} />
-          ))}
-        </DetailSection>
-      ) : null}
       {h.amenities.length > 0 ? (
         <DetailSection label="Amenities">
           <AmenityList amenities={h.amenities} onShowAll={onShowAmenities} testID="amenities" />

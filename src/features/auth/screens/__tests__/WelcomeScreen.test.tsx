@@ -66,10 +66,10 @@ it('anchors the fade to the text so large text stays on it', async () => {
   expect(content.getByRole('header')).toBeTruthy();
 });
 
-it('keeps the headline-to-subline jump at 1.5 (30 and 20)', async () => {
+it('keeps the headline clearly above the subline (28 and 18, 2026-12-03)', async () => {
   await render(<WelcomeScreen {...props()} />);
-  expect(screen.getByRole('header')).toHaveStyle({ fontSize: 30 });
-  expect(screen.getByText('Find it, book it, pay in naira.')).toHaveStyle({ fontSize: 20 });
+  expect(screen.getByRole('header')).toHaveStyle({ fontSize: 28 });
+  expect(screen.getByText('Find it, book it, pay in naira.')).toHaveStyle({ fontSize: 18 });
 });
 
 it('makes Sign in a visibly outlined button', async () => {

@@ -2,7 +2,7 @@ import { View } from 'react-native';
 
 import { amenityIcon } from '@/features/customer/ui/amenityIcon';
 import { space, typeVariants } from '@/shared/theme';
-import { Button, Icon, Text } from '@/shared/ui';
+import { Button, Divider, Icon, Text } from '@/shared/ui';
 
 /** How many amenities show before "All amenities". */
 export const AMENITIES_SHOWN = 6;
@@ -15,9 +15,9 @@ type Props = {
 };
 
 /** Expedia's "About this property": each amenity with its own icon, two to a row. */
-export function AmenityLines({ items }: { items: readonly string[] }) {
+function AmenityLines({ items }: { items: readonly string[] }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s4 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s6 }}>
       {items.map((a) => (
         <View
           key={a}
@@ -36,6 +36,36 @@ export function AmenityLines({ items }: { items: readonly string[] }) {
           <Text variant="body" style={{ flex: 1 }}>
             {a}
           </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The "All amenities" sheet (Airbnb's "What this place offers", owner 2026-12-03: the two-column
+ * grid read as one crowded block there): one amenity per row, the icon beside its name, a hairline
+ * between rows.
+ */
+export function AmenityRows({ items }: { items: readonly string[] }) {
+  return (
+    <View testID="amenity-rows">
+      {items.map((a, i) => (
+        <View key={a}>
+          {i > 0 ? <Divider /> : null}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.s5,
+              paddingVertical: space.s6,
+            }}
+          >
+            <Icon as={amenityIcon(a)} size="md" />
+            <Text variant="body" style={{ flex: 1 }}>
+              {a}
+            </Text>
+          </View>
         </View>
       ))}
     </View>

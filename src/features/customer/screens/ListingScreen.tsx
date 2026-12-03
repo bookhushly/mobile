@@ -1,4 +1,4 @@
-import { ArrowLeft, MapPin } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { View, type ScrollView } from 'react-native';
 
@@ -7,6 +7,7 @@ import { plainText } from '@/features/customer/domain/plainText';
 import {
   apartmentSpecs,
   eventDateLine,
+  hotelFacts,
   stayKindLine,
 } from '@/features/customer/domain/listingDetail';
 import { minuteOf } from '@/features/customer/domain/listingCard';
@@ -16,7 +17,7 @@ import { useSaved } from '@/features/customer/hooks/useSaved';
 import { useSavedNotices } from '@/features/customer/hooks/useSavedNotices';
 import { useWebNote } from '@/features/customer/hooks/useWebNote';
 import { ListingNotFound } from '@/features/customer/screens/ListingNotFound';
-import { AmenityLines } from '@/features/customer/ui/AmenityList';
+import { AmenityRows } from '@/features/customer/ui/AmenityList';
 import { ApartmentBody } from '@/features/customer/ui/ApartmentBody';
 import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { loadFailedMessage } from '@/features/customer/ui/discoverLabels';
@@ -25,7 +26,6 @@ import { EventHero } from '@/features/customer/ui/EventHero';
 import { Gallery } from '@/features/customer/ui/Gallery';
 import { GalleryViewer } from '@/features/customer/ui/GalleryViewer';
 import { HotelBody } from '@/features/customer/ui/HotelBody';
-import { IconRow } from '@/features/customer/ui/IconRow';
 import { openMaps, openWeb } from '@/features/customer/ui/links';
 import { ListingActions, shareListing } from '@/features/customer/ui/ListingActions';
 import { ListingFooter, WEB_NOTE } from '@/features/customer/ui/ListingFooter';
@@ -39,13 +39,23 @@ import {
 } from '@/features/customer/ui/ReviewsSection';
 import { SavedBanner, savedBannerShown } from '@/features/customer/ui/SavedBanner';
 import { SHEET_OVERLAP, StayOverview } from '@/features/customer/ui/StayOverview';
+import { WhereSection } from '@/features/customer/ui/WhereSection';
 import { clock } from '@/shared/api/instance';
 import {
   CHECKOUT_EVENTS_ENABLED,
   CHECKOUT_PAYMENTS_ENABLED,
   CHECKOUT_STAYS_ENABLED,
 } from '@/shared/config/features';
-import { Banner, ErrorState, Header, IconButton, Screen, Sheet, SkeletonRows } from '@/shared/ui';
+import {
+  Banner,
+  ErrorState,
+  Header,
+  IconButton,
+  Screen,
+  Sheet,
+  SkeletonRows,
+  useMotionTier,
+} from '@/shared/ui';
 
 const KIND_WORD: Record<ListingKind, string> = {
   hotel: 'Hotel',
@@ -97,6 +107,9 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   const [noteOpen, setNoteOpen] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const roomsY = useRef<number | null>(null);
+  const reviewsY = useRef<number | null>(null);
+  // Jumps within the page animate unless motion is off (UX review, 2026-12-03).
+  const animated = useMotionTier() !== 'none';
   const close = () => {
     setOpen(null);
   };
@@ -164,8 +177,8 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     if (checkout) {
       if (kind === 'hotel') {
         // Rooms not laid out yet: they sit near the end of the page.
-        if (roomsY.current !== null) scroll.current?.scrollTo({ y: roomsY.current });
-        else scroll.current?.scrollToEnd();
+        if (roomsY.current !== null) scroll.current?.scrollTo({ y: roomsY.current, animated });
+        else scroll.current?.scrollToEnd({ animated });
         return;
       }
       onCheckout({ kind, listingId: id });
@@ -221,17 +234,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
 
   const where =
     stay !== null && s.mapQuery !== null ? (
-      <DetailSection label="Where you’ll be" testID="listing-where">
-        <IconRow
-          icon={MapPin}
-          title={s.area ?? s.mapQuery}
-          subtitle="Open in Maps"
-          accessibilityLabel={`${s.area ?? s.mapQuery}, open in Maps`}
-          onPress={() => {
-            if (s.mapQuery !== null) openMaps(s.mapQuery);
-          }}
-        />
-      </DetailSection>
+      <WhereSection place={s.area ?? s.mapQuery} query={s.mapQuery} />
     ) : null;
   const openPhoto = (index: number) => {
     setOpen({ to: 'photos', index });
@@ -279,13 +282,29 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
           />
           <StayOverview
             title={s.title}
-            kindLine={stayKindLine(
+            kindWord={stayKindLine(
               kind === 'hotel' ? 'hotel' : 'apartment',
               'apartment' in data ? data.apartment.apartment_type : null,
-              s.area,
+              null,
             )}
+            place={s.area ?? s.mapQuery}
             specs={'apartment' in data ? apartmentSpecs(data.apartment) : null}
             rating={s.rating}
+            highlights={'hotel' in data ? hotelFacts(data.hotel) : []}
+            onOpenMap={
+              s.mapQuery !== null
+                ? () => {
+                    if (s.mapQuery !== null) openMaps(s.mapQuery);
+                  }
+                : undefined
+            }
+            onOpenReviews={() => {
+              // Reviews on the page: scroll to them; none shown there (still loading, failed or
+              // empty): the full list in its sheet, so the tap is never silent.
+              if (reviews.reviews.length > 0 && reviewsY.current !== null)
+                scroll.current?.scrollTo({ y: reviewsY.current, animated });
+              else setOpen({ to: 'reviews' });
+            }}
           />
         </>
       )}
@@ -334,21 +353,28 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
         </>
       ) : null}
       {where}
-      {stay !== null ? (
-        <ReviewsSection
-          reviews={reviews}
-          rating={s.rating}
-          onSeeAll={() => {
-            setOpen({ to: 'reviews' });
+      {/* Same rule as ReviewsSection's own: nothing to show, no wrapper (no stray gap). */}
+      {stay !== null && (reviews.loading || reviews.failed || reviews.reviews.length > 0) ? (
+        <View
+          onLayout={(e) => {
+            reviewsY.current = e.nativeEvent.layout.y;
           }}
-        />
+        >
+          <ReviewsSection
+            reviews={reviews}
+            rating={s.rating}
+            onSeeAll={() => {
+              setOpen({ to: 'reviews' });
+            }}
+          />
+        </View>
       ) : null}
       {open?.to === 'photos' ? (
         <GalleryViewer title={s.title} images={s.images} startIndex={open.index} onClose={close} />
       ) : null}
       {open?.to === 'amenities' ? (
         <Sheet visible title="All amenities" onClose={close} scroll>
-          <AmenityLines items={s.amenities} />
+          <AmenityRows items={s.amenities} />
         </Sheet>
       ) : null}
       {open?.to === 'reviews' && stay !== null ? (

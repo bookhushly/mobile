@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import { typeVariants } from '@/shared/theme';
 import { DensityProvider } from '@/shared/ui/DensityProvider';
 import { Input } from '@/shared/ui/Input';
 import { PinField } from '@/shared/ui/PinField';
@@ -53,9 +54,10 @@ afterEach(() => {
 it('grows with Dynamic Type so the title never sits on the value (design review)', async () => {
   atTextScale(1.6);
   await render(<Input label="Approver" value="" onChangeText={jest.fn()} />);
-  // 8 + 22×1.6 − 4 above the text, 28×1.6 for it, 4 below: taller than the 60 default.
+  // 8 + title×1.6 − 4 above the text, value×1.6 for it, 4 below: taller than the 60 default.
   expect(screen.getByLabelText('Approver')).toHaveStyle({
-    minHeight: 8 + 22 * 1.6 - 4 + 28 * 1.6 + 4,
+    minHeight:
+      8 + typeVariants.caption.lineHeight * 1.6 - 4 + typeVariants.body.lineHeight * 1.6 + 4,
   });
 });
 

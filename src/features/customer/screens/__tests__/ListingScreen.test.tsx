@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
-import { Platform, ScrollView, Share } from 'react-native';
+import { Linking, Platform, ScrollView, Share } from 'react-native';
 
 import type { ApartmentListing, HotelListing } from '@/features/customer/api/listingDetailDb';
 import { useListing } from '@/features/customer/hooks/useListing';
@@ -27,6 +27,10 @@ jest.mock('@/features/customer/hooks/useListing', () => ({
 }));
 jest.mock('@/features/customer/hooks/useSaved', () => ({ useSaved: jest.fn() }));
 jest.mock('@/features/customer/hooks/useReviews', () => ({ useReviews: jest.fn() }));
+// The map is iOS-only and geocodes on the device; these tests take the address-row fallback.
+jest.mock('@/features/customer/hooks/useGeocode', () => ({
+  useGeocode: () => ({ point: null, pending: false }),
+}));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 // Off unless a test turns one on: the 4b hand-off tests run with every switch off.
 const mockSwitches = { stays: false, events: false, payments: false };
@@ -365,12 +369,26 @@ describe('hotel', () => {
       expect(call).toEqual(['hotel', ID, 10, { enabled: true }]);
   });
 
+  it('leads with the kind, the name, the place (opens Maps), the score and highlight chips (pick A)', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    show(HOTEL);
+    await render(<ListingScreen kind="hotel" {...props} />);
+    expect(screen.getByTestId('listing-kind')).toHaveTextContent('Hotel');
+    expect(within(screen.getByTestId('listing-place')).getByText('Ikeja, Lagos')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rated 4.6 out of 5, 5 reviews' })).toBeTruthy();
+    expect(
+      within(screen.getByTestId('listing-highlights')).getByText('Breakfast included'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('listing-place'));
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('12%20Marina%20Rd'));
+  });
+
   it('reads the description right after the overview, before the rooms (U3)', async () => {
     show(HOTEL);
     await render(<ListingScreen kind="hotel" {...props} />);
     const text = allText();
     expect(text.indexOf('"About"')).toBeGreaterThan(-1);
-    expect(text.indexOf('"About"')).toBeLessThan(text.indexOf('"Highlights"'));
+    expect(text.indexOf('"About"')).toBeLessThan(text.indexOf('"Amenities"'));
     expect(text.indexOf('"About"')).toBeLessThan(text.indexOf('"Rooms"'));
   });
 
@@ -397,16 +415,23 @@ describe('hotel', () => {
     expect(
       screen.getByTestId('gallery-counter', { includeHiddenElements: true }),
     ).toHaveTextContent('1 / 2');
-    // P4: only the first photo mounts with the page; the next follows once the list has measured
-    // its window (on a device, not under Jest).
+    // The next photo peeks at the edge (owner, 2026-12-03), so it mounts with the first (P4: two,
+    // not all).
     expect(screen.getByTestId('gallery-photo-0')).toBeTruthy();
-    expect(screen.queryByTestId('gallery-photo-1')).toBeNull();
+    expect(screen.getByTestId('gallery-photo-1')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Photo 1 of 2, Harbour Suites'));
     expect(screen.getByTestId('viewer-counter')).toHaveTextContent('1/2');
   });
 });
 
 describe('apartment', () => {
+  it('says "No reviews yet" in the overview and shows no highlight chips', async () => {
+    show(APARTMENT);
+    await render(<ListingScreen kind="apartment" {...props} />);
+    expect(screen.getByTestId('listing-rating')).toHaveTextContent('No reviews yet');
+    expect(screen.queryByTestId('listing-highlights')).toBeNull();
+  });
+
   it('shows prices, seasonal rules, minimum stay, deposit and house rules', async () => {
     show(APARTMENT);
     await render(<ListingScreen kind="apartment" {...props} />);

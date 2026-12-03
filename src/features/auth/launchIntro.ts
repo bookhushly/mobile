@@ -14,19 +14,20 @@ export function noteLaunchRoute(route: string): void {
 }
 
 // The opening choreography (owner's pick D, 2026-11-15), shared by the intro (which plays it) and
-// Welcome (which enters as it ends). Milliseconds from the first frame.
+// Welcome (which enters as it ends). Milliseconds from the first frame. Slowed about 1.5x on
+// 2026-12-03 (owner: the entry felt rushed).
 export const INTRO = {
   /** The mark holds still, picking up from the native splash. */
-  hold: 350,
+  hold: 500,
   /** The mark steps left and the name slides out from behind it. */
-  reveal: 420,
+  reveal: 700,
   /** The whole logo holds, long enough to read the name. */
-  nameHold: 380,
+  nameHold: 600,
   /** The logo lifts a little and fades. */
-  markOut: 300,
+  markOut: 420,
   /** The violet layer starts dissolving this long after the logo starts to leave. */
-  layerDelay: 120,
-  layerOut: 480,
+  layerDelay: 160,
+  layerOut: 640,
 } as const;
 
 /** When the logo starts to leave (after the hold, the reveal and the beat on the full logo). */
