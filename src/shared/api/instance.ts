@@ -8,6 +8,7 @@ import { createConnectivity } from '@/shared/lib/connectivity';
 import { plainKv } from '@/shared/platform/storage';
 import { supabase } from '@/shared/supabase/client';
 
+import { useAppGate } from './appGate';
 import { createApiClient } from './client';
 
 export const clock = createClock({ storage: plainKv, now: () => Date.now() });
@@ -28,7 +29,6 @@ AppState.addEventListener('change', (s) => {
 });
 
 const version = Application.nativeApplicationVersion ?? '0.0.0';
-const build = Application.nativeBuildVersion ?? '0';
 
 export const api = createApiClient({
   baseUrl: env.apiBaseUrl,
@@ -44,11 +44,16 @@ export const api = createApiClient({
     return { failure: transient ? ('network' as const) : ('invalid' as const) };
   },
   clock,
-  appVersion: `${version} (${build})`,
+  // Strict x.y.z: the server's 426 gate reads nothing else (web `proxy.js`); the build number
+  // isn't needed by any route.
+  appVersion: version,
   platform: Platform.OS,
   onReach: (reached) => {
     if (reached) connectivity.reached();
     else connectivity.unreachable();
+  },
+  onUpgradeRequired: () => {
+    useAppGate.getState().markUpgradeRequired();
   },
 });
 

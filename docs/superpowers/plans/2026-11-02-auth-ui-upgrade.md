@@ -1,5 +1,7 @@
 # Auth UI upgrade Implementation Plan
 
+**Status (2026-11-29):** implemented, PR #12 (merged 2026-11-17).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the app's fonts with Hanken Grotesk and rebuild the six auth screens as a full-bleed photo welcome with white form sheets sliding over the same photo.

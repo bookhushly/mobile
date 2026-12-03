@@ -57,6 +57,8 @@ export const hotelItem = z.object({
   review_count: num,
   breakfast_offered: text,
   generator_available: text,
+  // Web #245: production test listings carry `is_test` (a missing one is a real listing).
+  is_test: flag.optional(),
 });
 export type HotelItem = z.infer<typeof hotelItem>;
 
@@ -77,6 +79,7 @@ export const apartmentItem = z.object({
   avg_rating: num,
   review_count: num,
   furnished: flag,
+  is_test: flag.optional(),
 });
 export type ApartmentItem = z.infer<typeof apartmentItem>;
 
@@ -92,6 +95,7 @@ export const eventItem = z
     vendor_name: text,
     event_date: text,
     event_time: text,
+    is_test: flag.optional(),
     category_data: z.unknown().default(null),
   })
   .transform(({ category_data: data, ...item }) => ({

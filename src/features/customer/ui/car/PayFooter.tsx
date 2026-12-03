@@ -11,6 +11,8 @@ const PAY_WORDS: Partial<Record<CarPayState['kind'], string>> = {
   notYet:
     'Your payment isn’t confirmed yet. Don’t pay again: this page updates when it is. Check again in a minute.',
   failed: 'The payment didn’t go through and you weren’t charged. You can try again.',
+  refunded:
+    'Your payment arrived after this request had closed, so it’s being refunded to you. Nothing else is needed from you.',
 };
 
 type Props = {
@@ -32,7 +34,7 @@ export function PayFooter({ state, amount, note, onPay, onCheckAgain, cancel }: 
   return (
     <View style={{ gap: space.s3 }}>
       {words === undefined ? null : <Banner tone="neutral" message={words} />}
-      {amount === null || state.kind === 'notYet' ? null : (
+      {amount === null || state.kind === 'notYet' || state.kind === 'refunded' ? null : (
         <View style={{ gap: space.s1 }}>
           <Text variant="title" tabular testID="car-pay-total">
             {formatNaira(amount)}
@@ -44,7 +46,7 @@ export function PayFooter({ state, amount, note, onPay, onCheckAgain, cancel }: 
           )}
         </View>
       )}
-      {state.kind === 'notYet' ? (
+      {state.kind === 'refunded' ? null : state.kind === 'notYet' ? (
         <Button
           label="Check again"
           variant="secondary"

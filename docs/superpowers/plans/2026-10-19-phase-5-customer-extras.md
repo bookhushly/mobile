@@ -1,5 +1,7 @@
 # Phase 5 Customer Extras Implementation Plan
 
+**Status (2026-11-29):** implemented, PR #10 (merged 2026-10-19).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Customers claim their guest bookings, cancel, request event refunds, transfer event tickets and post reviews. The app also adopts the web's new `/bookings/mine`, per-booking codes and read-all routes.

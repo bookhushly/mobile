@@ -2,8 +2,9 @@
 paths:
   - "src/shared/theme/**"
   - "src/shared/ui/**"
-  - "src/shared/ui/**"
   - "src/features/**/screens/**"
+  - "src/features/**/ui/**"
+  - "src/features/**/containers/**"
   - "src/features/**/components/**"
 ---
 # Design system (docs/DESIGN_SYSTEM.md)

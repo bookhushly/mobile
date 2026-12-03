@@ -1,0 +1,156 @@
+import { createPushRegistration } from '@/shared/push/registration';
+import { err, ok } from '@/shared/lib/result';
+
+type Call = { path: string; method?: string; body?: unknown };
+
+function setup(replies: Record<string, unknown[]> = {}) {
+  const calls: Call[] = [];
+  let now = 0;
+  const request = jest.fn((path: string, opts: { method?: string; body?: unknown }) => {
+    calls.push({ path, method: opts.method, body: opts.body });
+    const key = `${opts.method ?? 'GET'} ${path}`;
+    const next = replies[key]?.shift();
+    return Promise.resolve(next ?? ok({ ok: true }));
+  });
+  const reg = createPushRegistration({
+    api: { request } as never,
+    token: () => Promise.resolve('ExponentPushToken[abc]'),
+    deviceId: () => Promise.resolve('device-secret'),
+    platform: 'ios',
+    appVersion: '1.2.0',
+    now: () => now,
+  });
+  return {
+    reg,
+    calls,
+    later: (ms: number) => {
+      now += ms;
+    },
+  };
+}
+
+describe('push registration (web docs/mobile/PUSH_API.md)', () => {
+  it('registers the token with the platform, version and this install’s device id', async () => {
+    const { reg, calls } = setup();
+    expect(await reg.register()).toBe('registered');
+    expect(calls).toEqual([
+      {
+        path: '/api/push/expo-token',
+        method: 'POST',
+        body: {
+          token: 'ExponentPushToken[abc]',
+          platform: 'ios',
+          app_version: '1.2.0',
+          device_id: 'device-secret',
+        },
+      },
+    ]);
+  });
+
+  it('a token held by another account waits for the confirm push (202)', async () => {
+    const { reg } = setup({
+      'POST /api/push/expo-token': [ok({ pending: true, code: 'confirm_required' })],
+    });
+    expect(await reg.register()).toBe('pending');
+  });
+
+  it('confirms a claim once per nonce, then registers again', async () => {
+    const { reg, calls } = setup();
+    await reg.register();
+    expect(await reg.confirm('nonce-0001')).toBe(true);
+    expect(await reg.confirm('nonce-0001')).toBe(false);
+    expect(calls.map((c) => `${c.method ?? ''} ${c.path}`)).toEqual([
+      'POST /api/push/expo-token',
+      'POST /api/push/expo-token/confirm',
+      'POST /api/push/expo-token',
+    ]);
+    expect(calls[1]?.body).toEqual({
+      token: 'ExponentPushToken[abc]',
+      nonce: 'nonce-0001',
+      device_id: 'device-secret',
+    });
+  });
+
+  it('a failed confirm can be tried again with the same nonce', async () => {
+    const { reg } = setup({
+      'POST /api/push/expo-token/confirm': [err({ kind: 'unavailable', status: 503 })],
+    });
+    expect(await reg.confirm('nonce-0002')).toBe(false);
+    expect(await reg.confirm('nonce-0002')).toBe(true);
+  });
+
+  it('forgets a nonce after ten minutes', async () => {
+    const { reg, later } = setup();
+    await reg.confirm('nonce-0003');
+    later(11 * 60_000);
+    expect(await reg.confirm('nonce-0003')).toBe(true);
+  });
+
+  it('removes the registered token on sign-out, and never throws', async () => {
+    const { reg, calls } = setup({
+      'DELETE /api/push/expo-token': [err({ kind: 'network' })],
+    });
+    await reg.register();
+    await expect(reg.remove()).resolves.toBeUndefined();
+    expect(calls.at(-1)).toEqual({
+      path: '/api/push/expo-token',
+      method: 'DELETE',
+      body: { token: 'ExponentPushToken[abc]' },
+    });
+  });
+
+  it('removes the phone’s token even when this launch never registered it', async () => {
+    const { reg, calls } = setup();
+    await reg.remove();
+    expect(calls).toEqual([
+      { path: '/api/push/expo-token', method: 'DELETE', body: { token: 'ExponentPushToken[abc]' } },
+    ]);
+  });
+
+  it('a claim that couldn’t be confirmed is tried again when the server next says 202', async () => {
+    const { reg, calls } = setup({
+      'POST /api/push/expo-token/confirm': [err({ kind: 'network' })],
+      'POST /api/push/expo-token': [ok({ pending: true, code: 'confirm_required' })],
+    });
+    expect(await reg.confirm('nonce-0001')).toBe(false);
+    expect(await reg.register()).toBe('registered');
+    expect(calls.filter((c) => c.path.endsWith('/confirm'))).toHaveLength(2);
+  });
+
+  it('never sends on a nonce that isn’t a short opaque string', async () => {
+    const { reg, calls } = setup();
+    expect(await reg.confirm('x')).toBe(false);
+    expect(await reg.confirm('a b<script>')).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it('never registers with a device id it couldn’t read or save', async () => {
+    const calls: Call[] = [];
+    const reg = createPushRegistration({
+      api: {
+        request: (p: string) => (calls.push({ path: p }), Promise.resolve(ok({ ok: true }))),
+      } as never,
+      token: () => Promise.resolve('ExponentPushToken[abc]'),
+      deviceId: () => Promise.reject(new Error('locked')),
+      platform: 'ios',
+      appVersion: '1.0.0',
+      now: () => 0,
+    });
+    expect(await reg.register()).toBe('failed');
+    expect(calls).toEqual([]);
+  });
+
+  it('no token (offline, simulator, no permission) is not an error', async () => {
+    const calls: Call[] = [];
+    const reg = createPushRegistration({
+      api: { request: (p: string) => (calls.push({ path: p }), Promise.resolve(ok({}))) } as never,
+      token: () => Promise.resolve(null),
+      deviceId: () => Promise.resolve('d'),
+      platform: 'android',
+      appVersion: '1.0.0',
+      now: () => 0,
+    });
+    expect(await reg.register()).toBe('noToken');
+    expect(calls).toEqual([]);
+  });
+});

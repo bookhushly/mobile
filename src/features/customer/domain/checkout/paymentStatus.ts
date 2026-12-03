@@ -36,6 +36,8 @@ const CODED_WORDS: ReadonlyMap<string, string> = new Map([
   ['conflict:booking_total_invalid', 'This booking’s price couldn’t be confirmed. Start again'],
   ['conflict:already_paid', 'This booking is already paid.'],
   ['conflict:booking_cancelled', 'This booking has ended. Start again to book.'],
+  // Web #245: test listings are on production but can't be paid for.
+  ['conflict:test_listing', 'This is a test listing, so it can’t be paid for.'],
   ['unknown:email_required', 'Add an email to your profile to pay.'],
   // A provider transaction may exist: check-status settles it before any new Pay.
   ['unavailable:record_failed', 'Couldn’t start payment. Check again.'],
@@ -108,6 +110,7 @@ export function startErrorAction(e: ApiError): StartErrorAction {
     if (code === 'already_paid') return 'paid';
   }
   if (e.kind === 'unknown' && code === 'email_required') return null;
+  if (e.kind === 'conflict' && code === 'test_listing') return null;
   if (e.kind === 'unavailable' && code === 'record_failed') return 'checkAgain';
   if (e.kind === 'forbidden' || e.kind === 'notFound') return null;
   return 'tryAgain';

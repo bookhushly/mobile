@@ -1,5 +1,7 @@
 # Web routes for request-for-quote services (car rental, logistics, security)
 
+**Status (2026-11-29):** implemented on web, web PR #242.
+
 **For:** a Claude Code session (or developer) working in the **web** repo (`bookhushly/web`), producing one PR.
 **Why:** the mobile app is adding car rentals, then logistics and security (Phase 6). On the web these flows run as server actions, which the app can't call (it talks HTTP with a Bearer token). This PR adds thin HTTP routes over the **existing** actions so both clients share one implementation.
 **Written:** 2026-11-23, from reading web `main` (`app/actions/{car-rental,logistics,security,marketplace}.js`). Branch from the latest `origin/main`; re-read the actions before wiring, they may have moved.

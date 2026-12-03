@@ -2,6 +2,8 @@
 paths:
   - "src/shared/ui/**"
   - "src/features/**/components/**"
+  - "src/features/**/ui/**"
+  - "src/features/**/containers/**"
   - "src/features/**/screens/**"
 ---
 # Components and UI
@@ -13,4 +15,4 @@ paths:
 - Animate `transform`/`opacity` with Reanimated worklets only; never width/height/top/left/margin/padding; no JS-thread animation.
 - Accessibility: every pressable has role + label + state; touch targets ≥ 44pt; outcomes use colour + icon + text + haptic; respect Dynamic Type and reduced motion.
 - One component per file, named exports, ≲200 lines; container hook + presentational view. Accept `style` and `testID`.
-- All user-visible strings go through i18n; money via the central NGN formatter.
+- Strings are localisation-ready (FR-5.5, English at launch): whole sentences, never built from fragments or by pluralising with string maths; words reused across a feature live in its `*Words.ts` / `*Text.ts` modules; ₦ through `formatNaira`/`Money`, dates and times through `shared/lib/lagosDay`. No i18n library until a second language is commissioned (decision 2026-12-03).

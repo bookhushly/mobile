@@ -30,8 +30,7 @@ export async function readNotificationPermission(): Promise<NotificationPermissi
 
 /**
  * Shows the system prompt. Android 13+ shows nothing until a channel exists, so one is made first
- * (SDK 57 docs). Permission only: no push token is registered until the backend can take one
- * (BACKEND-REQ-5).
+ * (SDK 57 docs). The push token itself is registered by `shared/push` once permission is granted.
  */
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   try {

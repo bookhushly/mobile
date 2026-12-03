@@ -1,10 +1,11 @@
 // First, so sample-data mode (dev only) is in place before anything fetches.
 import '@/shared/dev/sample/boot';
 import * as Sentry from '@sentry/react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { startSessionListener } from '@/features/auth/api/session';
 import { BrandIntro } from '@/features/auth/components/BrandIntro';
@@ -24,7 +25,13 @@ import { authScreensAllowed, resolveRoute, shouldDropPending } from '@/features/
 import { useBrowseChoice } from '@/features/mode/hooks/useBrowseChoice';
 import { useModeState } from '@/features/mode/hooks/useModeState';
 import { useRouteStore } from '@/features/mode/hooks/useRouteStore';
-import { APP_VERSION } from '@/shared/api/instance';
+import { MaintenanceNotice } from '@/features/mode/ui/MaintenanceNotice';
+import { loadAppGate, useAppGate } from '@/shared/api/appGate';
+// Early, at module scope: defines the background task that answers push claims.
+import '@/shared/push/pushDevice';
+import type { PushTarget } from '@/shared/push/pushTarget';
+import { usePush } from '@/shared/push/usePush';
+import { api, APP_VERSION } from '@/shared/api/instance';
 import { setupQueryManagers } from '@/shared/api/queryClient';
 import { isVersionSupported, MIN_SUPPORTED_VERSION } from '@/shared/lib/version';
 import { initMonitoring } from '@/shared/monitoring';
@@ -44,8 +51,45 @@ export const unstable_settings = { initialRouteName: 'index' };
 initMonitoring(APP_VERSION);
 void SplashScreen.preventAutoHideAsync();
 
+const REQUEST_ROUTE = {
+  car_rental: 'car-rental',
+  logistics: 'logistics',
+  security: 'security',
+} as const;
+
+/** Where a tapped push opens (pure routing in `shared/push/pushTarget`). */
+function openPush(t: NonNullable<PushTarget>): void {
+  switch (t.kind) {
+    case 'booking':
+      router.push({
+        pathname: '/my-booking/[kind]/[id]',
+        params: { kind: t.bookingKind, id: t.id },
+      });
+      return;
+    case 'request': {
+      const base = REQUEST_ROUTE[t.requestType];
+      if (t.offerId !== null)
+        router.push({
+          pathname: `/${base}/[id]/quote/[offerId]`,
+          params: { id: t.id, offerId: t.offerId },
+        });
+      else router.push({ pathname: `/${base}/[id]`, params: { id: t.id } });
+      return;
+    }
+    case 'vendorRequest':
+      router.push({ pathname: '/vendor/request/[id]', params: { id: t.id } });
+      return;
+    case 'inbox':
+      router.push('/notifications');
+      return;
+  }
+}
+
 function Navigator() {
   const auth = useAuth((s) => s.state);
+  // A server minimum above this build (config), or any call answered 426, means update.
+  const remoteMin = useAppGate((s) => s.minVersion);
+  const upgradeRequired = useAppGate((s) => s.upgradeRequired);
   const recovery = useAuth((s) => s.recovery);
   // No mode lookup mid-reset: the user is signed in by a code only until the new password is saved.
   const userId = auth.status === 'signedIn' && !recovery ? auth.userId : null;
@@ -79,7 +123,10 @@ function Navigator() {
     [clearBrowsing, clearPending],
   );
   const route = resolveRoute({
-    versionOk: isVersionSupported(APP_VERSION, MIN_SUPPORTED_VERSION),
+    versionOk:
+      isVersionSupported(APP_VERSION, MIN_SUPPORTED_VERSION) &&
+      (remoteMin === null || isVersionSupported(APP_VERSION, remoteMin)) &&
+      !upgradeRequired,
     auth: auth.status,
     mode,
     chosenMode: chosen,
@@ -115,6 +162,8 @@ function Navigator() {
   // Read with `route` so the React Compiler recomputes it when the route settles; on its own it
   // takes no reactive input and was cached from the first, still-loading render (code review).
   const quiet = route === 'auth' || launchLandedOnAuth();
+  // Register this phone for pushes while signed in; a tapped push opens once the mode is known.
+  usePush({ signedIn: auth.status === 'signedIn' && !recovery, mode: route, onOpen: openPush });
   return (
     <>
       <Stack
@@ -158,12 +207,17 @@ function Navigator() {
         (inside (auth) it slid in with the push, after a grey frame; recorded 2026-11-15). Mounted
         only once the route settles: it decides on mount whether this launch gets it. */}
       {route === 'loading' ? null : <BrandIntro />}
+      <MaintenanceNotice mode={route} />
     </>
   );
 }
 
 function RootLayout() {
   useEffect(() => startSessionListener(), []);
+  // The server's minimum version and maintenance notice, once per launch (never blocks).
+  useEffect(() => {
+    void loadAppGate(api, Platform.OS === 'ios' ? 'ios' : 'android');
+  }, []);
   useEffect(() => setupQueryManagers(), []);
   return (
     <AppProviders>

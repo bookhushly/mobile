@@ -1,5 +1,7 @@
 # UI-B — Entry flow, native accounts and customer tour (design)
 
+**Status (2026-11-29):** implemented, PR #6 (merged 2026-10-09).
+
 **Status:** approved in conversation 2026-10-08 · **Branch:** `feat/ui-b-entry-accounts` · **Builds on:** UI-A kit (`2026-10-08-ui-a-foundation-gate-design.md`) · **Requirements:** FR-1.1, FR-1.2, FR-1.3, FR-1.8 (deletion), FR-1.9, FR-1.10 · **Backend:** web PR #206 (`../web/docs/mobile/NATIVE_AUTH_API.md`), verified against web `origin/main` @ `30c7da90` · **References:** `docs/design-references/2026-10-08-ui-b-entry-accounts-mobbin.md`.
 
 ## 1. Goal and success

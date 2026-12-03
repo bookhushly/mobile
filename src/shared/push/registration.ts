@@ -1,0 +1,133 @@
+import { z } from 'zod';
+
+import type { ApiClient } from '@/shared/api/client';
+
+// Push token registration (web `docs/mobile/PUSH_API.md`, tier `user`). Register on every start
+// while signed in with permission; a token another account holds answers 202 and waits for a
+// silent `push_token_claim` push, whose nonce is confirmed once (claims last 10 minutes); the token
+// is removed before sign-out drops the session.
+
+const registered = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ pending: z.literal(true) }),
+]);
+const done = z.object({ ok: z.literal(true) });
+
+const NONCE_TTL_MS = 10 * 60_000;
+/** Untrusted push data: a nonce is a short opaque string, nothing else is sent on. */
+const NONCE = /^[A-Za-z0-9._~-]{8,200}$/;
+const PATH = '/api/push/expo-token';
+
+type Deps = {
+  api: Pick<ApiClient, 'request'>;
+  /** The Expo push token, or null when there is none to be had (no permission, offline, …). */
+  token: () => Promise<string | null>;
+  /** A random per-install secret (the server keeps only its hash). */
+  deviceId: () => Promise<string>;
+  platform: 'ios' | 'android';
+  appVersion: string;
+  now: () => number;
+};
+
+export type RegisterOutcome = 'registered' | 'pending' | 'noToken' | 'failed';
+
+export function createPushRegistration(d: Deps) {
+  let lastToken: string | null = null;
+  const confirmed = new Map<string, number>();
+  // Claims that couldn't be confirmed yet (offline, a locked phone): tried again on the next
+  // register, while they last (PUSH_API: keep received nonces for 10 minutes).
+  const waiting = new Map<string, number>();
+  const fresh = (m: Map<string, number>) => {
+    const now = d.now();
+    for (const [n, at] of m) if (now - at > NONCE_TTL_MS) m.delete(n);
+  };
+
+  async function register(): Promise<RegisterOutcome> {
+    let token: string | null;
+    try {
+      token = await d.token();
+    } catch {
+      token = null;
+    }
+    if (token === null) return 'noToken';
+    let device: string;
+    try {
+      device = await d.deviceId();
+    } catch {
+      return 'failed';
+    }
+    const r = await d.api.request(PATH, {
+      method: 'POST',
+      body: { token, platform: d.platform, app_version: d.appVersion, device_id: device },
+      schema: registered,
+    });
+    if (!r.ok) return 'failed';
+    lastToken = token;
+    if ('pending' in r.value) {
+      fresh(waiting);
+      for (const nonce of [...waiting.keys()])
+        if (await confirmOnce(nonce, token)) return 'registered';
+      return 'pending';
+    }
+    return 'registered';
+  }
+
+  /** One confirm of `nonce` for `token`; remembered either way so it's tried once per claim. */
+  async function confirmOnce(nonce: string, token: string): Promise<boolean> {
+    const r = await d.api.request(`${PATH}/confirm`, {
+      method: 'POST',
+      body: { token, nonce, device_id: await d.deviceId() },
+      schema: done,
+    });
+    // A failed confirm may be tried again with the same nonce (503 `confirm_failed`).
+    if (!r.ok) {
+      waiting.set(nonce, waiting.get(nonce) ?? d.now());
+      return false;
+    }
+    waiting.delete(nonce);
+    confirmed.set(nonce, d.now());
+    return true;
+  }
+
+  return {
+    register,
+
+    /** Answers a claim push. True when this call confirmed it (then registers again). */
+    async confirm(nonce: string): Promise<boolean> {
+      if (!NONCE.test(nonce)) return false;
+      fresh(confirmed);
+      if (confirmed.has(nonce)) return false;
+      let token: string | null;
+      try {
+        token = lastToken ?? (await d.token());
+        if (token === null) {
+          waiting.set(nonce, waiting.get(nonce) ?? d.now());
+          return false;
+        }
+        if (!(await confirmOnce(nonce, token))) return false;
+      } catch {
+        // The device id couldn't be read (a locked phone): kept for the next register.
+        waiting.set(nonce, waiting.get(nonce) ?? d.now());
+        return false;
+      }
+      await register();
+      return true;
+    },
+
+    /** Before sign-out: this phone stops getting the account's pushes. Best effort, never throws. */
+    async remove(): Promise<void> {
+      let token = lastToken;
+      try {
+        // Registered at an earlier launch but not this one (offline, refused): still remove it.
+        token ??= await d.token();
+        if (token === null) return;
+        const r = await d.api.request(PATH, { method: 'DELETE', body: { token }, schema: done });
+        if (r.ok) lastToken = null;
+      } catch {
+        // Sign-out goes on regardless.
+      }
+    },
+  };
+}
+
+export type PushRegistration = ReturnType<typeof createPushRegistration>;

@@ -1,5 +1,7 @@
 # Phase 1 — Gate staff, online scanning (design)
 
+**Status (2026-11-29):** implemented with Phase 2a, PR #2 (merged 2026-10-07, branch `phase-1-2a-gate`, not the branch named below).
+
 **Status:** approved in conversation 2026-10-05 · **Branch:** `feat/phase-1-gate-online` · **Requirements:** FR-3.1–3.3, FR-3.9–3.13, FR-3.17, acceptance §11.2 scenarios 1–8. Offline (FR-3.4–3.8, 3.14–3.15) is Phase 2.
 
 ## 1. Goal and success

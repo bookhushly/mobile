@@ -20,7 +20,11 @@ import { ListingScreen } from '@/features/customer/screens/ListingScreen';
 import { plainKv } from '@/shared/platform/storage';
 
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
-jest.mock('@/features/customer/hooks/useListing', () => ({ useListing: jest.fn() }));
+const mockIsTest = { value: false };
+jest.mock('@/features/customer/hooks/useListing', () => ({
+  useListing: jest.fn(),
+  useIsTestListing: () => mockIsTest.value,
+}));
 jest.mock('@/features/customer/hooks/useSaved', () => ({ useSaved: jest.fn() }));
 jest.mock('@/features/customer/hooks/useReviews', () => ({ useReviews: jest.fn() }));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
@@ -637,5 +641,26 @@ describe('in-app checkout (P2)', () => {
     await render(<ListingScreen kind="apartment" {...props} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Book' }));
     expect(props.onCheckout).toHaveBeenCalledWith({ kind: 'apartment', listingId: ID });
+  });
+});
+
+describe('a production test listing (web #245)', () => {
+  afterEach(() => {
+    mockIsTest.value = false;
+  });
+  it('says so under the photos, and real listings say nothing', async () => {
+    show(HOTEL);
+    await render(<ListingScreen kind="hotel" {...props} />);
+    expect(screen.queryByTestId('listing-test-notice')).toBeNull();
+    mockIsTest.value = true;
+    show(HOTEL);
+    await render(<ListingScreen kind="hotel" {...props} />);
+    expect(screen.getByTestId('listing-test-notice')).toHaveTextContent(
+      'This is a test listing. You can look around, but it can’t be booked or paid for.',
+    );
+    // Nothing to book: the footer's one action says why, and is off.
+    expect(
+      within(screen.getByTestId('listing-footer')).getByRole('button', { name: 'Test listing' }),
+    ).toBeDisabled();
   });
 });

@@ -88,3 +88,43 @@ export async function runAlwaysWipes(): Promise<void> {
     }),
   );
 }
+
+// Work that needs the session itself, so it runs just before sign-out drops it (removing this
+// phone's push token). Bounded: a slow or failing step never holds sign-out up.
+const beforeSignOut: (() => Promise<void>)[] = [];
+const BEFORE_SIGN_OUT_MS = 3_000;
+
+export function registerBeforeSignOut(step: () => Promise<void>): void {
+  if (!beforeSignOut.includes(step)) beforeSignOut.push(step);
+}
+
+export async function runBeforeSignOut(limitMs = BEFORE_SIGN_OUT_MS): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((r) => {
+    timer = setTimeout(r, limitMs);
+  });
+  await Promise.race([
+    Promise.allSettled(
+      beforeSignOut.map(async (s) => {
+        await s();
+      }),
+    ),
+    limit,
+  ]);
+  clearTimeout(timer);
+}
+
+// A sign-out that couldn't finish (the session is still here): undo what ran before it.
+const undone: (() => Promise<void>)[] = [];
+
+export function registerSignOutUndone(step: () => Promise<void>): void {
+  if (!undone.includes(step)) undone.push(step);
+}
+
+export async function runSignOutUndone(): Promise<void> {
+  await Promise.allSettled(
+    undone.map(async (s) => {
+      await s();
+    }),
+  );
+}

@@ -208,3 +208,55 @@ it('a security payment is checked and started as security', async () => {
   expect(mocked.init).toHaveBeenCalledWith({}, 'security', 's1');
   expect(result.current.state).toEqual({ kind: 'paid' });
 });
+
+describe('the server guarding the checkout itself (web #254)', () => {
+  it('follows a 409 payment_in_progress to that payment instead of an error or a new charge', async () => {
+    mocked.check.mockResolvedValue(none);
+    mocked.init.mockResolvedValue({
+      ok: false,
+      error: {
+        kind: 'conflict',
+        code: 'payment_in_progress',
+        body: { payment: { reference: 'open1', provider: 'paystack' } },
+      },
+    });
+    const { result } = await hook();
+    await act(async () => {
+      result.current.pay();
+      await Promise.resolve();
+    });
+    expect(mocked.browser).not.toHaveBeenCalled();
+    expect(mocked.verify).toHaveBeenCalledWith({}, 'open1');
+    expect(result.current.state).toEqual({ kind: 'paid' });
+  });
+
+  it('a 409 payment_in_progress with no reference says "not confirmed yet", never "try again"', async () => {
+    mocked.check.mockResolvedValue(none);
+    mocked.init.mockResolvedValue({
+      ok: false,
+      error: { kind: 'conflict', code: 'payment_in_progress' },
+    });
+    const { result } = await hook();
+    await act(async () => {
+      result.current.pay();
+      await Promise.resolve();
+    });
+    expect(result.current.state).toEqual({ kind: 'notYet' });
+  });
+
+  it('a payment that landed after the request closed reads as refunded, not unconfirmed', async () => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:55:00Z'));
+    mocked.verify.mockResolvedValue({
+      ok: true,
+      value: { verified: false, refunded: true, status: 'refunded' },
+    });
+    mocked.get.mockResolvedValue({ ok: true, value: { status: 'cancelled' } } as never);
+    const { result } = await hook();
+    await act(async () => {
+      result.current.pay();
+      await Promise.resolve();
+    });
+    expect(result.current.state).toEqual({ kind: 'refunded' });
+    expect(mocked.store.drop.mock.calls).toHaveLength(1);
+  });
+});

@@ -30,6 +30,8 @@ export type ListingCardModel = {
   /** "4.6 (23)" only when there are reviews (D10); events never have one in 4b. */
   rating: { avg: number; count: number } | null;
   price: CardPrice;
+  /** A production test listing (web #245): shown with a "Test listing" badge, can't be paid for. */
+  isTest?: boolean;
   /**
    * Events only: "Sat 18 Oct · 7:00 pm" (Lagos, 12-hour), "Started" once the start has passed;
    * null when the date is unknown.
@@ -98,6 +100,7 @@ export function cardOf(cat: Category, item: ItemFor[Category], nowMs: number): L
     id: item.id,
     title: titled(item.title),
     image: firstHttpsImage(item.media_urls),
+    isTest: item.is_test === true,
   };
   if ('area' in item)
     return {

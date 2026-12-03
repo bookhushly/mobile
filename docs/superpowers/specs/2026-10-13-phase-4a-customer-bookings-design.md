@@ -1,5 +1,7 @@
 # Phase 4a — Customer bookings, tickets and account (design)
 
+**Status (2026-11-29):** implemented, PR #8 (merged 2026-10-13).
+
 **Status:** decided 2026-10-13 under the owner's standing instruction to make every call. Each ruling in §2 says why it was made and what it costs if wrong. The owner asked to "pick up the customer side until the web team delivers".
 
 **Branch:** `feat/phase-4a-customer-bookings`. It builds on the UI-A kit, the UI-B accounts work and the Phase 3 patterns.

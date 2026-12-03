@@ -1,5 +1,7 @@
 # Phase 2a — Gate staff, offline core loop (design)
 
+**Status (2026-11-29):** implemented with Phase 1, PR #2 (merged 2026-10-07, branch `phase-1-2a-gate`, not the branch named below).
+
 **Status:** approved in conversation 2026-10-07 · **Branch:** `feat/phase-2a-gate-offline` · **Requirements:** FR-3.4–3.6, FR-3.9–3.12 (offline parts), §8.2–8.6, NFR-1.2 (offline ≤ 150 ms), NFR-1.5, NFR-2.1, NFR-3.3, NFR-3.10, acceptance §11.2 scenarios 9–12, 14, 15, 15a–15c, 15e.
 
 **Out of scope (Phase 2b):** name / phone-digit roster lookup (FR-3.7, `manual_lookup`), group context (FR-3.8), supervisor override PIN (FR-3.15, scenarios 13, 15d), outbox view + CSV export (FR-3.14), shift summary (FR-3.16).

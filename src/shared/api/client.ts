@@ -34,6 +34,8 @@ type Deps = {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   onReach?: (reached: boolean) => void;
+  /** The server answered 426 `upgrade_required`: this app version is below its minimum. */
+  onUpgradeRequired?: () => void;
 };
 
 const RESERVED_HEADERS = new Set([
@@ -51,6 +53,11 @@ function safeExtras(extra: Record<string, string> | undefined): Record<string, s
     if (!RESERVED_HEADERS.has(name.toLowerCase())) out[name] = value;
   }
   return out;
+}
+
+function codeOf(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('code' in body)) return null;
+  return typeof body.code === 'string' ? body.code : null;
 }
 
 export function createApiClient(deps: Deps) {
@@ -179,7 +186,10 @@ export function createApiClient(deps: Deps) {
           token = next.token;
           continue;
         }
-        failure = errorFromResponse(res.status, await readBody(res), res.headers);
+        const body = await readBody(res);
+        // Only the server's own gate, not any proxy or captive portal that answers 426.
+        if (res.status === 426 && codeOf(body) === 'upgrade_required') deps.onUpgradeRequired?.();
+        failure = errorFromResponse(res.status, body, res.headers);
       }
       const autoRetry =
         isRetryable(failure) && failure.kind !== 'rateLimited' && canRetry && attempt < maxRetries;

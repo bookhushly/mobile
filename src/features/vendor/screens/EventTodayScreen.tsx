@@ -2,11 +2,15 @@ import { Calendar, ScanLine } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { eventHeadline } from '@/features/vendor/domain/listingHeadlines';
-import { nextEvent, ticketsLine, type VendorEvent } from '@/features/vendor/domain/listings';
+import {
+  eventWhen,
+  nextEvent,
+  ticketsLine,
+  type VendorEvent,
+} from '@/features/vendor/domain/listings';
 import { SummaryRows } from '@/features/vendor/ui/SummaryRows';
 import { ListingTodayFrame, type Load, type Top } from '@/features/vendor/ui/ListingTodayFrame';
 
-import { lagosTime, lagosToday, shortDate } from '@/shared/lib/lagosDay';
 import { borderWidth, color, radius, space } from '@/shared/theme';
 import { Button, formatNaira, Icon, Text } from '@/shared/ui';
 
@@ -54,12 +58,14 @@ export function EventTodayScreen({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
             <Icon as={Calendar} size="xs" />
             <Text variant="labelSm" tabular>
-              {`${shortDate(lagosToday(Date.parse(next.startsAt)))} · ${lagosTime(next.startsAt)}`}
+              {eventWhen(next)}
             </Text>
           </View>
-          <Text variant="caption" tone="textSecondary">
-            {next.venue}
-          </Text>
+          {next.venue === null ? null : (
+            <Text variant="caption" tone="textSecondary">
+              {next.venue}
+            </Text>
+          )}
           <View style={{ gap: space.s2 }}>
             <Text variant="title" tabular>
               {ticketsLine(next)}

@@ -9,7 +9,7 @@ Researched 2026-10-04 for **Expo SDK 57 / React Native 0.86 / React 19.2 / TypeS
 ## 1. Structure and routing
 
 1. Route files in `src/app/**` are thin: read params, render a screen imported from `src/features/<name>/`, export an `ErrorBoundary` where useful. No fetching, formatting or business logic. [V AGENTS.md]
-2. Feature folders: `src/features/<name>/{screens,components,hooks,api,domain,schemas}`, shared code in `src/shared/{ui,lib,theme,config}`. One-way imports: features → shared, never shared → features, never feature → feature. Enforce with `no-restricted-imports` / eslint-plugin-boundaries from day one. [U]
+2. Feature folders: `src/features/<name>/{screens,ui,hooks,api,domain,schemas}` (auth keeps `components/`; `offline/`, `state/` and `containers/` where a feature needs them), shared code in `src/shared/{api,config,db,lib,platform,providers,supabase,theme,ui}`. One-way imports: features → shared, never shared → features, never feature → feature. Enforce with `no-restricted-imports` / eslint-plugin-boundaries from day one. [U]
 3. `experiments.typedRoutes` stays on; use absolute `href`s. [V]
 4. Route params are always strings and untrusted: `useLocalSearchParams<{id: string}>()` then parse with a schema. Prefer `useLocalSearchParams` over `useGlobalSearchParams` (the latter re-renders background screens). Avoid reserved param names `screen`, `params`, `initial`, `state`. [V]
 5. Auth gating: `<Stack.Protected guard={…}>` in the root layout, layered (signed-out → signed-in → onboarded). It is UX only — **RLS/server is the security**. `redirectTo` on Protected is **not** available in SDK 57. Keep the splash screen up until the session is restored to avoid guard flashes. [V / U]
@@ -42,7 +42,7 @@ Researched 2026-10-04 for **Expo SDK 57 / React Native 0.86 / React 19.2 / TypeS
 4. One styling system: plain `StyleSheet` + tokens (Expo recommends no library). Unistyles v3 only if theming becomes painful (needs a dev build; check it). Never mix NativeWind/Tamagui/StyleSheet. [V / U]
 5. Composition over boolean-prop explosion; props typed, callbacks `onX`, accept `style` + `testID`. One component per file, named exports (default only where Router requires it). Soft limits ≈200 lines/component, ≈100 lines/hook (team convention). Container hook (`useXScreen`) + presentational view. [U]
 6. Accessibility: every pressable has `accessibilityRole`, label, and state; touch targets ≥44pt/48dp; respect Dynamic Type (don't blindly disable font scaling), WCAG AA contrast, reduced motion; test with VoiceOver and TalkBack. Outcomes use colour + icon + text + haptic. [V RN a11y / U]
-7. i18n from day one: externalise all strings (i18next + `expo-localization`, or Lingui); NGN/dates via `Intl`, centralised; `Africa/Lagos` handling. [U]
+7. i18n from day one: externalise all strings (i18next + `expo-localization`, or Lingui); NGN/dates via `Intl`, centralised; `Africa/Lagos` handling. [U] _(Decision 2026-12-03: English only at launch (FR-5.5 asks for localisation-ready strings, not a library). Strings stay whole sentences in screens and feature `*Words.ts` modules, ₦ and dates go through `formatNaira`/`Money` and `shared/lib/lagosDay`; an i18n library comes with the first second language.)_
 
 ## 5. Performance (ordered by impact)
 
@@ -86,7 +86,7 @@ Researched 2026-10-04 for **Expo SDK 57 / React Native 0.86 / React 19.2 / TypeS
 3. A scanned code is untrusted until verified cryptographically (§ below) — never show success on decode alone. [U]
 
 **Crypto on Hermes**
-1. Ed25519 verify with `@noble/curves` (ESM-only v2, `.js` import suffix — confirm Metro resolution). Polyfill `crypto.getRandomValues` before import if needed. Pick strictness to match the server (`zip215: false` for RFC 8032). Warm up (one-time ≥20 MB precompute) off the critical path and measure memory. [V]
+1. Ed25519 verify with `@noble/curves` (ESM-only v2, `.js` import suffix — Metro resolves it: `gate/domain/bh2.ts` imports `@noble/curves/ed25519.js`). Polyfill `crypto.getRandomValues` before import if needed. Pick strictness to match the server (`zip215: false` for RFC 8032). Warm up (one-time ≥20 MB precompute) off the critical path and measure memory. [V]
 2. **scrypt N=8192 may be too slow in JS on low-end Android.** Benchmark `@noble/hashes` `scryptAsync` on a cheap phone before committing; fallback `react-native-quick-crypto`. `expo-crypto` has no scrypt. Validate against the KAT in `docs/MOBILE_APP_REQUIREMENTS.md` FR-3.15. [V/U — open risk]
 3. Constant-time compare in JS is best-effort: XOR-accumulate over equal-length byte arrays. [V]
 
@@ -98,7 +98,7 @@ Researched 2026-10-04 for **Expo SDK 57 / React Native 0.86 / React 19.2 / TypeS
 4. **EAS:** `development` / `preview` / `production` profiles each bound to an EAS environment; secret vars never reach the client; `fingerprint` runtime-version policy; test OTA on a `preview` channel first; know `eas update:rollback`; server-driven min-version gate with a blocking screen (OTA can't fix native incompatibility). Publish only through `npm run update:preview|update:production` (channel and environment always paired). [V / U]
    - **Updates are unsigned (decided 2026-11-18).** Code signing needs the EAS Production/Enterprise plan; `dnl-bookhushly` is on Free. Anyone who can publish to the project can push JS that runs with the user's session, the SQLCipher key and the gate roster, so publishing rights are the control until then: two-factor on every Expo account that owns or administers `dnl-bookhushly`; Owner/Admin/Developer roles only for people who publish; no long-lived access tokens that can publish (a CI token is project-scoped, in CI secrets, revoked when unused); review members and tokens before each event season. [V docs.expo.dev/eas-update/code-signing]
    - **Sign before gate staff rely on OTA at real events.** The certificate is embedded in the binary, so turning signing on (or rotating it) needs a new native build, and a signed build rejects unsigned updates, including rollbacks (`update:rollback`/`roll-back-to-embedded` then need `--private-key-path`). Key outside the repo and backed up in a password manager; old keys kept while builds that trust them are installed; only `certs/certificate.pem` committed (needs a `.gitignore` exception — `*.pem` is ignored). [V]
-5. **Testing pyramid:** many pure-logic Jest tests (domain code, TDD) → moderate RNTL component/hook tests (`jest-expo`; query by role/label; MSW at the network boundary) → few Maestro flows (sign-in, scan, check-in, book, pay). Avoid snapshot tests. Router: `expo-router/testing-library`. [V / U]
+5. **Testing pyramid:** many pure-logic Jest tests (domain code, TDD) → moderate RNTL component/hook tests (`jest-expo`; query by role/label; network faked at the boundary — stubbed `fetch` under the shared client or a mocked feature `api/` module; MSW not adopted, 2026-12-03) → few Maestro flows (sign-in, scan, check-in, book, pay). Avoid snapshot tests. Router: `expo-router/testing-library`. [V / U]
 6. **Lint/format/CI:** `npx expo lint` (includes compiler rules) + react-hooks + typescript-eslint + `import/no-cycle` + import ordering; one formatter (Prettier default; Biome/oxlint later). Every PR: `npx tsc --noEmit`, `npx expo lint`, tests, `npx expo-doctor`, Supabase types drift check; EAS preview build; pre-commit lint-staged. [V compiler rules / U]
 7. **Observability:** `@sentry/react-native` via `npx expo install` (not deprecated `sentry-expo`), config plugin + `getSentryExpoConfig()`, source-map upload token only in EAS secrets; EAS Observe for startup/nav metrics. [V]
 8. **Dependencies:** `npx expo install` only; prefer Expo modules; reject libs without recent releases / New Architecture support (check reactnative.directory); native-code libs need a dev build; never hand-edit `ios/`/`android/`. [V AGENTS.md]
@@ -109,7 +109,7 @@ Researched 2026-10-04 for **Expo SDK 57 / React Native 0.86 / React 19.2 / TypeS
 | Item | Recommended default / action |
 |---|---|
 | Local DB | `expo-sqlite` + SQLCipher + WAL (avoid op-sqlite alongside it) |
-| Network state | Confirm NetInfo vs `expo-network` (neither verified; NetInfo not in package.json) |
+| Network state | `expo-network` (APIs confirmed §10; used by `shared/api/queryClient.ts` and the offline gate); NetInfo not installed |
 | Scanner | `expo-camera`; Vision Camera only if device tests fail |
 | scrypt | **Benchmark first** on a low-end Android; fallback `react-native-quick-crypto` |
 | Push route | Expo push service for simplicity; native tokens if we need direct sends — **also needs backend REQ-5 either way** |
@@ -117,7 +117,7 @@ Researched 2026-10-04 for **Expo SDK 57 / React Native 0.86 / React 19.2 / TypeS
 | Validation | zod |
 | Client state | Zustand (UI) + Context (session/theme) |
 | Lists | FlashList v2; benchmark vs LegendList on the roster |
-| i18n | i18next + expo-localization |
+| i18n | Deferred until a second language (2026-12-03); see §1 item 7 |
 | E2E | Maestro |
 | Runtime version | `fingerprint` |
 | Device integrity | Decide Play Integrity / App Attest per risk (native module + server check) |
@@ -134,4 +134,4 @@ Researched 2026-10-04 for **Expo SDK 57 / React Native 0.86 / React 19.2 / TypeS
 - Fonts: Hanken Grotesk static TTFs copied into `assets/fonts/`; iOS PostScript names match the files (`HankenGrotesk-Regular|Medium|SemiBold`); Android family = file name. **On-device rendering still to be confirmed.**
 - File-name collision: `Money.tsx` and `money.ts` clash in TS resolution on case-insensitive filesystems — name helpers distinctly (`formatNaira.ts`).
 - **A JDK is not installed on this Mac** (`/usr/bin/java` is only a stub), so `npx expo run:android` / Gradle cannot run locally until one is installed (e.g. Temurin 17) — or use EAS cloud builds. Metro bundling (`npx expo export --platform android`) works without it and is used as the bundling check.
-- Sentry: JS SDK installed and initialised only when a DSN exists; the config plugin / `getSentryExpoConfig` metro wiring is deferred until the Sentry project and auth token exist.
+- Sentry: JS SDK installed and initialised only when a DSN exists; the config plugin / `getSentryExpoConfig` metro wiring is deferred until the Sentry project and auth token exist. _(Done 2026-10-05: `@sentry/react-native/expo` plugin in `app.json` and `getSentryExpoConfig` in `metro.config.js`.)_

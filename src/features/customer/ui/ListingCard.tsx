@@ -17,6 +17,7 @@ import { PriceTag, priceSpoken } from '@/features/customer/ui/PriceTag';
 import { RatingLine, ratingSpoken } from '@/features/customer/ui/RatingLine';
 import { cardSize, color, iconSize, iconStroke, radius, space, typeVariants } from '@/shared/theme';
 import { Icon, PressableScale, Text } from '@/shared/ui';
+import { TestListingBadge } from '@/features/customer/ui/TestListingBadge';
 
 export type CardVariant = 'feature' | 'rail' | 'grid';
 
@@ -77,6 +78,12 @@ function Photo({ l }: { l: ListingCardModel }) {
           transition={0}
           accessible={false}
           testID={`listing-image-${l.id}`}
+        />
+      ) : null}
+      {l.isTest === true ? (
+        <TestListingBadge
+          style={{ position: 'absolute', top: space.s3, left: space.s3 }}
+          testID={`listing-test-${l.id}`}
         />
       ) : null}
     </View>
@@ -248,6 +255,7 @@ function ListingCardView({
   const title = l.title ?? KIND_WORD[l.kind];
   const spoken = [
     title,
+    l.isTest === true ? 'Test listing' : null,
     l.area,
     l.when,
     l.rating === null ? null : ratingSpoken(l.rating.avg, l.rating.count),

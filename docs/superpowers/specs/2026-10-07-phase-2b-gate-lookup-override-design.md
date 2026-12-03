@@ -1,5 +1,7 @@
 # Phase 2b — Gate staff: lookup, override, activity and shift summary (design)
 
+**Status (2026-11-29):** implemented, PR #4 (merged 2026-10-08, branch `phase-2b-gate-lookup-override`).
+
 **Status:** approved in conversation 2026-10-07 · **Branch:** `feat/phase-2b-gate-lookup-override` · **Builds on:** Phase 2a (`2026-10-07-phase-2a-gate-offline-design.md`) · **Requirements:** FR-3.7, FR-3.8, FR-3.14, FR-3.15, FR-3.16; acceptance §11.2 scenarios 13, 15d · **Backend:** web `docs/superpowers/specs/2026-10-03-scan-override-pin-design.md`; batch contract in `docs/BACKEND_STATUS.md` §3.
 
 ## 1. Goal and success

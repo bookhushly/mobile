@@ -238,7 +238,7 @@ describe('vendorHttp', () => {
     });
   });
 
-  it('an apartment move sends only the new status, then reads the booking back', async () => {
+  it('an apartment move sends the new status and the one it moves from, then reads it back', async () => {
     const row = {
       id: 'a1',
       booking_type: 'apartment',
@@ -259,7 +259,7 @@ describe('vendorHttp', () => {
     expect(r.ok).toBe(true);
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({
       path: '/api/vendor/apartment-bookings/a1/status',
-      body: { status: 'checked_in' },
+      body: { status: 'checked_in', expected_status: 'confirmed' },
     });
   });
 
@@ -326,5 +326,136 @@ describe('vendorHttp', () => {
     ]);
     const r = await http.moveBooking('apartment', 'a1', 'confirmed', 'cancelled');
     expect(r).toMatchObject({ ok: true, value: { status: 'cancelled', refund: 'beingFinished' } });
+  });
+
+  const stay = {
+    id: 'a1',
+    booking_type: 'apartment',
+    status: 'confirmed',
+    booking_date: '2026-12-05',
+    check_out_date: '2026-12-08',
+    guests: 4,
+    total_amount: 240_000,
+    guest_name: 'Tolu',
+    payment_status: 'completed',
+    listings: { title: '2-bed suite' },
+  };
+
+  it('the server refusing a stale move (409 conflict) reads as "it moved", never a failure', async () => {
+    const { http } = fake([
+      [
+        /\/status$/,
+        err({ kind: 'conflict', code: 'conflict', body: { booking_status: 'cancelled' } }),
+      ],
+      [/\/api\/vendor\/bookings$/, ok({ bookings: [stay] })],
+    ]);
+    expect(await http.moveBooking('apartment', 'a1', 'confirmed', 'checked_in')).toEqual({
+      ok: false,
+      error: { kind: 'conflict', code: 'stale_status' },
+    });
+  });
+
+  it('a hotel stay is named by its room type when the route sends one', async () => {
+    const hotel = { ...stay, booking_type: 'hotel', listings: { title: 'Harbour Suites' } };
+    const { http } = fake([
+      [
+        /\/api\/vendor\/bookings$/,
+        ok({
+          bookings: [
+            { ...hotel, room_type: { id: 'rt1', name: 'Deluxe king' } },
+            { ...hotel, id: 'h2', room_type: null },
+          ],
+        }),
+      ],
+    ]);
+    const r = await http.bookings('hotel');
+    expect(r.ok && r.value.map((b) => b.unit)).toEqual(['Deluxe king', 'Harbour Suites']);
+  });
+
+  const me = (feeRates: unknown) =>
+    ok({
+      vendor: {
+        id: 'v1',
+        business_name: 'Swift',
+        business_category: 'logistics',
+        approved: true,
+        status: 'approved',
+        suspended: false,
+        rejection_reason: null,
+        states: ['Lagos'],
+        fee_rates: feeRates,
+        fee_rate: 10,
+      },
+    });
+
+  it('the fee comes from the server’s rates (percent → fraction)', async () => {
+    const { http } = fake([
+      [/\/api\/vendor\/me$/, me({ car_rental: 10, logistics: 10, security: 12 })],
+    ]);
+    expect(await http.feeRate('security')).toEqual({ ok: true, value: 0.12 });
+  });
+
+  it('an older server without rates falls back to reading it off a past job', async () => {
+    const { http, calls } = fake([
+      [/\/api\/vendor\/me$/, me(null)],
+      [/\/rfq\/jobs$/, ok({ jobs: [] })],
+    ]);
+    expect(await http.feeRate('logistics')).toEqual({ ok: true, value: null });
+    expect(calls.some((c) => c.path === '/api/vendor/rfq/jobs')).toBe(true);
+  });
+
+  it('fleet: active vehicles only, and none for a security company', async () => {
+    const v = {
+      id: 'v1',
+      name: '2021 Toyota Hiace',
+      make: 'Toyota',
+      model: 'Hiace',
+      year: 2021,
+      color: null,
+      plate_number: 'KJA 1',
+      type: 'van',
+      seats: 14,
+      verified: true,
+      active: true,
+    };
+    const { http, calls } = fake([
+      [
+        /\/api\/vendor\/fleet$/,
+        ok({ vehicles: [v, { ...v, id: 'v2', active: false }], drivers: [] }),
+      ],
+    ]);
+    const r = await http.vehicles('logistics');
+    expect(r.ok && r.value.map((x) => x.id)).toEqual(['v1']);
+    expect(await http.vehicles('security')).toEqual({ ok: true, value: [] });
+    expect(calls.filter((c) => c.path === '/api/vendor/fleet')).toHaveLength(1);
+  });
+
+  it('events: reads every page until the count, mapped to the app’s events', async () => {
+    const event = (id: string) => ({
+      id,
+      title: 'Show',
+      starts_at: null,
+      event_date: '2026-12-06',
+      event_end_date: null,
+      status: 'live',
+      active: true,
+      visibility: 'public',
+      capacity: 10,
+      tickets_sold: 1,
+      tickets_remaining: 9,
+      ticket_types: [],
+      week_sales: { amount: 0, tickets: 0 },
+    });
+    const page1 = Array.from({ length: 50 }, (_, i) => event(`e${String(i)}`));
+    const { http, calls } = fake([
+      [/page=1&/, ok({ events: page1, count: 51, page: 1, pageSize: 50, week: {} })],
+      [/page=2&/, ok({ events: [event('e50')], count: 51, page: 2, pageSize: 50, week: {} })],
+    ]);
+    const r = await http.events();
+    expect(r.ok && r.value).toHaveLength(51);
+    expect(calls.map((c) => c.path)).toEqual([
+      '/api/vendor/events?page=1&pageSize=50',
+      '/api/vendor/events?page=2&pageSize=50',
+    ]);
   });
 });

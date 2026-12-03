@@ -1,6 +1,8 @@
 import {
   apartmentMoves,
   bookingLine,
+  eventWhen,
+  isUpcoming,
   nextEvent,
   splitBookings,
   staySummary,
@@ -90,7 +92,10 @@ describe('events', () => {
     id: 'e1',
     title: 'Lagos Jazz Night',
     startsAt: '2026-12-06T18:00:00Z',
+    timeKnown: true,
     venue: 'Muri Okunola Park',
+    status: 'live',
+    endsOn: null,
     capacity: 400,
     sold: 312,
     tickets: [],
@@ -115,5 +120,66 @@ describe('events', () => {
     expect(ticketsLine(ev())).toBe('312 of 400 sold');
     expect(ticketsLine(ev({ sold: 400 }))).toBe('Sold out · 400 tickets');
     expect(ticketsLine(ev({ capacity: null }))).toBe('312 sold');
+  });
+});
+
+describe('events from the web (date, and a time only when one was set)', () => {
+  const ev = (over: Partial<VendorEvent> = {}): VendorEvent => ({
+    id: 'e1',
+    title: 'Lagos Jazz Night',
+    startsAt: '2026-11-29T00:00:00+01:00',
+    timeKnown: false,
+    venue: null,
+    status: 'live',
+    endsOn: null,
+    capacity: null,
+    sold: 0,
+    tickets: [],
+    soldThisWeek: 0,
+    salesThisWeek: 0,
+    ...over,
+  });
+  it('a date-only event is still coming up all of its day, in Lagos', () => {
+    expect(isUpcoming(ev(), NOW)).toBe(true);
+    expect(isUpcoming(ev({ startsAt: '2026-11-28T00:00:00+01:00' }), NOW)).toBe(false);
+    expect(nextEvent([ev()], NOW)?.id).toBe('e1');
+  });
+  it('an event with no date yet is never "coming up" and has no when line', () => {
+    expect(isUpcoming(ev({ startsAt: null }), NOW)).toBe(false);
+    expect(eventWhen(ev({ startsAt: null }))).toBe('Date not set');
+  });
+  it('shows the time only when the event has one', () => {
+    expect(eventWhen(ev())).toBe('Sun 29 Nov');
+    expect(eventWhen(ev({ startsAt: '2026-11-29T19:30:00+01:00', timeKnown: true }))).toBe(
+      'Sun 29 Nov, 19:30',
+    );
+  });
+});
+
+describe('which event is next', () => {
+  const ev = (over: Partial<VendorEvent> = {}): VendorEvent => ({
+    id: 'e1',
+    title: 'Show',
+    startsAt: '2026-12-06T18:00:00Z',
+    timeKnown: true,
+    venue: null,
+    status: 'live',
+    endsOn: null,
+    capacity: null,
+    sold: 0,
+    tickets: [],
+    soldThisWeek: 0,
+    salesThisWeek: 0,
+    ...over,
+  });
+  it('never a draft or switched-off event', () => {
+    expect(
+      nextEvent([ev({ status: 'draft' }), ev({ id: 'e2', status: 'inactive' })], NOW),
+    ).toBeNull();
+  });
+  it('a multi-day event is still on until its last day', () => {
+    const festival = ev({ startsAt: '2026-11-27T10:00:00Z', endsOn: '2026-11-30' });
+    expect(isUpcoming(festival, NOW)).toBe(true);
+    expect(isUpcoming({ ...festival, endsOn: '2026-11-28' }, NOW)).toBe(false);
   });
 });

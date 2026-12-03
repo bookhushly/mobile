@@ -437,3 +437,29 @@ describe('extra headers', () => {
     expect(headersOf(calls[1])['Idempotency-Key']).toBe('k1');
   });
 });
+
+describe('a version the server no longer serves (426, web proxy.js)', () => {
+  it('tells the app once per answer, and is never retried as a transient failure', async () => {
+    const onUpgradeRequired = jest.fn();
+    const { client, calls } = make(
+      [res(426, { error: 'Update', code: 'upgrade_required', min_version: '1.2.0' })],
+      { onUpgradeRequired },
+    );
+    const r = await client.request('/api/bookings/mine', { schema });
+    expect(r.ok).toBe(false);
+    expect(onUpgradeRequired).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+  });
+  it('a 426 that isn’t the server’s gate (a proxy, a captive portal) doesn’t', async () => {
+    const onUpgradeRequired = jest.fn();
+    const { client } = make([res(426, { error: 'Upgrade Required' })], { onUpgradeRequired });
+    await client.request('/api/x', { schema });
+    expect(onUpgradeRequired).not.toHaveBeenCalled();
+  });
+  it('other refusals don’t', async () => {
+    const onUpgradeRequired = jest.fn();
+    const { client } = make([res(409, { code: 'conflict' })], { onUpgradeRequired });
+    await client.request('/api/x', { schema });
+    expect(onUpgradeRequired).not.toHaveBeenCalled();
+  });
+});

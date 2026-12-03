@@ -23,8 +23,10 @@ export function stayFrom(b: ApiStay): ListingBooking | null {
     id: b.id,
     kind: b.booking_type,
     guest: b.guest_name?.trim() || 'Guest',
-    // Hotel bookings don't carry the room type on this route: the hotel's name stands in.
-    unit: b.listings?.title ?? (b.booking_type === 'hotel' ? 'Hotel' : 'Apartment'),
+    // A hotel stay names its room type (web #252); otherwise the listing's name stands in.
+    unit:
+      b.room_type?.name?.trim() ||
+      (b.listings?.title ?? (b.booking_type === 'hotel' ? 'Hotel' : 'Apartment')),
     checkIn: b.booking_date,
     checkOut: b.check_out_date,
     guests: b.guests ?? 1,

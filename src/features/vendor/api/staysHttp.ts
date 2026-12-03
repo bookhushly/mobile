@@ -41,19 +41,26 @@ export function createStaysHttp(c: Requester, clear: () => void) {
       if (kind !== 'apartment') return err({ kind: 'forbidden', code: 'wrong_category' });
       // The route checks the move against the status it reads, not the one the vendor saw: a
       // booking confirmed elsewhere a moment ago must not be cancelled by a stale "Decline". Read it
-      // fresh and refuse if it moved (a small window remains until the web takes an expected status).
+      // fresh and refuse if it moved; the server checks it again (`expected_status`).
       clear();
       const fresh = await stays(kind);
       if (!fresh.ok) return fresh;
       const current = fresh.value.find((x) => x.id === id);
       if (current === undefined) return err({ kind: 'notFound' });
       if (current.status !== from) return err({ kind: 'conflict', code: 'stale_status' });
+      // `expected_status` (web #252): the server refuses if the booking moved since it was read.
       const r = await c.request(`/api/vendor/apartment-bookings/${encodeURIComponent(id)}/status`, {
         method: 'POST',
-        body: { status: to },
+        body: { status: to, expected_status: from },
         schema: moveBody,
       });
-      if (!r.ok) return r;
+      if (!r.ok) {
+        if (r.error.kind === 'conflict' && r.error.code === 'conflict') {
+          clear();
+          return err({ kind: 'conflict', code: 'stale_status' });
+        }
+        return r;
+      }
       const after = await stays(kind);
       if (!after.ok) return after;
       const b = after.value.find((x) => x.id === id);

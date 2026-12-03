@@ -1,4 +1,11 @@
-import { dayParts, daysBetween, type IsoDate } from '@/shared/lib/lagosDay';
+import {
+  dayParts,
+  daysBetween,
+  lagosTime,
+  lagosToday,
+  shortDate,
+  type IsoDate,
+} from '@/shared/lib/lagosDay';
 
 // Hotels, apartments and events (plan slice 7). Statuses are the web's own; the apartment moves
 // are the web route's (`lib/vendor/apartment-booking-status.js`).
@@ -111,8 +118,16 @@ export function bookingLine(x: ListingBooking): string {
 export type VendorEvent = {
   id: string;
   title: string;
-  startsAt: string;
-  venue: string;
+  /** ISO instant; null while the event has no date. */
+  startsAt: string | null;
+  /** False when only the day is set (`startsAt` is then its midnight in Lagos). */
+  timeKnown: boolean;
+  /** The web route doesn't send it; null hides the line. */
+  venue: string | null;
+  /** The web's status; draft and inactive events are never "next". Null from sample data. */
+  status: 'live' | 'draft' | 'inactive' | 'ended' | null;
+  /** The last day of a multi-day event (Lagos), or null. */
+  endsOn: IsoDate | null;
   /** Null when the event has no ticket limit. */
   capacity: number | null;
   sold: number;
@@ -121,12 +136,31 @@ export type VendorEvent = {
   salesThisWeek: number;
 };
 
+/** Still to happen: after now, or (when only the day is known) today or later in Lagos. */
+export function isUpcoming(e: VendorEvent, nowMs: number): boolean {
+  if (e.startsAt === null) return false;
+  const t = Date.parse(e.startsAt);
+  if (!Number.isFinite(t)) return false;
+  // A multi-day event is still on until its last day is over.
+  if (e.endsOn !== null && e.endsOn >= lagosToday(nowMs)) return true;
+  return e.timeKnown ? t > nowMs : lagosToday(t) >= lagosToday(nowMs);
+}
+
+/** "Sun 29 Nov, 7:30 pm", or the day alone when no time is set. */
+export function eventWhen(e: VendorEvent): string {
+  if (e.startsAt === null) return 'Date not set';
+  const day = shortDate(lagosToday(Date.parse(e.startsAt)));
+  return e.timeKnown ? `${day}, ${lagosTime(e.startsAt)}` : day;
+}
+
+const startMs = (e: VendorEvent) => (e.startsAt === null ? Infinity : Date.parse(e.startsAt));
+
 /** The soonest event still to start. */
 export function nextEvent(events: readonly VendorEvent[], nowMs: number): VendorEvent | null {
   let best: VendorEvent | null = null;
   for (const e of events) {
-    const t = Date.parse(e.startsAt);
-    if (t > nowMs && (best === null || t < Date.parse(best.startsAt))) best = e;
+    const onSale = e.status !== 'draft' && e.status !== 'inactive';
+    if (onSale && isUpcoming(e, nowMs) && (best === null || startMs(e) < startMs(best))) best = e;
   }
   return best;
 }
