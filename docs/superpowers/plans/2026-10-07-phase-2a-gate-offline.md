@@ -1,5 +1,7 @@
 # Phase 2a — Gate offline core loop Implementation Plan
 
+**Status (2026-11-29):** implemented with Phase 1, PR #2 (merged 2026-10-07).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** When the network drops at the door, the scanner decides on the phone from an encrypted, auto-downloaded roster, records every offline admission durably before showing it, and syncs it to the server when the connection returns.

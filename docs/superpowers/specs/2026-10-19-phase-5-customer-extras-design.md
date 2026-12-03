@@ -1,5 +1,7 @@
 # Phase 5 — Customer extras: claim, cancel, refund, transfer, review (design)
 
+**Status (2026-11-29):** implemented, PR #10 (merged 2026-10-19).
+
 **Status:** decided 2026-10-19 under the owner's standing instruction to make every call ("good you may proceed to next phase"). Rulings in §2 give the reason for each call and what it costs if wrong.
 
 **Branch:** `feat/phase-5-customer-extras`. Builds on Phase 4a (bookings, tickets, notifications) and 4b (discover).

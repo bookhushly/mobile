@@ -2,8 +2,10 @@ import {
   checkSignOut,
   registerSignOutGuard,
   registerAlwaysWipe,
+  registerBeforeSignOut,
   resetShiftSummary,
   runAlwaysWipes,
+  runBeforeSignOut,
   shiftSummary,
   wipeOnSignOut,
 } from '@/shared/lib/signOutGuard';
@@ -78,4 +80,26 @@ it('any guard whose data is from a newer app version flags the whole check', asy
     wipe: () => Promise.resolve(),
   });
   expect(await checkSignOut('u1')).toMatchObject({ appOutdated: true });
+});
+
+describe('runBeforeSignOut (needs the session, so it runs before sign-out drops it)', () => {
+  it('runs every step, and one failing doesn’t stop the others or throw', async () => {
+    const ran: string[] = [];
+    registerBeforeSignOut(() => {
+      ran.push('a');
+      return Promise.reject(new Error('offline'));
+    });
+    registerBeforeSignOut(() => {
+      ran.push('b');
+      return Promise.resolve();
+    });
+    await expect(runBeforeSignOut(50)).resolves.toBeUndefined();
+    expect(ran).toEqual(['a', 'b']);
+  });
+  it('never holds sign-out up past its limit', async () => {
+    registerBeforeSignOut(() => new Promise<void>(() => undefined));
+    const started = Date.now();
+    await runBeforeSignOut(30);
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
 });

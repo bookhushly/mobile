@@ -56,3 +56,14 @@ export function useListing<K extends ListingKind>(
     refetch: q.refetch,
   };
 }
+
+/** Whether a listing is a production test listing; false while unknown or on any failure. */
+export function useIsTestListing(kind: ListingKind, id: string | null): boolean {
+  const q = useQuery({
+    queryKey: discoverKeys.listingIsTest(kind, id ?? ''),
+    queryFn: () => listingDetailDb.isTest(kind, id ?? ''),
+    enabled: id !== null,
+    staleTime: Infinity,
+  });
+  return q.data === true;
+}

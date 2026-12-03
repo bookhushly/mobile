@@ -1,5 +1,7 @@
 # Phase 4c In-app Checkout Implementation Plan
 
+**Status (2026-11-29):** implemented, PR #11 (merged 2026-10-21).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** a signed-in customer books a hotel room, apartment or event and pays with Paystack inside the app, without double charges, lost payments or trusting the redirect.

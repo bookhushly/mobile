@@ -1,5 +1,7 @@
 # Web routes for vendor mode (request-for-quote vendors first)
 
+**Status (2026-11-29):** P0/P1 implemented on web, web PR #248; follow-ups in web #249 and #252 (live: signed-out probes of `/api/vendor/me`, `/events`, `/fleet` answer JSON 401).
+
 **For:** a Claude Code session (or developer) working in the **web** repo (`bookhushly/web`), producing one PR (or two: P0, then P1).
 **Why:** the owner reversed "vendors stay on web" (mobile DECISION-11, 2026-11-25). The app's vendor mode starts with request-for-quote work for car rental, logistics and security companies. On the web this work runs as server actions, which the app can't call (it talks HTTP with a Bearer token). Several of those actions also trust a `vendorId` sent by the client.
 **Written:** 2026-11-25, from reading web `main` (`app/actions/{marketplace,logistics,security,car-rental,vendor}.js`, `app/api/wallet/*`, `lib/notifications.js`). Branch from the latest `origin/main` and re-read the actions before wiring, because they may have moved.

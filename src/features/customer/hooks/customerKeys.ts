@@ -45,12 +45,16 @@ export type ListingsWhere = { q: string; state?: string; city?: string };
 // Public listings aren't per user (the route is anonymous): keyed without one. Never persisted.
 export const discoverKeys = {
   all: ['discover'] as const,
+  /** An address as a map point (on-device geocoder; the address never changes its answer). */
+  geocode: (address: string) => ['discover', 'geocode', address] as const,
   listings: (cat: Category, where: ListingsWhere, filters: Filters) =>
     ['discover', 'listings', cat, where, filters] as const,
   /** An Explore rail: its first page only, apart from Results' pages (perf review P1). */
   rail: (cat: Category, where: ListingsWhere, filters: Filters) =>
     ['discover', 'rail', cat, where, filters] as const,
   listing: (kind: ListingKind, id: string) => ['discover', 'listing', kind, id] as const,
+  listingIsTest: (kind: ListingKind, id: string) =>
+    ['discover', 'listing', kind, id, 'isTest'] as const,
   /** The car rental guide price (public, cached 5 min by the server). */
   carPriceGuide: (state: string | null, vehicleType: string | null, pricingModel: string | null) =>
     ['discover', 'carPriceGuide', state, vehicleType, pricingModel] as const,

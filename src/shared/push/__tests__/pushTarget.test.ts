@@ -1,0 +1,81 @@
+import { claimFromTask, isClaimPush, pushTarget } from '@/shared/push/pushTarget';
+
+const UUID = '11111111-2222-4333-8444-555555555555';
+
+describe('pushTarget (web lib/push/dispatch.js data)', () => {
+  it('a customer’s booking push opens that booking, only when both fields came', () => {
+    expect(
+      pushTarget(
+        { type: 'booking_confirmed', booking_type: 'hotel', booking_id: UUID },
+        'customer',
+      ),
+    ).toEqual({ kind: 'booking', bookingKind: 'hotel', id: UUID });
+    expect(pushTarget({ type: 'x', booking_id: UUID }, 'customer')).toEqual({ kind: 'inbox' });
+    expect(pushTarget({ type: 'x', booking_type: 'yacht', booking_id: UUID }, 'customer')).toEqual({
+      kind: 'inbox',
+    });
+  });
+  it('a customer’s request push opens the request, or the one quote it names', () => {
+    expect(
+      pushTarget({ type: 'new_offer', requestType: 'car_rental', requestId: UUID }, 'customer'),
+    ).toEqual({ kind: 'request', requestType: 'car_rental', id: UUID, offerId: null });
+    expect(
+      pushTarget(
+        { type: 'new_offer', requestType: 'security', requestId: UUID, offerId: UUID },
+        'customer',
+      ),
+    ).toEqual({ kind: 'request', requestType: 'security', id: UUID, offerId: UUID });
+  });
+  it('a vendor’s request push opens the request in vendor mode', () => {
+    expect(
+      pushTarget(
+        { type: 'new_request_available', requestType: 'logistics', requestId: UUID },
+        'vendor',
+      ),
+    ).toEqual({ kind: 'vendorRequest', id: UUID });
+    expect(pushTarget({ type: 'payout' }, 'vendor')).toBeNull();
+  });
+  it('anything else opens a customer’s notifications; staff modes open nothing', () => {
+    expect(pushTarget({ type: 'promo', link: '/x' }, 'customer')).toEqual({ kind: 'inbox' });
+    expect(
+      pushTarget({ type: 'x', requestType: 'car_rental', requestId: UUID }, 'gate'),
+    ).toBeNull();
+  });
+  it('never routes on an id that isn’t a UUID, or on a bad payload', () => {
+    expect(
+      pushTarget({ type: 'x', booking_type: 'hotel', booking_id: '../x' }, 'customer'),
+    ).toEqual({ kind: 'inbox' });
+    expect(pushTarget(null, 'customer')).toEqual({ kind: 'inbox' });
+    expect(pushTarget('nope', 'vendor')).toBeNull();
+  });
+  it('the silent claim push opens nothing', () => {
+    expect(pushTarget({ type: 'push_token_claim', nonce: 'n' }, 'customer')).toBeNull();
+    expect(isClaimPush({ type: 'push_token_claim', nonce: 'n1' })).toBe('n1');
+    expect(isClaimPush({ type: 'push_token_claim' })).toBeNull();
+    expect(isClaimPush({ type: 'booking' })).toBeNull();
+  });
+});
+
+describe('claimFromTask (a background push handed to the task)', () => {
+  it('reads the nonce from the JSON data string', () => {
+    expect(
+      claimFromTask({ data: { dataString: '{"type":"push_token_claim","nonce":"n9"}' } }),
+    ).toBe('n9');
+  });
+  it('reads it from a plain data object too', () => {
+    expect(claimFromTask({ data: { type: 'push_token_claim', nonce: 'n8' } })).toBe('n8');
+  });
+  it('reads it from a tapped notification', () => {
+    expect(
+      claimFromTask({
+        actionIdentifier: 'expo.modules.notifications.actions.DEFAULT',
+        notification: { request: { content: { data: { type: 'push_token_claim', nonce: 'n7' } } } },
+      }),
+    ).toBe('n7');
+  });
+  it('anything else, or unreadable JSON, is no claim', () => {
+    expect(claimFromTask({ data: { dataString: '{not json' } })).toBeNull();
+    expect(claimFromTask({ data: { type: 'booking' } })).toBeNull();
+    expect(claimFromTask(undefined)).toBeNull();
+  });
+});

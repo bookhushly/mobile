@@ -1,5 +1,7 @@
 # Phase 4a Customer Bookings Implementation Plan
 
+**Status (2026-11-29):** implemented, PR #8 (merged 2026-10-13).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Signed-in customers see their bookings, show live event tickets and hotel check-in codes (also offline once opened), read their notifications and edit their profile.

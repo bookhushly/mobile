@@ -1,5 +1,7 @@
 # Phase 4c — In-app booking and payment (design)
 
+**Status (2026-11-29):** implemented, PR #11 (merged 2026-10-21).
+
 **Status:** decided 2026-10-21 under the owner's standing instruction to make every call ("Begin 4c"). Each ruling in §2 gives its reason and what it costs if wrong.
 
 **Branch:** `feat/phase-4c-checkout`. Builds on 4a (bookings, tickets), 4b (discover, listing detail) and Phase 5 (cancel, unsettled latch).

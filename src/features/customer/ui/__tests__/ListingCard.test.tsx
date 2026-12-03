@@ -149,3 +149,20 @@ it('a results card (Airbnb) puts "★ 4.6 (47)" beside the name and underlines t
   );
   expect(screen.getByTestId('feature-rating')).toHaveTextContent('4.6 (47)');
 });
+
+it('a production test listing carries a "Test listing" badge; a real one doesn’t', async () => {
+  const card = (listing: ListingCardModel) => (
+    <ListingCard
+      listing={listing}
+      variant="rail"
+      saved={false}
+      savedReady
+      onOpen={jest.fn()}
+      onToggleSaved={jest.fn()}
+    />
+  );
+  await render(card(HOTEL));
+  expect(screen.queryByText('Test listing')).toBeNull();
+  await render(card({ ...HOTEL, isTest: true }));
+  expect(screen.getByText('Test listing')).toBeTruthy();
+});

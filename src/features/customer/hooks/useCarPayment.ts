@@ -9,7 +9,12 @@ import {
   initializePayment,
   verifyPayment,
 } from '@/features/customer/api/checkoutApi';
-import { planCarPay } from '@/features/customer/domain/carRental/carPay';
+import {
+  inProgressReference,
+  isLateRefund,
+  isPaymentInProgress,
+  planCarPay,
+} from '@/features/customer/domain/carRental/carPay';
 import { isPaidStatus } from '@/features/customer/domain/carRental/carStatus';
 import { isPaymentUrl, nextPollDelay } from '@/features/customer/domain/checkout/paymentFlow';
 import {
@@ -24,11 +29,13 @@ import { api, clock } from '@/shared/api/instance';
 
 // Paying for a chosen car quote (status `matched`). Money rules as for bookings (payments rule):
 // the redirect is never proof; "paid" only when the request itself reads paid on the server; a
-// failure is final only when Paystack says failed or reversed. The web does NOT reuse an open
-// checkout for car rental (BACKEND_STATUS §9), so before any new charge the app asks
+// failure is final only when Paystack says failed or reversed. Before any new charge the app asks
 // check-status and follows `planCarPay`: reopen this device's own checkout, wait on one that may
-// still be paid, or start one only when nothing is open. The reference (and its URL) is on disk
-// before the browser opens; if that write fails, the browser doesn't open.
+// still be paid, or start one only when nothing is open. Since web #254 the server guards it too:
+// initialize reuses an open checkout or refuses with 409 `payment_in_progress`, which the app
+// follows to that payment instead of an error; a payment landing after the request closed is
+// refunded (verify says `refunded`). The reference (and its URL) is on disk before the browser
+// opens; if that write fails, the browser doesn't open.
 
 export type CarPayState =
   | { kind: 'idle' }
@@ -40,6 +47,8 @@ export type CarPayState =
   | { kind: 'notYet' }
   /** Paystack said failed: nothing was taken. */
   | { kind: 'failed' }
+  /** The payment arrived after the request closed: the server refunds it. */
+  | { kind: 'refunded' }
   | { kind: 'error'; words: string };
 
 const TRY_AGAIN = 'Couldn’t start payment. Check your connection and try again.';
@@ -115,6 +124,12 @@ export function useRfqPayment<R extends RfqRow, B>(
   const settle = async (reference: string) => {
     set({ kind: 'checking' });
     const v = await verifyPayment(api, reference);
+    if (v.ok && isLateRefund(v.value)) {
+      await carPayStore.drop(userId, payKey).catch(() => undefined);
+      await refresh();
+      set({ kind: 'refunded' });
+      return;
+    }
     if (v.ok && isDefinitiveFailure(v.value)) {
       await carPayStore.drop(userId, payKey).catch(() => undefined);
       set({ kind: 'failed' });
@@ -165,6 +180,21 @@ export function useRfqPayment<R extends RfqRow, B>(
   const startNew = async () => {
     const r = await initializePayment(api, kind.requestType, id);
     if (!r.ok) {
+      // Another checkout is open or paid but not settled yet: check that one, never charge again.
+      if (isPaymentInProgress(r.error)) {
+        const ref = inProgressReference(r.error);
+        if (ref === null) {
+          set({ kind: 'notYet' });
+          return;
+        }
+        // Kept on disk like a reference we started, so a reopened screen settles it too. No URL:
+        // this device never opened that checkout, so it is checked, never reopened.
+        await carPayStore
+          .put(userId, payKey, { reference: ref, url: '', startedAt: clock.serverNow() })
+          .catch(() => undefined);
+        await settle(ref);
+        return;
+      }
       set({ kind: 'error', words: startErrorWords(r.error) });
       return;
     }

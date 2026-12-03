@@ -35,7 +35,17 @@ jest.mock('expo-notifications', () => ({
     Promise.resolve({ status: 'granted', granted: true, canAskAgain: true }),
   ),
   setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+  // Push (shared/push): no token and no tapped notification unless a test says otherwise.
+  DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  setNotificationHandler: jest.fn(),
+  registerTaskAsync: jest.fn(() => Promise.resolve()),
+  getExpoPushTokenAsync: jest.fn(() => Promise.reject(new Error('no token in tests'))),
+  addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  useLastNotificationResponse: jest.fn(() => null),
+  clearLastNotificationResponse: jest.fn(),
 }));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 
 // AsyncStorage's official in-memory mock, so code reading plain device storage works in tests.
 jest.mock('@react-native-async-storage/async-storage', () =>

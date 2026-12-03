@@ -96,10 +96,15 @@ describe('eventWhenLabel', () => {
 });
 
 describe('cardOf', () => {
+  it('marks a production test listing (web #245)', () => {
+    expect(cardOf('hotels', { ...hotel(), is_test: true }, NOW).isTest).toBe(true);
+    expect(cardOf('hotels', { ...hotel(), is_test: null }, NOW).isTest).toBe(false);
+  });
   it('a hotel: city and state, rating, From price per night', () => {
     expect(cardOf('hotels', hotel(), NOW)).toEqual({
       kind: 'hotel',
       id: 'h1',
+      isTest: false,
       title: 'Harbour Suites',
       area: 'Ikeja, Lagos',
       image: 'https://cdn.test/h1.jpg',

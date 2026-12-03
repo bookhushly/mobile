@@ -10,7 +10,7 @@ import {
   stayKindLine,
 } from '@/features/customer/domain/listingDetail';
 import { minuteOf } from '@/features/customer/domain/listingCard';
-import { useListing } from '@/features/customer/hooks/useListing';
+import { useIsTestListing, useListing } from '@/features/customer/hooks/useListing';
 import { useReviews } from '@/features/customer/hooks/useReviews';
 import { useSaved } from '@/features/customer/hooks/useSaved';
 import { useSavedNotices } from '@/features/customer/hooks/useSavedNotices';
@@ -83,6 +83,7 @@ function inApp(kind: ListingKind, free: boolean): boolean {
 // hand-off to bookhushly.com.
 export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAgain }: Props) {
   const listing = useListing(kind, id);
+  const isTest = useIsTestListing(kind, id);
   // Perf review P5: reviews start with the detail (the id is already a valid UUID here), one
   // query shared by the section and the sheet. Events have none in 4b.
   const reviews = useReviews(kind === 'apartment' ? 'apartment' : 'hotel', id, REVIEWS_PAGE, {
@@ -147,7 +148,10 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     );
 
   // A hotel books per room type: with no rooms to choose, it stays on the hand-off.
-  const checkout = inApp(kind, s.free) && !('hotel' in data && data.roomTypes.length === 0);
+  // A production test listing can be looked at, never booked (web #245 refuses its payment).
+  const checkout =
+    !isTest && inApp(kind, s.free) && !('hotel' in data && data.roomTypes.length === 0);
+  const blocked = isTest ? 'Test listing' : s.action.blocked;
   const label = !checkout
     ? s.action.label
     : kind === 'event'
@@ -156,7 +160,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
         ? 'Choose a room'
         : 'Book';
   const book = () => {
-    if (s.action.blocked !== null) return;
+    if (blocked !== null) return;
     if (checkout) {
       if (kind === 'hotel') {
         // Rooms not laid out yet: they sit near the end of the page.
@@ -208,7 +212,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       price={s.price}
       when={'event_date' in data ? eventDateLine(data) : s.when}
       label={label}
-      blocked={s.action.blocked}
+      blocked={blocked}
       onBook={book}
       external={!checkout}
       notice={notice}
@@ -285,6 +289,14 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
           />
         </>
       )}
+      {isTest ? (
+        <Banner
+          tone="neutral"
+          message="This is a test listing. You can look around, but it can’t be booked or paid for."
+          announceOnMount={false}
+          testID="listing-test-notice"
+        />
+      ) : null}
       {stay !== null ? about : null}
       {'hotel' in data ? (
         <HotelBody

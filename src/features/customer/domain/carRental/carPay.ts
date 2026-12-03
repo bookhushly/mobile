@@ -3,7 +3,8 @@ import {
   REUSE_WINDOW_MS,
   isPaymentUrl,
 } from '@/features/customer/domain/checkout/paymentFlow';
-import type { CheckStatus } from '@/features/customer/schemas/checkout';
+import type { CheckStatus, Verified } from '@/features/customer/schemas/checkout';
+import type { ApiError } from '@/shared/lib/errors';
 
 // What Pay does for a chosen car quote. The web reuses an open checkout only for bookings, not
 // for car rental (BACKEND_STATUS §9), so the app must never start a second charge while one may
@@ -47,4 +48,32 @@ export function planCarPay(
     return { kind: 'wait', reference: ref };
   }
   return { kind: 'verifyThenStart', reference: ref };
+}
+
+// ── Since web #254 the server also guards a request's checkout itself ───────────────────────────
+
+/** Initialize refused a new charge because one is open or confirmed but not yet settled (409). */
+export function isPaymentInProgress(e: ApiError): boolean {
+  return e.kind === 'conflict' && e.code === 'payment_in_progress';
+}
+
+/** The open payment a 409 `payment_in_progress` names, to check instead of charging again. */
+export function inProgressReference(e: ApiError): string | null {
+  if (!isPaymentInProgress(e) || !('body' in e)) return null;
+  const body = e.body;
+  if (typeof body !== 'object' || body === null || !('payment' in body)) return null;
+  const payment = body.payment;
+  if (typeof payment !== 'object' || payment === null || !('reference' in payment)) return null;
+  const ref = payment.reference;
+  return typeof ref === 'string' && ref !== '' ? ref : null;
+}
+
+/**
+ * A payment that landed after the request closed: the server refunds it and never marks the
+ * request paid. Verify says `refunded` even while the refund is still pending; the status route
+ * says `refund_pending` until it's recorded.
+ */
+export function isLateRefund(v: Pick<Verified, 'verified' | 'status' | 'refunded'>): boolean {
+  if (v.verified) return false;
+  return v.refunded === true || v.status === 'refunded' || v.status === 'refund_pending';
 }

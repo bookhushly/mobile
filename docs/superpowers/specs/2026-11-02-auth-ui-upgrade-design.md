@@ -1,5 +1,7 @@
 # Auth UI upgrade and app-wide type change: design
 
+**Status (2026-11-29):** implemented, PR #12 (merged 2026-11-17).
+
 Date: 2026-11-02. First section of the "major UI upgrade", which proceeds section by section.
 
 Approved mockups are throwaway HTML in `.superpowers/brainstorm/88157-1793625619/content/` (gitignored): `signin-style.html` (welcome and S1 sign-in), `auth-set.html` (other auth screens, keyboard state; apply the type from column B, not its 700 headlines) and `font-weight-test.html` (column B is the type recipe).

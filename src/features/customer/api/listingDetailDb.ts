@@ -31,6 +31,11 @@ export type ListingDetailDb = {
   hotel(id: string): Promise<Result<HotelListing | null, ApiError>>;
   apartment(id: string): Promise<Result<ApartmentListing | null, ApiError>>;
   event(id: string): Promise<Result<EventDetail | null, ApiError>>;
+  /**
+   * A production test listing (web #245)? Read on its own and never failing (false on any error), so
+   * a column the anon key can't read never breaks the listing page.
+   */
+  isTest(kind: 'hotel' | 'apartment' | 'event', id: string): Promise<boolean>;
 };
 
 const maybeHotel = hotelDetail.nullable();
@@ -40,6 +45,8 @@ const maybeApartment = apartmentDetail.nullable();
 const rules = z.array(pricingRule);
 const maybeEvent = eventDetail.nullable();
 const ASC = { ascending: true };
+const testFlag = z.object({ is_test: z.boolean().nullable() }).nullable();
+const TABLE = { hotel: 'hotels', apartment: 'serviced_apartments', event: 'listings' } as const;
 
 // No GET detail route exists (BACKEND_STATUS §7): detail is read under RLS with explicit column
 // constants (spec D4), ids only through `.eq`. null = not found or hidden by RLS (e.g. a suspended
@@ -106,6 +113,17 @@ export function createListingDetailDb(client: SupabaseLike): ListingDetailDb {
           .maybeSingle(),
         maybeEvent,
       ),
+    async isTest(kind, id) {
+      try {
+        const r = await read(
+          client.from(TABLE[kind]).select('is_test').eq('id', id).maybeSingle(),
+          testFlag,
+        );
+        return r.ok && r.value?.is_test === true;
+      } catch {
+        return false;
+      }
+    },
   };
 }
 

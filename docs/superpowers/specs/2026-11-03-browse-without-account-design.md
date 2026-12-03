@@ -1,5 +1,7 @@
 # Browse without an account: design
 
+**Status (2026-11-29):** implemented, PR #12 (merged 2026-11-17).
+
 Date: 2026-11-03. Mockups (throwaway, gitignored): `.superpowers/brainstorm/`, newest session folder, `browse-flow.html`; note its sheet is shown over a listing, but it now opens on Select.
 
 ## Why

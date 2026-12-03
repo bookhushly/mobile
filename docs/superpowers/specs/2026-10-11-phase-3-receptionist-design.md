@@ -1,5 +1,7 @@
 # Phase 3 — Receptionist (front desk) mode (design)
 
+**Status (2026-11-29):** implemented, PR #7 (merged 2026-10-12).
+
 **Status:** decided 2026-10-11 under the owner's standing instruction to make every call ("Make all decisions by weighing them properly for this project, proceed to the next phase"); each call is recorded in §2 with why and what it costs if wrong. · **Branch:** `feat/phase-3-receptionist` · **Builds on:** UI-A kit, UI-B entry flow · **Requirements:** FR-4.1–FR-4.10 (FR-4.11 out), DECISION-2 (online-only), D10 (tablet two-pane in v1), acceptance 16–22 · **Backend:** verified against web `origin/main` @ `30c7da90` + the production schema snapshot (`receptionist-contract` findings, folded into `docs/BACKEND_STATUS.md` §4 by this phase) · **References:** `docs/design-references/2026-10-11-phase-3-receptionist-mobbin.md`.
 
 ## 1. Goal and success

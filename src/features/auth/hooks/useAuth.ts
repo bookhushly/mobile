@@ -12,6 +12,8 @@ import { onceGuard } from '@/shared/lib/once';
 import {
   checkSignOut,
   runAlwaysWipes,
+  runBeforeSignOut,
+  runSignOutUndone,
   wipeOnSignOut,
   type SignOutCheck,
 } from '@/shared/lib/signOutGuard';
@@ -108,6 +110,8 @@ export const useAuth = create<Store>((set, get) => ({
       if (typeof plan === 'object') return { blocked: plan.blocked };
       if (plan === 'wipe') await wipeOnSignOut(userId);
     }
+    // While the session still works (e.g. removing this phone's push token); bounded, never fails.
+    if (userId !== null) await runBeforeSignOut();
     try {
       await performSignOut({
         remote: () => supabase.auth.signOut(),
@@ -118,7 +122,10 @@ export const useAuth = create<Store>((set, get) => ({
         },
       });
     } catch (e) {
-      if (e instanceof SignOutIncomplete) return { blocked: null, incomplete: true };
+      if (e instanceof SignOutIncomplete) {
+        void runSignOutUndone();
+        return { blocked: null, incomplete: true };
+      }
       throw e;
     }
     return { blocked: null };

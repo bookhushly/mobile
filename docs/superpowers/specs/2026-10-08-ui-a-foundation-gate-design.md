@@ -1,5 +1,7 @@
 # UI-A — Component kit, motion layer and gate redesign (design)
 
+**Status (2026-11-29):** implemented, PR #5 (merged 2026-10-08).
+
 **Status:** approved in conversation 2026-10-08 · **Branch:** `feat/ui-a-foundation-gate` · **Follows:** Phase 2b (`2026-10-07-phase-2b-gate-lookup-override-design.md`) · **Precedes:** UI-B (entry flow, mode switcher, customer tour, native account screens) and Phase 3 (receptionist) · **Rules:** `docs/DESIGN_SYSTEM.md`, `docs/MOTION.md` · **References:** `docs/design-references/2026-10-08-ui-a-gate-mobbin.md` · **Audit:** findings summarised in §8.
 
 ## 1. Goal and success

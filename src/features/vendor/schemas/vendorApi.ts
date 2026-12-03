@@ -17,6 +17,10 @@ export const meBody = z.object({
     suspended: z.boolean(),
     rejection_reason: z.string().nullable(),
     states: z.array(z.string()),
+    // Web #252: Bookhushly's fee per request type, in percent (defaults 10/10/12), and the vendor's
+    // own (null outside the rated categories). Missing on an older deploy.
+    fee_rates: z.object({ car_rental: num, logistics: num, security: num }).nullable().optional(),
+    fee_rate: num,
   }),
 });
 
@@ -170,6 +174,8 @@ export const apiStay = z.object({
   guest_name: z.string().nullable().optional(),
   payment_status: z.string().nullable().optional(),
   listings: z.object({ title: z.string().nullable() }).nullable(),
+  // Web #252: a hotel stay's room type.
+  room_type: z.object({ id: z.string(), name: z.string().nullable() }).nullable().optional(),
 });
 export type ApiStay = z.infer<typeof apiStay>;
 export const staysBody = z.object({ bookings: z.array(apiStay) });
@@ -199,3 +205,43 @@ export const apartmentRow = z.object({
   status: z.string().nullable(),
 });
 export const APARTMENT_COLUMNS = 'id, name, status';
+
+/** `GET /api/vendor/fleet` (web #252): car rental and logistics vendors' vehicles. */
+export const apiVehicle = z.object({
+  id: z.string(),
+  name: str,
+  make: str,
+  model: str,
+  year: z.union([z.number(), z.string()]).nullable().optional(),
+  color: str,
+  plate_number: str,
+  type: str,
+  seats: num,
+  verified: bool,
+  active: bool,
+});
+export type ApiVehicle = z.infer<typeof apiVehicle>;
+export const fleetBody = z.object({ vehicles: z.array(apiVehicle) });
+
+/** `GET /api/vendor/events?page&pageSize` (web #252): an events vendor's events and sales. */
+export const apiEvent = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  starts_at: str,
+  event_date: str,
+  event_end_date: str,
+  status: str,
+  capacity: z.number(),
+  tickets_sold: z.number(),
+  ticket_types: z.array(
+    z.object({ name: z.string().nullable(), capacity: z.number(), sold: z.number() }),
+  ),
+  week_sales: z.object({ amount: z.number(), tickets: z.number() }),
+});
+export type ApiEvent = z.infer<typeof apiEvent>;
+export const eventsBody = z.object({
+  events: z.array(apiEvent),
+  count: z.number(),
+  page: z.number(),
+  pageSize: z.number(),
+});

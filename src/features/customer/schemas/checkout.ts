@@ -134,6 +134,8 @@ export const verified = z.object({
   // Web #222: Paystack's own status on an unverified answer (`failed`, `reversed`, `ongoing`, …).
   // The status route does not expose it (web 18103652), so only verify carries it.
   provider_status: z.string().nullable().optional(),
+  // Web #254: a payment that landed after its request closed is refunded, never fulfilled.
+  refunded: z.boolean().optional(),
   payment: z.object({ reference: z.string(), status: z.string() }).optional(),
 });
 export type Verified = z.infer<typeof verified>;

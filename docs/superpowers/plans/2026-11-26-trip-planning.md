@@ -1,5 +1,7 @@
 # Trip planning (Phase 6, last item)
 
+**Status (2026-11-29):** implemented, PR #26 (merged 2026-11-26); "Added after" shipped in PR #27 (merged 2026-11-28).
+
 **Owner, 2026-11-26:** "copy the web's version". Status: built 2026-11-26 (branch `feat/trip-planning`).
 
 ## What the web does (web `origin/main` @ `1d5891ae`, read 2026-11-26)

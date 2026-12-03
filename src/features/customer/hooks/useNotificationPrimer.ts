@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { shouldOfferPrimer } from '@/features/customer/domain/notificationPrimer';
+import { pushRegistration } from '@/shared/push/pushDevice';
 import {
   readNotificationPermission,
   requestNotificationPermission,
@@ -48,7 +49,10 @@ export function useNotificationPrimer({
     accept: async () => {
       // Closed first, so the system prompt never appears over the primer.
       close();
-      setPermission(await requestNotificationPermission());
+      const answer = await requestNotificationPermission();
+      setPermission(answer);
+      // Just allowed: register now rather than at the next launch.
+      if (answer === 'granted') void pushRegistration.register();
     },
     dismiss: close,
   };

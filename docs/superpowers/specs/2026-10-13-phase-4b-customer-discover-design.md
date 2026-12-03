@@ -1,5 +1,7 @@
 # Phase 4b — Customer discover: explore, search, listing detail, saved (design)
 
+**Status (2026-11-29):** implemented, PR #9 (merged 2026-10-14).
+
 **Status:** decided 2026-10-13 under the owner's standing instruction to make every call ("Yes begin immediately"). Rulings in §2 give the reason for each call and what it costs if wrong. **Branch:** `feat/phase-4b-customer-discover`. **Builds on:** Phase 4a (customer tabs, bookings, kit). **Requirements:** FR-2.1, FR-2.2, FR-2.3 (read-only), FR-2.13 (save only), FR-2.17. **Backend:** verified against web `origin/main` @ `30c7da90` + the prod schema snapshot; summarised in `docs/BACKEND_STATUS.md` §7/§9 by this phase. **References:** `docs/design-references/2026-10-13-phase-4b-customer-discover-mobbin.md`. **Out:** booking, availability calendars, checkout, payment, reviews submission, waitlist, follow organizer (4c / Phase 5).
 
 ## 1. Goal and success

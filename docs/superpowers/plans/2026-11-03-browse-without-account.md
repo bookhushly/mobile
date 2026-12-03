@@ -1,5 +1,7 @@
 # Browse without an account Implementation Plan
 
+**Status (2026-11-29):** implemented, PR #12 (merged 2026-11-17).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let a signed-out person use Explore, search, results, listings and Select, and ask for an account only at save or at Continue, returning them to the same screen with their selection intact.

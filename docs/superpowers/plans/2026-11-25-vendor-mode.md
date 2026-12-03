@@ -1,5 +1,7 @@
 # Vendor mode: build plan
 
+**Status (2026-11-29):** slices 1–7 shipped in PR #20 (merged 2026-11-26); follow-ups PR #21–#23; live apartment calendar PR #25. Vendor mode is still dev builds only. Web #252 has since added `/api/vendor/events`, `/api/vendor/fleet`, fee rates on `/me`, room type and paging on bookings, and `expected_status`; the app doesn't use them yet (BACKEND_STATUS §2b).
+
 **Decision:** DECISION-11 (requirements §13). Design approved in the "Vendor Mode Directions" artifact (v13, 2026-11-25): https://claude.ai/artifact/5zrE4ijLttFT1etq7XXpem
 **Web dependency:** `docs/superpowers/specs/2026-11-25-vendor-web-routes.md`. Until those routes ship, vendor screens run on sample data in dev builds only.
 

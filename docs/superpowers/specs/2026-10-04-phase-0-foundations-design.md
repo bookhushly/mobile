@@ -1,5 +1,7 @@
 # Phase 0 — Foundations (design spec)
 
+**Status (2026-11-29):** implemented, PR #1 (merged 2026-10-05).
+
 Status: **draft for owner review** · 2026-10-04 · Path: architectural (brainstorming → spec → plan).
 Inputs: `docs/MOBILE_APP_REQUIREMENTS.md`, `docs/BACKEND_STATUS.md`, `docs/ENGINEERING_STANDARDS.md`, `docs/DESIGN_SYSTEM.md`, `docs/MOTION.md`, `CLAUDE.md` + `.claude/` rules.
 

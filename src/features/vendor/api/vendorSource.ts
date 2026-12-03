@@ -144,7 +144,7 @@ const sampleSource: VendorSource = {
   events: (nowMs) => Promise.resolve(ok(sampleEvents(nowMs))),
 };
 
-/** Live routes where they exist; sample data for events and for hotels' Today and Earnings. */
+/** Live routes where they exist; sample data for hotels' Today and Earnings. */
 function liveSource(): VendorSource {
   const http = createVendorHttp(api);
   return {
@@ -153,9 +153,8 @@ function liveSource(): VendorSource {
       isQuoteKind(kind) ? http.today(kind, nowMs) : sampleSource.today(kind, nowMs),
     requests: (kind) => http.requests(kind),
     request: (kind, id) => http.request(kind, id),
-    // No fleet route yet: no vehicle to pick (web spec follow-up).
-    vehicles: () => Promise.resolve(ok([])),
-    feeRate: () => http.feeRate(),
+    vehicles: (kind) => http.vehicles(kind),
+    feeRate: (kind) => http.feeRate(kind),
     sendQuote: (kind, id, quote) => http.sendQuote(kind, id, quote),
     withdrawQuote: (kind, id) => http.withdrawQuote(kind, id),
     jobs: () => http.jobs(),
@@ -176,6 +175,7 @@ function liveSource(): VendorSource {
     apartments: (vendorId) => vendorDb.apartments(vendorId),
     calendar: (apartmentId, month) => http.calendar(apartmentId, month),
     toggleBlocked: (apartmentId, date) => http.toggleBlocked(apartmentId, date),
+    events: () => http.events(),
   };
 }
 

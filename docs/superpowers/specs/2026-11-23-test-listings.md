@@ -1,5 +1,7 @@
 # Test listings on production (web handoff)
 
+**Status (2026-11-29):** web part (§1–§4) merged, web PR #245 (`20261123120000` applied). The app's "Test listing" badge (§5) isn't built; whether the production test listings (§3) exist is unconfirmed.
+
 **Owner's decision (2026-11-23):** two test listings in each category, live and public on production, each fully detailed like a real listing, and each carrying a visible **"Test listing"** badge. Mobile sessions can't write to production (no admin keys, by design) or edit `../web`, so a session in the web repo does the data and server parts. This mobile repo then shows the badge.
 
 ## 1. Mark them (migration)

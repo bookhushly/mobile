@@ -5,10 +5,14 @@ import {
   type ServedKind,
   type VendorProfile,
 } from '@/features/vendor/domain/vendorProfile';
-import { meBody } from '@/features/vendor/schemas/vendorApi';
+import { eventsBody, fleetBody, meBody } from '@/features/vendor/schemas/vendorApi';
+import { eventFrom, vehicleFrom } from '@/features/vendor/api/mapEvents';
+import type { VendorEvent } from '@/features/vendor/domain/listings';
+import type { Vehicle } from '@/features/vendor/domain/requests';
 
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { ok } from '@/shared/lib/result';
+import { TYPE } from '@/features/vendor/api/vendorHttpCommon';
 import { createCalendarHttp } from '@/features/vendor/api/calendarHttp';
 import { createMoneyHttp } from '@/features/vendor/api/moneyHttp';
 import { createRfqHttp } from '@/features/vendor/api/rfqHttp';
@@ -21,6 +25,10 @@ import {
 
 // The live vendor layer: requests, quotes and jobs (rfqHttp), the wallet (moneyHttp), hotel and
 // apartment stays (staysHttp), sharing one short-lived read cache (vendorHttpCommon).
+
+/** The events route's largest page; a vendor's whole list is read in at most `EVENT_PAGES` of them. */
+const EVENT_PAGE_SIZE = 50;
+const EVENT_PAGES = 4;
 
 export function createVendorHttp(raw: Requester, now: () => number = () => Date.now()) {
   const { c, clear } = createSharedRequester(raw, now);
@@ -52,6 +60,39 @@ export function createVendorHttp(raw: Requester, now: () => number = () => Date.
         }),
         states: v.states,
       });
+    },
+
+    /** Bookhushly's fee for this request type, from `/api/vendor/me` (web #252), as a fraction. */
+    async feeRate(kind: ServedKind): R<number | null> {
+      const type = TYPE[kind];
+      const r = await c.request('/api/vendor/me', { schema: meBody });
+      const pct = r.ok && type !== undefined ? r.value.vendor.fee_rates?.[type] : undefined;
+      if (typeof pct === 'number' && pct >= 0 && pct < 100) return ok(pct / 100);
+      // An older deploy without fee rates: read it off a past job, as before.
+      return rfq.feeRate();
+    },
+
+    /** Vehicles a quote can name (`GET /api/vendor/fleet`, car rental and logistics). */
+    async vehicles(kind: ServedKind): R<Vehicle[]> {
+      if (kind !== 'carRental' && kind !== 'logistics') return ok([]);
+      const r = await c.request('/api/vendor/fleet', { schema: fleetBody });
+      if (!r.ok) return r;
+      return ok(r.value.vehicles.map((v) => vehicleFrom(v, kind)).filter((v) => v !== null));
+    },
+
+    /** An events vendor's events (`GET /api/vendor/events`), every page up to a bound. */
+    async events(): R<VendorEvent[]> {
+      const all: VendorEvent[] = [];
+      for (let page = 1; page <= EVENT_PAGES; page += 1) {
+        const r = await c.request(
+          `/api/vendor/events?page=${String(page)}&pageSize=${String(EVENT_PAGE_SIZE)}`,
+          { schema: eventsBody },
+        );
+        if (!r.ok) return r;
+        all.push(...r.value.events.map(eventFrom));
+        if (r.value.events.length < EVENT_PAGE_SIZE || all.length >= r.value.count) break;
+      }
+      return ok(all);
     },
 
     async today(kind: ServedKind, nowMs: number): R<VendorToday> {

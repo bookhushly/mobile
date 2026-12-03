@@ -1,4 +1,9 @@
-import { planCarPay } from '@/features/customer/domain/carRental/carPay';
+import {
+  inProgressReference,
+  isLateRefund,
+  isPaymentInProgress,
+  planCarPay,
+} from '@/features/customer/domain/carRental/carPay';
 
 const NOW = Date.parse('2026-12-01T10:00:00Z');
 const URL = 'https://checkout.paystack.com/abc';
@@ -55,5 +60,40 @@ describe('planCarPay', () => {
   it('never reopens a link that is not a Paystack checkout', () => {
     const stored = { reference: 'ref1', url: 'https://evil.example/pay', startedAt: NOW - 60_000 };
     expect(planCarPay(pending('2026-12-01T09:59:00Z'), stored, NOW).kind).toBe('wait');
+  });
+});
+
+describe('the server’s answers since web #254', () => {
+  it('reads the open payment named by a 409 payment_in_progress, never a new charge', () => {
+    const e = {
+      kind: 'conflict',
+      code: 'payment_in_progress',
+      body: { payment: { reference: 'ref9', provider: 'paystack' } },
+    } as const;
+    expect(inProgressReference(e)).toBe('ref9');
+  });
+  it('has no reference when the 409 names none, or for any other refusal', () => {
+    expect(inProgressReference({ kind: 'conflict', code: 'payment_in_progress' })).toBeNull();
+    expect(
+      inProgressReference({ kind: 'conflict', code: 'payment_in_progress', body: { payment: {} } }),
+    ).toBeNull();
+    expect(
+      inProgressReference({
+        kind: 'conflict',
+        code: 'already_paid',
+        body: { payment: { reference: 'x' } },
+      }),
+    ).toBeNull();
+    expect(inProgressReference({ kind: 'network' })).toBeNull();
+  });
+  it('knows a 409 payment_in_progress even without a reference', () => {
+    expect(isPaymentInProgress({ kind: 'conflict', code: 'payment_in_progress' })).toBe(true);
+    expect(isPaymentInProgress({ kind: 'conflict', code: 'already_paid' })).toBe(false);
+  });
+  it('treats a late payment as refunded (verify says refunded, even while it is pending)', () => {
+    expect(isLateRefund({ verified: false, status: 'refunded', refunded: true })).toBe(true);
+    expect(isLateRefund({ verified: false, status: 'refund_pending' })).toBe(true);
+    expect(isLateRefund({ verified: false, status: 'failed' })).toBe(false);
+    expect(isLateRefund({ verified: true, status: 'completed' })).toBe(false);
   });
 });
