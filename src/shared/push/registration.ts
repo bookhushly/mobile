@@ -37,6 +37,10 @@ export function createPushRegistration(d: Deps) {
   // Claims that couldn't be confirmed yet (offline, a locked phone): tried again on the next
   // register, while they last (PUSH_API: keep received nonces for 10 minutes).
   const waiting = new Map<string, number>();
+  // When this install last heard 202 `confirm_required`: a claim is only ever answered while it
+  // is waiting on one, never unsolicited (a forged push can't make it confirm anything).
+  let pendingSince: number | null = null;
+  const awaitingClaim = () => pendingSince !== null && d.now() - pendingSince <= NONCE_TTL_MS;
   const fresh = (m: Map<string, number>) => {
     const now = d.now();
     for (const [n, at] of m) if (now - at > NONCE_TTL_MS) m.delete(n);
@@ -64,11 +68,13 @@ export function createPushRegistration(d: Deps) {
     if (!r.ok) return 'failed';
     lastToken = token;
     if ('pending' in r.value) {
+      pendingSince = d.now();
       fresh(waiting);
       for (const nonce of [...waiting.keys()])
         if (await confirmOnce(nonce, token)) return 'registered';
       return 'pending';
     }
+    pendingSince = null;
     return 'registered';
   }
 
@@ -86,6 +92,7 @@ export function createPushRegistration(d: Deps) {
     }
     waiting.delete(nonce);
     confirmed.set(nonce, d.now());
+    pendingSince = null;
     return true;
   }
 
@@ -97,6 +104,12 @@ export function createPushRegistration(d: Deps) {
       if (!NONCE.test(nonce)) return false;
       fresh(confirmed);
       if (confirmed.has(nonce)) return false;
+      // Not waiting on a claim (yet): held, and answered if a 202 follows within its lifetime (the
+      // push can land before the 202 itself is read).
+      if (!awaitingClaim()) {
+        waiting.set(nonce, waiting.get(nonce) ?? d.now());
+        return false;
+      }
       let token: string | null;
       try {
         token = lastToken ?? (await d.token());

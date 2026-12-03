@@ -55,7 +55,9 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
   });
 
   it('confirms a claim once per nonce, then registers again', async () => {
-    const { reg, calls } = setup();
+    const { reg, calls } = setup({
+      'POST /api/push/expo-token': [ok({ pending: true, code: 'confirm_required' })],
+    });
     await reg.register();
     expect(await reg.confirm('nonce-0001')).toBe(true);
     expect(await reg.confirm('nonce-0001')).toBe(false);
@@ -73,17 +75,43 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
 
   it('a failed confirm can be tried again with the same nonce', async () => {
     const { reg } = setup({
+      'POST /api/push/expo-token': [ok({ pending: true, code: 'confirm_required' })],
       'POST /api/push/expo-token/confirm': [err({ kind: 'unavailable', status: 503 })],
     });
+    await reg.register();
     expect(await reg.confirm('nonce-0002')).toBe(false);
     expect(await reg.confirm('nonce-0002')).toBe(true);
   });
 
   it('forgets a nonce after ten minutes', async () => {
-    const { reg, later } = setup();
+    const { reg, later } = setup({
+      'POST /api/push/expo-token': [
+        ok({ pending: true, code: 'confirm_required' }),
+        ok({ pending: true, code: 'confirm_required' }),
+        ok({ pending: true, code: 'confirm_required' }),
+      ],
+    });
+    await reg.register();
     await reg.confirm('nonce-0003');
     later(11 * 60_000);
+    await reg.register();
     expect(await reg.confirm('nonce-0003')).toBe(true);
+  });
+
+  it('never answers a claim it isn’t waiting on (a forged push confirms nothing)', async () => {
+    const { reg, calls } = setup();
+    await reg.register();
+    expect(await reg.confirm('nonce-0009')).toBe(false);
+    expect(calls.filter((c) => c.path.endsWith('/confirm'))).toEqual([]);
+  });
+
+  it('a claim that lands before the 202 is read is answered once the 202 comes', async () => {
+    const { reg, calls } = setup({
+      'POST /api/push/expo-token': [ok({ pending: true, code: 'confirm_required' })],
+    });
+    expect(await reg.confirm('nonce-0010')).toBe(false);
+    expect(await reg.register()).toBe('registered');
+    expect(calls.filter((c) => c.path.endsWith('/confirm'))).toHaveLength(1);
   });
 
   it('removes the registered token on sign-out, and never throws', async () => {
@@ -110,8 +138,12 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
   it('a claim that couldn’t be confirmed is tried again when the server next says 202', async () => {
     const { reg, calls } = setup({
       'POST /api/push/expo-token/confirm': [err({ kind: 'network' })],
-      'POST /api/push/expo-token': [ok({ pending: true, code: 'confirm_required' })],
+      'POST /api/push/expo-token': [
+        ok({ pending: true, code: 'confirm_required' }),
+        ok({ pending: true, code: 'confirm_required' }),
+      ],
     });
+    await reg.register();
     expect(await reg.confirm('nonce-0001')).toBe(false);
     expect(await reg.register()).toBe('registered');
     expect(calls.filter((c) => c.path.endsWith('/confirm'))).toHaveLength(2);
