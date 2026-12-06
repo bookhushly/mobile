@@ -369,11 +369,12 @@ describe('hotel', () => {
       expect(call).toEqual(['hotel', ID, 10, { enabled: true }]);
   });
 
-  it('leads with the kind, the name, the place (opens Maps), the score and highlight chips (pick A)', async () => {
+  it('leads with the name, the place (opens Maps), the score and highlight chips (pick A)', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     show(HOTEL);
     await render(<ListingScreen kind="hotel" {...props} />);
-    expect(screen.getByTestId('listing-kind')).toHaveTextContent('Hotel');
+    // No bare "Hotel" over a hotel's name: the page already says what it is.
+    expect(screen.queryByTestId('listing-kind')).toBeNull();
     expect(within(screen.getByTestId('listing-place')).getByText('Ikeja, Lagos')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Rated 4.6 out of 5, 5 reviews' })).toBeTruthy();
     expect(
@@ -681,11 +682,12 @@ describe('a production test listing (web #245)', () => {
     show(HOTEL);
     await render(<ListingScreen kind="hotel" {...props} />);
     expect(screen.getByTestId('listing-test-notice')).toHaveTextContent(
-      'This is a test listing. You can look around, but it can’t be booked or paid for.',
+      'This is a test listing. You can book it to try the app; payment for it is switched off.',
     );
-    // Nothing to book: the footer's one action says why, and is off.
+    // Bookable like any listing (owner, 2026-12-06); the server refuses only its payment.
     expect(
-      within(screen.getByTestId('listing-footer')).getByRole('button', { name: 'Test listing' }),
-    ).toBeDisabled();
+      within(screen.getByTestId('listing-footer')).queryByRole('button', { name: 'Test listing' }),
+    ).toBeNull();
+    expect(screen.getByText('Book on bookhushly.com')).toBeEnabled();
   });
 });

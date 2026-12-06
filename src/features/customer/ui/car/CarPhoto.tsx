@@ -29,7 +29,9 @@ export function CarPhoto({
   icon = Car,
 }: Props) {
   const box = {
-    height,
+    // '100%' stretches to the row instead: a percentage height of a row sized by its text has
+    // nothing to resolve against, and the grey block grew to the page (device check 2026-12-06).
+    ...(height === '100%' ? { alignSelf: 'stretch' as const } : { height }),
     ...(width === undefined ? {} : { width }),
     borderRadius: corner,
     backgroundColor: color.wash,
