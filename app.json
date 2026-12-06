@@ -126,7 +126,7 @@
           "isAndroidBackgroundLocationEnabled": false,
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
-          "motionUsagePermission": false
+          "motionUsagePermission": "Bookhushly doesn’t use motion or fitness data. iOS asks for this notice because the map feature includes Apple’s location library."
         }
       ]
     ],
