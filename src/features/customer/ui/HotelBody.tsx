@@ -5,7 +5,7 @@ import type { HotelListing } from '@/features/customer/api/listingDetailDb';
 import { roomTypeFrom } from '@/features/customer/domain/discover';
 import { defaultBeds } from '@/features/customer/domain/listingDetail';
 import { clockLabel } from '@/features/customer/domain/myBookings';
-import { plainText } from '@/features/customer/domain/plainText';
+import { policyText } from '@/features/customer/domain/plainText';
 import { AmenityList } from '@/features/customer/ui/AmenityList';
 import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { IconRow } from '@/features/customer/ui/IconRow';
@@ -36,7 +36,7 @@ export function HotelBody({ listing, onShowAmenities, onRoomsAt, onSelectRoom }:
   const lowest = prices.length > 0 ? Math.min(...prices) : null;
   const checkIn = at('from', h.check_in_time);
   const checkOut = at('by', h.check_out_time);
-  const policies = [plainText(h.policies), plainText(h.checkout_policy)]
+  const policies = [policyText(h.policies), policyText(h.checkout_policy)]
     .filter((s): s is string => s !== null)
     .join('\n\n');
   return (

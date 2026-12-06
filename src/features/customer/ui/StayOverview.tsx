@@ -11,8 +11,8 @@ export const SHEET_OVERLAP = space.s7;
 
 type Props = {
   title: string;
-  /** "Hotel", or the apartment's type ("Studio apartment"). */
-  kindWord: string;
+  /** The apartment's type ("Studio apartment"); null when it would only repeat the kind. */
+  kindWord: string | null;
   /** "Lekki, Lagos"; null when unknown. */
   place: string | null;
   /** Apartments: "4 guests · 2 bedrooms · 1 bathroom". */
@@ -28,8 +28,8 @@ type Props = {
 
 /**
  * Owner's pick A (2026-12-03, after Booking.com and Expedia): the white sheet still rides over the
- * photo's foot, but its content reads left to right like a place, not a document title: the kind
- * as a small line, the name, the place with a pin (opens Maps), the green score badge with its word
+ * photo's foot, but its content reads left to right like a place, not a document title: an
+ * apartment's type as a small line (never a bare "Hotel": owner, 2026-12-06), the name, the place with a pin (opens Maps), the green score badge with its word
  * and count (scrolls to reviews), then the top highlights as a row of icon chips.
  */
 export function StayOverview({
@@ -85,9 +85,11 @@ export function StayOverview({
       }}
     >
       <View style={{ gap: space.s2 }}>
-        <Text variant="labelSm" tone="textSecondary" testID="listing-kind">
-          {kindWord}
-        </Text>
+        {kindWord !== null ? (
+          <Text variant="labelSm" tone="textSecondary" testID="listing-kind">
+            {kindWord}
+          </Text>
+        ) : null}
         <Text variant="titleLg" accessibilityRole="header" testID="listing-title">
           {title}
         </Text>

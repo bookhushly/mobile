@@ -112,3 +112,28 @@ export function plainText(raw: string | null): string | null {
   // Decoded last: "&lt;b&gt;" is shown as text, never parsed as a tag.
   return tidy(decode(stripped));
 }
+
+/**
+ * A cancellation policy or house rules: plainText, except that some web rows store JSON (test
+ * events hold "[]", which showed as an empty box; device check 2026-12-06). An empty JSON list,
+ * object or null is no policy; a list of strings is one rule per line. Pure.
+ */
+export function policyText(raw: string | null): string | null {
+  if (raw === null) return null;
+  const t = raw.trim();
+  if (t === 'null' || /^\{\s*\}$/.test(t)) return null;
+  if (t.startsWith('[') && t.endsWith(']')) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(t);
+    } catch {
+      return plainText(raw);
+    }
+    if (!Array.isArray(parsed)) return plainText(raw);
+    const rules = parsed
+      .map((x) => (typeof x === 'string' ? plainText(x) : null))
+      .filter((x): x is string => x !== null);
+    return rules.length === 0 ? null : rules.map((r) => `• ${r}`).join('\n');
+  }
+  return plainText(raw);
+}

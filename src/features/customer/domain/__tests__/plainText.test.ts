@@ -1,4 +1,4 @@
-import { MAX_CHARS, plainText } from '@/features/customer/domain/plainText';
+import { MAX_CHARS, plainText, policyText } from '@/features/customer/domain/plainText';
 
 describe('plainText', () => {
   it('returns null for nothing to show', () => {
@@ -108,5 +108,27 @@ describe('plainText fast path (P6)', () => {
       const viaTags = plainText(`<span></span>${raw}`);
       expect(plainText(raw)).toBe(viaTags);
     }
+  });
+});
+
+// Device check 2026-12-06: test events store their policy as the text "[]", shown as "[]".
+describe('policyText', () => {
+  it('reads an empty JSON list, object or null as no policy', () => {
+    for (const raw of ['[]', ' [ ] ', '{}', 'null', '[""]', '[null]'])
+      expect(policyText(raw)).toBeNull();
+  });
+  it('reads a JSON list of rules as one per line', () => {
+    expect(policyText('["Full refund 7 days before", "No refund after"]')).toBe(
+      '• Full refund 7 days before\n• No refund after',
+    );
+  });
+  it('keeps plain and HTML policies as plainText does', () => {
+    expect(policyText('Full refund if cancelled 24 hours before.')).toBe(
+      'Full refund if cancelled 24 hours before.',
+    );
+    expect(policyText('<p>No refunds</p>')).toBe('No refunds');
+    expect(policyText(null)).toBeNull();
+    // Brackets in ordinary text stay text.
+    expect(policyText('[Updated] Full refund')).toBe('[Updated] Full refund');
   });
 });

@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { View, type ScrollView } from 'react-native';
 
 import { webListingUrl, type ListingKind } from '@/features/customer/domain/discover';
-import { plainText } from '@/features/customer/domain/plainText';
+import { policyText } from '@/features/customer/domain/plainText';
 import {
   apartmentSpecs,
   eventDateLine,
@@ -161,10 +161,10 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     );
 
   // A hotel books per room type: with no rooms to choose, it stays on the hand-off.
-  // A production test listing can be looked at, never booked (web #245 refuses its payment).
-  const checkout =
-    !isTest && inApp(kind, s.free) && !('hotel' in data && data.roomTypes.length === 0);
-  const blocked = isTest ? 'Test listing' : s.action.blocked;
+  // A production test listing books like any other (owner, 2026-12-06: the app is tested end to
+  // end before release); the server still refuses its payment (409 test_listing, said plainly).
+  const checkout = inApp(kind, s.free) && !('hotel' in data && data.roomTypes.length === 0);
+  const blocked = s.action.blocked;
   const label = !checkout
     ? s.action.label
     : kind === 'event'
@@ -282,11 +282,11 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
           />
           <StayOverview
             title={s.title}
-            kindWord={stayKindLine(
-              kind === 'hotel' ? 'hotel' : 'apartment',
-              'apartment' in data ? data.apartment.apartment_type : null,
-              null,
-            )}
+            kindWord={
+              'apartment' in data && data.apartment.apartment_type?.trim()
+                ? stayKindLine('apartment', data.apartment.apartment_type, null)
+                : null
+            }
             place={s.area ?? s.mapQuery}
             specs={'apartment' in data ? apartmentSpecs(data.apartment) : null}
             rating={s.rating}
@@ -311,7 +311,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       {isTest ? (
         <Banner
           tone="neutral"
-          message="This is a test listing. You can look around, but it can’t be booked or paid for."
+          message="This is a test listing. You can book it to try the app; payment for it is switched off."
           announceOnMount={false}
           testID="listing-test-notice"
         />
@@ -340,9 +340,9 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       {stay === null ? about : null}
       {'event_date' in data ? (
         <>
-          {plainText(data.cancellation_policy) !== null ? (
+          {policyText(data.cancellation_policy) !== null ? (
             <DetailSection label="Cancellation">
-              <ReadMoreText text={plainText(data.cancellation_policy) ?? ''} />
+              <ReadMoreText text={policyText(data.cancellation_policy) ?? ''} />
             </DetailSection>
           ) : null}
           {data.vendor_name?.trim() ? (
