@@ -9,7 +9,7 @@ type Props = { style?: StyleProp<ViewStyle>; testID?: string };
 
 /**
  * "Test listing", as the web shows it (web #245, `test-listing-badge.jsx`): an ink outline pill on
- * white, never violet. Production test listings can be browsed but not paid for.
+ * white, never violet. Production test listings book like any other and pay in Paystack test mode.
  */
 export function TestListingBadge({ style, testID }: Props) {
   return (

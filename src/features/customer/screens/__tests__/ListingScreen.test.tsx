@@ -682,9 +682,9 @@ describe('a production test listing (web #245)', () => {
     show(HOTEL);
     await render(<ListingScreen kind="hotel" {...props} />);
     expect(screen.getByTestId('listing-test-notice')).toHaveTextContent(
-      'This is a test listing. You can book it to try the app; payment for it is switched off.',
+      'This is a test listing. Book it to try the app and pay with a Paystack test card. No real money is taken.',
     );
-    // Bookable like any listing (owner, 2026-12-06); the server refuses only its payment.
+    // Bookable like any listing (owner, 2026-12-06); it pays in Paystack test mode.
     expect(
       within(screen.getByTestId('listing-footer')).queryByRole('button', { name: 'Test listing' }),
     ).toBeNull();

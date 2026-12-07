@@ -2,9 +2,9 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useContext, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { Rise } from '@/features/auth/components/Rise';
 import { WelcomeSlides } from '@/features/auth/components/WelcomeSlides';
 import { WELCOME_ENTERS_AT, welcomeUnderIntro } from '@/features/auth/launchIntro';
 import type { AuthNotice } from '@/features/auth/hooks/useAuthNotice';
@@ -22,17 +22,9 @@ const WORDMARK_WIDTH = (WORDMARK_HEIGHT * 1288) / 364;
 const SETTLE_FALLBACK_MS = motion.duration.moderate;
 // How far above the text the fade starts from clear.
 const FADE_ABOVE_PT = 120;
-// Logo, slides, then actions: a small fade and lift, one after another, no bounce.
-const [w1, w2, w3, w4] = motion.easing.decelerate;
-const RISE_EASE = Easing.bezier(w1, w2, w3, w4);
 // Logo, words, then actions rise in one after another. On a cold start they wait for the intro
 // so the entrance is seen, not played under the violet layer.
-function enter(step: number, after: number) {
-  return FadeInDown.duration(motion.duration.sheet)
-    .delay(after + step * motion.duration.fast)
-    .easing(RISE_EASE)
-    .withInitialValues({ opacity: 0, transform: [{ translateY: space.s5 }] });
-}
+const riseAt = (step: number, after: number) => after + step * motion.duration.fast;
 
 type Props = {
   notice: AuthNotice;
@@ -124,7 +116,7 @@ export function WelcomeScreen({
               />
             </View>
           ) : null}
-          <Animated.View entering={still ? undefined : enter(0, after)}>
+          <Rise still={still} delay={riseAt(0, after)}>
             <View accessible accessibilityRole="image" accessibilityLabel="Bookhushly">
               <Image
                 source={wordmark}
@@ -133,17 +125,11 @@ export function WelcomeScreen({
                 tintColor={color.onInverse}
               />
             </View>
-          </Animated.View>
-          <Animated.View
-            entering={still ? undefined : enter(1, after)}
-            style={{ marginTop: space.s7 }}
-          >
+          </Rise>
+          <Rise still={still} delay={riseAt(1, after)} style={{ marginTop: space.s7 }}>
             <WelcomeSlides />
-          </Animated.View>
-          <Animated.View
-            entering={still ? undefined : enter(2, after)}
-            style={{ marginTop: space.s7 }}
-          >
+          </Rise>
+          <Rise still={still} delay={riseAt(2, after)} style={{ marginTop: space.s7 }}>
             {/* Side by side, as Nike and IHG do: two equal choices, neither a full-width slab. Where
                 "Create account" would wrap (a 375 pt phone, large text) they stack instead, a
                 touch-target gap apart. */}
@@ -177,7 +163,7 @@ export function WelcomeScreen({
                 onPress={onBrowse}
               />
             </View>
-          </Animated.View>
+          </Rise>
         </View>
       </ScrollView>
     </View>

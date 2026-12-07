@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { getAnimatedStyle } from 'react-native-reanimated';
 
-import { typeVariants } from '@/shared/theme';
+import { motion, typeVariants } from '@/shared/theme';
 import { DensityProvider } from '@/shared/ui/DensityProvider';
 import { Input } from '@/shared/ui/Input';
+import { PasswordField } from '@/shared/ui/PasswordField';
 import { PinField } from '@/shared/ui/PinField';
 import { SearchField } from '@/shared/ui/SearchField';
 
@@ -140,4 +143,111 @@ it('pin field links its error to the input', async () => {
   await render(<PinField label="PIN" value="" onChangeText={jest.fn()} error="Wrong PIN" />);
   expect(screen.getByLabelText('PIN').props.accessibilityHint).toBe('Wrong PIN');
   expect(screen.getByText('Wrong PIN')).toBeTruthy();
+});
+
+it('aligns its text left, so a password’s dots start at the left on iOS', async () => {
+  await render(<PasswordField label="Password" value="" onChangeText={jest.fn()} />);
+  const style = StyleSheet.flatten(
+    screen.getByLabelText('Password').props.style as StyleProp<TextStyle>,
+  );
+  expect(style.textAlign).toBe('left');
+});
+
+it('passes its press handlers through while the title starts moving on touch-down', async () => {
+  const onPressIn = jest.fn();
+  const onPressOut = jest.fn();
+  await render(
+    <Input
+      label="Email"
+      value=""
+      onChangeText={jest.fn()}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+    />,
+  );
+  await fireEvent(screen.getByLabelText('Email'), 'pressIn', {});
+  await fireEvent(screen.getByLabelText('Email'), 'pressOut', {});
+  expect(onPressIn).toHaveBeenCalledTimes(1);
+  expect(onPressOut).toHaveBeenCalledTimes(1);
+});
+
+it('gives a password a Latin-only keyboard on iOS, so it never types right to left', async () => {
+  await render(<PasswordField label="Password" value="" onChangeText={jest.fn()} />);
+  expect(screen.getByLabelText('Password').props.keyboardType).toBe('ascii-capable');
+});
+
+describe('the title starts on touch-down', () => {
+  const titleY = () => {
+    const style = getAnimatedStyle(
+      screen.getByTestId('input-title', { includeHiddenElements: true }),
+    ) as { transform: [{ translateY: number }, { scale: number }] };
+    return style.transform[0].translateY;
+  };
+  const settleAll = async () => {
+    await act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('rises on press and settles back when no focus follows (the touch was a scroll)', async () => {
+    await render(<Input label="Email" value="" onChangeText={jest.fn()} />);
+    const field = screen.getByLabelText('Email');
+    await fireEvent(field, 'pressIn', {});
+    await settleAll();
+    expect(titleY()).toBeLessThan(0);
+    await fireEvent(field, 'pressOut', {});
+    await settleAll();
+    expect(titleY()).toBeCloseTo(0);
+  });
+
+  it('stays up when the focus arrives', async () => {
+    await render(<Input label="Email" value="" onChangeText={jest.fn()} />);
+    const field = screen.getByLabelText('Email');
+    await fireEvent(field, 'pressIn', {});
+    await fireEvent(field, 'pressOut', {});
+    await fireEvent(field, 'focus', {});
+    await settleAll();
+    expect(titleY()).toBeLessThan(0);
+  });
+
+  it('leaves a read-only field’s title where it is', async () => {
+    await render(<Input label="Email" value="" editable={false} onChangeText={jest.fn()} />);
+    await fireEvent(screen.getByLabelText('Email'), 'pressIn', {});
+    await settleAll();
+    expect(titleY()).toBeCloseTo(0);
+  });
+
+  it('clears its pending settle on unmount', async () => {
+    await render(<Input label="Email" value="" onChangeText={jest.fn()} />);
+    const field = screen.getByLabelText('Email');
+    const set = jest.spyOn(globalThis, 'setTimeout');
+    const clear = jest.spyOn(globalThis, 'clearTimeout');
+    await fireEvent(field, 'pressIn', {});
+    await fireEvent(field, 'pressOut', {});
+    const at = set.mock.calls.findIndex(([, ms]) => ms === motion.duration.moderate);
+    expect(at).toBeGreaterThanOrEqual(0);
+    const id: unknown = set.mock.results[at]?.value;
+    await screen.unmount();
+    expect(clear).toHaveBeenCalledWith(id);
+    set.mockRestore();
+    clear.mockRestore();
+  });
+});
+
+it('keeps the default keyboard for a password on Android', async () => {
+  const os = Platform.OS;
+  Platform.OS = 'android';
+  try {
+    await render(<PasswordField label="Password" value="" onChangeText={jest.fn()} />);
+    expect(screen.getByLabelText('Password').props.keyboardType).toBe('default');
+  } finally {
+    Platform.OS = os;
+  }
 });
