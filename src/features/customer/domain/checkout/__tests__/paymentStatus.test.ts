@@ -224,7 +224,7 @@ describe('settleVerdict', () => {
 describe('test listings (web #245)', () => {
   it('refuses a test listing with words and no retry button', () => {
     const e = { kind: 'conflict', code: 'test_listing' } as const;
-    expect(startErrorWords(e)).toBe('This is a test listing, so it can’t be paid for.');
+    expect(startErrorWords(e)).toBe('Payment isn’t available for this test listing. No money was taken.');
     expect(startErrorAction(e)).toBeNull();
   });
   it('a failed test-listing check is a transient failure: try again, never a refusal', () => {

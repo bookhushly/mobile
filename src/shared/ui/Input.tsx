@@ -55,6 +55,8 @@ export function Input({
   ref,
   onFocus,
   onBlur,
+  onPressIn,
+  onPressOut,
   onChangeText,
   style,
   placeholder,
@@ -87,10 +89,25 @@ export function Input({
     target.current = to;
     lift.set(still ? to : withTiming(to, { duration: motion.duration.base, easing: EASE }));
   }
-  // Values set from outside (a cleared form, a prefilled profile).
+  // iOS reports focus on finger-up, a JS hop later, while the caret shows at once below the title:
+  // the title lagged behind the tap (owner, 2026-12-07). It now starts on touch-down; a touch that
+  // becomes a scroll never focuses, so the title settles back once the press ends. While a press
+  // waits for its focus, a re-render doesn't pull the title back down.
+  const hasFocus = useRef(false);
+  const pressing = useRef(false);
+  const floatedNow = useRef(floated);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Values set from outside (a cleared form, a prefilled profile, AutoFill).
   useEffect(() => {
-    move(floated ? 1 : 0);
+    floatedNow.current = floated;
+    if (!pressing.current) move(floated ? 1 : 0);
   });
+  useEffect(
+    () => () => {
+      if (settle.current !== null) clearTimeout(settle.current);
+    },
+    [],
+  );
   const titleStyle = useAnimatedStyle(() => {
     const t = lift.get();
     // Shrinking from the left edge moves the text's centre up by half the lost height.
@@ -133,6 +150,7 @@ export function Input({
         >
           {hideLabel ? null : (
             <Animated.View
+              testID="input-title"
               pointerEvents="none"
               // The input carries the label for screen readers.
               accessibilityElementsHidden
@@ -162,17 +180,40 @@ export function Input({
             placeholder={hideLabel || floated ? placeholder : undefined}
             {...rest}
             maxFontSizeMultiplier={value.maxScale}
+            onPressIn={(e) => {
+              // A read-only field never focuses: its title stays put.
+              if (!hideLabel && rest.editable !== false) {
+                pressing.current = true;
+                move(1);
+              }
+              onPressIn?.(e);
+            }}
+            onPressOut={(e) => {
+              if (pressing.current) {
+                if (settle.current !== null) clearTimeout(settle.current);
+                // Long enough for a slow focus; if none comes, the title goes where the value says.
+                settle.current = setTimeout(() => {
+                  settle.current = null;
+                  pressing.current = false;
+                  if (!hasFocus.current) move(floatedNow.current ? 1 : 0);
+                }, motion.duration.moderate);
+              }
+              onPressOut?.(e);
+            }}
             onChangeText={(t) => {
               // Controlled fields already know their value: no extra render per keystroke.
               if (!controlled) setTyped(t !== '');
               onChangeText?.(t);
             }}
             onFocus={(e) => {
+              hasFocus.current = true;
+              pressing.current = false;
               if (!hideLabel) move(1);
               setFocused(true);
               onFocus?.(e);
             }}
             onBlur={(e) => {
+              hasFocus.current = false;
               if (!filled) move(0);
               setFocused(false);
               onBlur?.(e);
@@ -183,6 +224,10 @@ export function Input({
                 // Room above the text for the shrunk title.
                 paddingTop: textTop,
                 paddingBottom: 0,
+                // Set, not left to iOS's "natural", which follows the keyboard: text typed on an
+                // Arabic one ran from the right (2026-12-07). English only (LTR) until a second
+                // language (decision 2026-12-03).
+                textAlign: 'left',
                 color: color.textPrimary,
                 fontFamily: fontFamily(value.font, value.weight),
                 fontSize: value.size,

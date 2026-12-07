@@ -36,8 +36,9 @@ const CODED_WORDS: ReadonlyMap<string, string> = new Map([
   ['conflict:booking_total_invalid', 'This booking’s price couldn’t be confirmed. Start again'],
   ['conflict:already_paid', 'This booking is already paid.'],
   ['conflict:booking_cancelled', 'This booking has ended. Start again to book.'],
-  // Web #245: test listings are on production but can't be paid for.
-  ['conflict:test_listing', 'This is a test listing, so it can’t be paid for.'],
+  // Web #245: test listings pay only by card in Paystack test mode; crypto, or test mode switched
+  // off on the server, still answers 409 test_listing.
+  ['conflict:test_listing', 'Payment isn’t available for this test listing. No money was taken.'],
   ['unknown:email_required', 'Add an email to your profile to pay.'],
   // A provider transaction may exist: check-status settles it before any new Pay.
   ['unavailable:record_failed', 'Couldn’t start payment. Check again.'],

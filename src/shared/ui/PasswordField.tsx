@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { Platform, Pressable } from 'react-native';
 
 import { Icon } from './Icon';
 import { Input } from './Input';
@@ -14,6 +14,10 @@ export function PasswordField(props: Props) {
     <Input
       autoCapitalize="none"
       autoCorrect={false}
+      // Latin keyboards only (iOS). With the default type the field took the last keyboard used,
+      // Arabic on the owner's phone, so the password went in right to left (recording,
+      // 2026-12-07). The email field already gets a Latin one from its email type.
+      keyboardType={Platform.OS === 'ios' ? 'ascii-capable' : 'default'}
       {...props}
       secureTextEntry={!shown}
       right={

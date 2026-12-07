@@ -162,7 +162,8 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
 
   // A hotel books per room type: with no rooms to choose, it stays on the hand-off.
   // A production test listing books like any other (owner, 2026-12-06: the app is tested end to
-  // end before release); the server still refuses its payment (409 test_listing, said plainly).
+  // end before release); it pays in Paystack test mode (web feat/test-listing-paystack-test-mode),
+  // and where the server still refuses (crypto, or test mode off) the 409 test_listing says so.
   const checkout = inApp(kind, s.free) && !('hotel' in data && data.roomTypes.length === 0);
   const blocked = s.action.blocked;
   const label = !checkout
@@ -311,7 +312,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       {isTest ? (
         <Banner
           tone="neutral"
-          message="This is a test listing. You can book it to try the app; payment for it is switched off."
+          message="This is a test listing. Book it to try the app and pay with a Paystack test card. No real money is taken."
           announceOnMount={false}
           testID="listing-test-notice"
         />
