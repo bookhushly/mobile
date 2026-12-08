@@ -21,9 +21,10 @@ const features: Features = {
   checkoutEvents: true,
   // Phase 4c kill switch (spec P2): in-app payment (Paystack initialise/verify).
   checkoutPayments: true,
-  // Vendor mode (DECISION-11): dev builds only until the web vendor routes ship
-  // (docs/superpowers/specs/2026-11-25-vendor-web-routes.md); until then it runs on sample data.
-  vendorMode: __DEV__,
+  // Vendor mode (DECISION-11): on in all builds since 2026-12-08 for external TestFlight testing
+  // (owner's call). Hotel, apartment and event vendors' Today and Earnings are still sample data
+  // until the web ships routes for them (see vendorSource.ts); every other vendor screen is live.
+  vendorMode: true,
   // Vendor mode reads and writes the web's vendor routes (web PR #248) instead of sample data, for
   // car rental, logistics and security companies and the wallet, plus hotel and apartment bookings
   // (`/api/vendor/bookings`) and apartment status changes. On since 2026-11-26, when the PR #248
