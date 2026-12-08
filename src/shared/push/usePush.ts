@@ -21,7 +21,13 @@ export function usePush({ signedIn, mode, onOpen }: Props): void {
     setPushSignedIn(signedIn);
     if (!signedIn) return;
     void pushRegistration.register();
-    const sub = Notifications.addPushTokenListener(() => {
+    // Only a token that changed registers again: fetching the token (inside register) fires this
+    // listener with the same token, which looped and spent the rate limit (2026-12-08).
+    let seen: string | null = null;
+    const sub = Notifications.addPushTokenListener((t) => {
+      const value = typeof t.data === 'string' ? t.data : JSON.stringify(t.data);
+      if (value === seen) return;
+      seen = value;
       void pushRegistration.register();
     });
     return () => {

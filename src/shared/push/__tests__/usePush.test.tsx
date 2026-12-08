@@ -43,6 +43,20 @@ it('registers while signed in, and again when the token changes', async () => {
   expect(register).toHaveBeenCalledTimes(2);
 });
 
+it('ignores a token event that repeats the same token (fetching the token fires one)', async () => {
+  await renderHook(() => {
+    usePush({ signedIn: true, mode: 'customer', onOpen: jest.fn() });
+  });
+  expect(register).toHaveBeenCalledTimes(1);
+  const listener = jest.mocked(Notifications.addPushTokenListener).mock.calls[0]?.[0];
+  listener?.({ type: 'ios', data: 'device-1' });
+  listener?.({ type: 'ios', data: 'device-1' });
+  listener?.({ type: 'ios', data: 'device-1' });
+  expect(register).toHaveBeenCalledTimes(2);
+  listener?.({ type: 'ios', data: 'device-2' });
+  expect(register).toHaveBeenCalledTimes(3);
+});
+
 it('opens a tapped push once the mode is known, and only once', async () => {
   lastResponse.mockReturnValue(tapped({ type: 'b', booking_type: 'event', booking_id: UUID }));
   const onOpen = jest.fn();
