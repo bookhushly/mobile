@@ -46,7 +46,30 @@ export function createPushRegistration(d: Deps) {
     for (const [n, at] of m) if (now - at > NONCE_TTL_MS) m.delete(n);
   };
 
-  async function register(): Promise<RegisterOutcome> {
+  // One register at a time. Fetching the token fires the push-token listener, which registers
+  // again; without this that looped about 170 times a second and spent the account's whole rate
+  // limit, so bookings got 429 (2026-12-08). A call while one runs may carry news the run already
+  // missed (a new token, a granted permission), so it books one more run after it: never more
+  // than one, and the listener drops the repeat event that run's own token fetch fires.
+  let running: Promise<RegisterOutcome> | null = null;
+  let asked = 0;
+  function register(): Promise<RegisterOutcome> {
+    asked += 1;
+    if (running) return running;
+    const run = async (): Promise<RegisterOutcome> => {
+      for (;;) {
+        const before = asked;
+        const outcome = await registerOnce();
+        if (asked === before) return outcome;
+      }
+    };
+    running = run().finally(() => {
+      running = null;
+    });
+    return running;
+  }
+
+  async function registerOnce(): Promise<RegisterOutcome> {
     let token: string | null;
     try {
       token = await d.token();
@@ -129,6 +152,9 @@ export function createPushRegistration(d: Deps) {
 
     /** Before sign-out: this phone stops getting the account's pushes. Best effort, never throws. */
     async remove(): Promise<void> {
+      // A register still running would otherwise POST after this DELETE and keep the phone on
+      // this account; the next account then gets its own register, not this one's.
+      await running?.catch(() => undefined);
       let token = lastToken;
       try {
         // Registered at an earlier launch but not this one (offline, refused): still remove it.

@@ -6,6 +6,7 @@ type Call = { path: string; method?: string; body?: unknown };
 function setup(replies: Record<string, unknown[]> = {}) {
   const calls: Call[] = [];
   let now = 0;
+  let token = 'ExponentPushToken[abc]';
   const request = jest.fn((path: string, opts: { method?: string; body?: unknown }) => {
     calls.push({ path, method: opts.method, body: opts.body });
     const key = `${opts.method ?? 'GET'} ${path}`;
@@ -14,7 +15,7 @@ function setup(replies: Record<string, unknown[]> = {}) {
   });
   const reg = createPushRegistration({
     api: { request } as never,
-    token: () => Promise.resolve('ExponentPushToken[abc]'),
+    token: () => Promise.resolve(token),
     deviceId: () => Promise.resolve('device-secret'),
     platform: 'ios',
     appVersion: '1.2.0',
@@ -26,10 +27,39 @@ function setup(replies: Record<string, unknown[]> = {}) {
     later: (ms: number) => {
       now += ms;
     },
+    setToken: (next: string) => {
+      token = next;
+    },
   };
 }
 
 describe('push registration (web docs/mobile/PUSH_API.md)', () => {
+  it('one register at a time: calls while one runs book a single rerun (no request storm)', async () => {
+    // The token fetch fires the push-token listener, which registers again: before this guard
+    // that looped about 170 times a second and spent the account's rate limit (2026-12-08).
+    const { reg, calls } = setup();
+    const outcomes = await Promise.all([
+      reg.register(),
+      reg.register(),
+      reg.register(),
+      reg.register(),
+    ]);
+    expect(outcomes).toEqual(['registered', 'registered', 'registered', 'registered']);
+    // The run, plus one rerun for everything that arrived during it.
+    expect(calls).toHaveLength(2);
+    // Once it has finished, a later register is a new one.
+    await reg.register();
+    expect(calls).toHaveLength(3);
+  });
+
+  it('a token that changes while a register runs is the one that ends up registered', async () => {
+    const { reg, calls, setToken } = setup();
+    const first = reg.register();
+    setToken('ExponentPushToken[new]');
+    await Promise.all([first, reg.register()]);
+    expect(calls.at(-1)?.body).toMatchObject({ token: 'ExponentPushToken[new]' });
+  });
+
   it('registers the token with the platform, version and this install’s device id', async () => {
     const { reg, calls } = setup();
     expect(await reg.register()).toBe('registered');
@@ -125,6 +155,15 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
       method: 'DELETE',
       body: { token: 'ExponentPushToken[abc]' },
     });
+  });
+
+  it('sign-out waits for a register still running, so the DELETE lands after its POST', async () => {
+    // Otherwise the POST could arrive after the DELETE and keep the phone on the old account.
+    const { reg, calls } = setup();
+    const registering = reg.register();
+    await reg.remove();
+    await registering;
+    expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE']);
   });
 
   it('removes the phone’s token even when this launch never registered it', async () => {

@@ -2,9 +2,29 @@ import type { z } from 'zod';
 
 import type { Clock } from '@/shared/lib/clock';
 import { errorFromResponse, isRetryable, type ApiError } from '@/shared/lib/errors';
+import { log } from '@/shared/lib/log';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+/** A path without its query (a search can carry what someone typed). */
+const bare = (path: string) => path.split('?')[0] ?? path;
+
+/**
+ * Dev builds only (log.debug never prints in production): every answer with what the limiter and
+ * Vercel's firewall said, so a 429 can be traced to its source (rate limit vs firewall).
+ */
+function traceResponse(method: Method, path: string, res: Response) {
+  log.debug('api', {
+    method,
+    path: bare(path),
+    status: res.status,
+    limit: res.headers.get('x-ratelimit-limit'),
+    remaining: res.headers.get('x-ratelimit-remaining'),
+    mitigated: res.headers.get('x-vercel-mitigated'),
+    vercelId: res.headers.get('x-vercel-id'),
+  });
+}
 
 export type RequestOptions<T> = {
   method?: Method;
@@ -115,6 +135,7 @@ export function createApiClient(deps: Deps) {
       const init: RequestInit = { method, headers, signal: controller.signal };
       if (body !== undefined) init.body = form ? body : JSON.stringify(body);
       const res = await deps.fetchFn(`${deps.baseUrl}${path}`, init);
+      traceResponse(method, path, res);
       recordDate(res);
       reach(res.status < 500);
       return ok(res);
@@ -122,6 +143,7 @@ export function createApiClient(deps: Deps) {
       if (outerSignal?.aborted) return err({ kind: 'aborted' });
       reach(false);
       const aborted = e instanceof Error && e.name === 'AbortError';
+      log.debug('api', { method, path: bare(path), failed: aborted ? 'timeout' : 'network' });
       return err(aborted ? { kind: 'timeout' } : { kind: 'network' });
     } finally {
       clearTimeout(timer);
