@@ -1,5 +1,6 @@
 import type { Contact } from '@/features/customer/domain/carRental/carRequest';
 import { isIsoDate, type IsoDate } from '@/shared/lib/lagosDay';
+import { addressLongEnough } from '@/features/customer/domain/addressLength';
 
 // A security request as the customer builds it (Phase 6, the car rental pattern). Values are the
 // web's own (`components/shared/services/security-questionnaire.jsx`, `lib/rfq/schemas.js`); the
@@ -131,47 +132,67 @@ export function count(raw: string): number | null {
   return Number.isInteger(n) && n >= 1 && n <= COUNT_MAX ? n : Number.NaN;
 }
 
-const MIN_ADDRESS = 3;
+/** Why a step can't go on yet, first in the order its fields appear; null when it can. */
+export type SecurityMissing =
+  | 'service'
+  | 'address'
+  | 'state'
+  | 'startDate'
+  | 'startDatePast'
+  | 'endBeforeStart'
+  | 'duration'
+  | 'guards'
+  | 'guardType'
+  | 'attendance'
+  | 'eventHours'
+  | 'entrances'
+  | 'notesTooLong';
 
-export function securityStepReady(step: SecurityStep, d: SecurityDraft, today: IsoDate): boolean {
+export function securityStepMissing(
+  step: SecurityStep,
+  d: SecurityDraft,
+  today: IsoDate,
+): SecurityMissing | null {
   switch (step) {
     case 'service':
-      return d.service !== null;
+      return d.service === null ? 'service' : null;
     case 'where':
-      return d.state !== null && d.address.trim().length >= MIN_ADDRESS;
+      if (!addressLongEnough(d.address)) return 'address';
+      return d.state === null ? 'state' : null;
     case 'when':
-      return (
-        d.startDate !== null &&
-        isIsoDate(d.startDate) &&
-        d.startDate >= today &&
-        (d.endDate === null || d.endDate >= d.startDate)
-      );
+      if (d.startDate === null || !isIsoDate(d.startDate)) return 'startDate';
+      if (d.startDate < today) return 'startDatePast';
+      if (d.endDate !== null && d.endDate < d.startDate) return 'endBeforeStart';
+      return null;
     case 'team':
-      return (
-        d.duration !== null &&
-        d.guardType !== null &&
-        Number.isInteger(d.guards) &&
-        d.guards >= 1 &&
-        d.guards <= MAX_GUARDS
-      );
+      if (d.duration === null) return 'duration';
+      if (!Number.isInteger(d.guards) || d.guards < 1 || d.guards > MAX_GUARDS) return 'guards';
+      return d.guardType === null ? 'guardType' : null;
     case 'bring':
-      return true;
+      return null;
     case 'details': {
       // Only the questions shown for this service count (a hidden answer must never block Send).
       const event = d.service === 'event_security';
       const property = isPropertyService(d.service);
-      return (
-        (!event || !Number.isNaN(count(d.attendance) ?? 0)) &&
-        (!event || !Number.isNaN(count(d.eventHours) ?? 0)) &&
-        (!property || !Number.isNaN(count(d.entrances) ?? 0)) &&
-        d.notes.trim().length <= NOTES_MAX &&
-        d.incidentDetails.trim().length <= NOTES_MAX
-      );
+      if (event && Number.isNaN(count(d.attendance) ?? 0)) return 'attendance';
+      if (event && Number.isNaN(count(d.eventHours) ?? 0)) return 'eventHours';
+      if (property && Number.isNaN(count(d.entrances) ?? 0)) return 'entrances';
+      if (d.notes.trim().length > NOTES_MAX || d.incidentDetails.trim().length > NOTES_MAX) {
+        return 'notesTooLong';
+      }
+      return null;
     }
     case 'check':
-      return SECURITY_STEPS.every((s) => s === 'check' || securityStepReady(s, d, today));
+      for (const s of SECURITY_STEPS) {
+        const missing = s === 'check' ? null : securityStepMissing(s, d, today);
+        if (missing !== null) return missing;
+      }
+      return null;
   }
 }
+
+export const securityStepReady = (step: SecurityStep, d: SecurityDraft, today: IsoDate) =>
+  securityStepMissing(step, d, today) === null;
 
 export type SecurityBody = {
   service_type: SecurityService;

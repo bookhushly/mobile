@@ -53,7 +53,9 @@ describe('TripFlowScreen', () => {
     await fireEvent.press(screen.getByTestId('day-2026-12-18'));
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByText('Pick at least one service to continue.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('trip-service-hotel'));
+    expect(screen.queryByTestId('trip-next-why')).toBeNull();
     await fireEvent.press(screen.getByTestId('trip-service-car_rental'));
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('trip-name').props.value).toBe('Lagos trip, December');

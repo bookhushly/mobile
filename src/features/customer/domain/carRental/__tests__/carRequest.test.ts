@@ -3,6 +3,7 @@ import {
   contactFor,
   EMPTY_DRAFT,
   pickDay,
+  stepMissing,
   stepReady,
   submitBody,
   tripDays,
@@ -222,5 +223,43 @@ describe('askAgainDraft', () => {
       pickupDate: null,
       returnDate: null,
     });
+  });
+});
+
+describe('stepMissing (why Next is off, in the order the fields appear)', () => {
+  it('names the first thing in the way on each step', () => {
+    expect(stepMissing('where', EMPTY_DRAFT, TODAY)).toBe('pickupAddress');
+    expect(stepMissing('where', { ...EMPTY_DRAFT, pickupAddress: 'Allen' }, TODAY)).toBe(
+      'pickupState',
+    );
+    expect(
+      stepMissing('where', { ...ready, destination: { address: '', state: null } }, TODAY),
+    ).toBe('destinationState');
+    expect(stepMissing('when', EMPTY_DRAFT, TODAY)).toBe('pickupDate');
+    expect(stepMissing('when', { ...ready, pickupDate: '2026-11-30' }, TODAY)).toBe(
+      'pickupDatePast',
+    );
+    expect(stepMissing('when', { ...ready, returnDate: '2026-12-04' }, TODAY)).toBe(
+      'returnBeforePickup',
+    );
+    expect(stepMissing('how', EMPTY_DRAFT, TODAY)).toBe('tripType');
+    expect(
+      stepMissing('details', { ...ready, pricingModel: 'hourly', durationValue: 'x' }, TODAY),
+    ).toBe('duration');
+    expect(stepMissing('details', { ...ready, notes: 'x'.repeat(1001) }, TODAY)).toBe(
+      'notesTooLong',
+    );
+  });
+
+  it('on the check step, names what is missing from an earlier step', () => {
+    expect(stepMissing('check', { ...ready, pickupState: null }, TODAY)).toBe('pickupState');
+  });
+
+  it('is null exactly when the step is ready', () => {
+    for (const step of ['where', 'when', 'how', 'car', 'details', 'check'] as const) {
+      for (const d of [EMPTY_DRAFT, ready]) {
+        expect(stepMissing(step, d, TODAY) === null).toBe(stepReady(step, d, TODAY));
+      }
+    }
   });
 });

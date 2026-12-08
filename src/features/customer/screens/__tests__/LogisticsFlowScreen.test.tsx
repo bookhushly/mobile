@@ -148,3 +148,29 @@ it('signed out: Ask for quotes asks for sign-in and sends nothing yet', async ()
   expect(useSignInPrompt.getState().reason).toBe('book');
   expect(send).not.toHaveBeenCalled();
 });
+
+it('says why Next is off, and what changes it', async () => {
+  await render(
+    <LogisticsFlowScreen
+      userId="u1"
+      email="ada@example.com"
+      onClose={jest.fn()}
+      onSent={jest.fn()}
+    />,
+  );
+  expect(screen.getByText('Pick a service to continue.')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('logistics-service-delivery'));
+  expect(screen.queryByTestId('logistics-next-why')).toBeNull();
+  await fireEvent.press(next());
+
+  expect(
+    screen.getByText('Type the pick-up address (at least 3 characters) to continue.'),
+  ).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId('logistics-pickup-address'), '12');
+  expect(screen.getByText('Type at least 3 characters to continue (1 more).')).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId('logistics-pickup-address'), '12 Allen');
+  expect(screen.getByText('Pick the pick-up state to continue.')).toBeTruthy();
+  await pickState('logistics-pickup-state', 'lag', 'Lagos');
+  expect(screen.queryByTestId('logistics-next-why')).toBeNull();
+  expect(next()).toBeEnabled();
+});

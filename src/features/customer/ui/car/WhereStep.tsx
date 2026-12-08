@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import type { CarDraft } from '@/features/customer/domain/carRental/carRequest';
 import { CheckRow } from '@/features/customer/ui/CheckRow';
 import { StateSheet, stateName } from '@/features/customer/ui/car/StateSheet';
+import { addressHint } from '@/features/customer/ui/addressWords';
 import { borderWidth, color, radius, space } from '@/shared/theme';
 import { Icon, Input, Stack, Text, useDensity } from '@/shared/ui';
 
@@ -65,7 +66,7 @@ export function WhereStep({ draft, onChange }: Props) {
     <Stack gap="s6">
       <Input
         label="Meeting point"
-        hint="A street, hotel or landmark the driver can find"
+        hint={addressHint(draft.pickupAddress, 'A street, hotel or landmark the driver can find')}
         value={draft.pickupAddress}
         onChangeText={(t) => {
           onChange({ pickupAddress: t });

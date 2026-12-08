@@ -1,4 +1,5 @@
 import type {
+  CarMissing,
   PricingModel,
   Purpose,
   TripType,
@@ -114,3 +115,17 @@ export function guideWords(g: { min: number; max: number }, m: PricingModel): st
     g.min === g.max ? formatNaira(g.min) : `${formatNaira(g.min)}–${formatNaira(g.max)}`;
   return unit === undefined ? `About ${range}` : `About ${range} ${unit}`;
 }
+
+/** Shown above Next while it is off: what to do to go on. */
+export const CAR_MISSING: Record<CarMissing, string> = {
+  pickupAddress: 'Type the meeting point (at least 3 characters) to continue.',
+  pickupState: 'Pick the state of the meeting point to continue.',
+  destinationState: 'Pick where the trip ends, or turn off “Going to another state?”.',
+  pickupDate: 'Pick a pick-up date to continue.',
+  pickupDatePast: 'That pick-up date has passed. Pick today or a later day.',
+  returnBeforePickup: 'The return date is before pick-up. Pick a later return date.',
+  tripType: 'Choose how you’ll use the car to continue.',
+  passengers: 'Set between 1 and 60 passengers to continue.',
+  duration: 'Type your estimate as a number to continue.',
+  notesTooLong: 'Shorten your notes to 1,000 characters to continue.',
+};

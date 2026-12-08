@@ -1,5 +1,6 @@
 import type { Contact } from '@/features/customer/domain/carRental/carRequest';
 import { isIsoDate, type IsoDate } from '@/shared/lib/lagosDay';
+import { addressLongEnough } from '@/features/customer/domain/addressLength';
 
 // A logistics request as the customer builds it (Phase 6, the car rental pattern). Values are the
 // web's own (`components/shared/services/logistics-questionnaire.jsx`, `lib/rfq/schemas.js`); the
@@ -89,9 +90,6 @@ export const EMPTY_LOGISTICS: LogisticsDraft = {
   notes: '',
 };
 
-const MIN_ADDRESS = 3;
-const placeReady = (p: Place) => p.state !== null && p.address.trim().length >= MIN_ADDRESS;
-
 /** The typed value as naira: null when blank; NaN when it isn't a non-negative number. */
 function itemValue(d: LogisticsDraft): number | null {
   const raw = d.itemValue.replace(/[,\s₦]/g, '');
@@ -101,40 +99,63 @@ function itemValue(d: LogisticsDraft): number | null {
   return Number.isFinite(n) && n >= 0 && n <= ITEM_VALUE_MAX ? n : Number.NaN;
 }
 
-export function logisticsStepReady(
+/** Why a step can't go on yet, first in the order its fields appear; null when it can. */
+export type LogisticsMissing =
+  | 'serviceType'
+  | 'pickupAddress'
+  | 'pickupState'
+  | 'dropoffAddress'
+  | 'dropoffState'
+  | 'pickupDate'
+  | 'pickupDatePast'
+  | 'deliveryBeforePickup'
+  | 'itemDescription'
+  | 'descriptionTooLong'
+  | 'quantity'
+  | 'itemValue'
+  | 'notesTooLong';
+
+export function logisticsStepMissing(
   step: LogisticsStep,
   d: LogisticsDraft,
   today: IsoDate,
-): boolean {
+): LogisticsMissing | null {
   switch (step) {
     case 'service':
-      return d.serviceType !== null;
+      return d.serviceType === null ? 'serviceType' : null;
     case 'pickup':
-      return placeReady(d.pickup);
+      if (!addressLongEnough(d.pickup.address)) return 'pickupAddress';
+      return d.pickup.state === null ? 'pickupState' : null;
     case 'dropoff':
-      return placeReady(d.dropoff);
+      if (!addressLongEnough(d.dropoff.address)) return 'dropoffAddress';
+      return d.dropoff.state === null ? 'dropoffState' : null;
     case 'when':
-      return (
-        d.pickupDate !== null &&
-        isIsoDate(d.pickupDate) &&
-        d.pickupDate >= today &&
-        (d.deliveryDate === null || d.deliveryDate >= d.pickupDate)
-      );
-    case 'item':
-      return (
-        d.itemDescription.trim() !== '' &&
-        d.itemDescription.trim().length <= DESCRIPTION_MAX &&
-        !Number.isNaN(itemValue(d) ?? 0) &&
-        Number.isInteger(d.quantity) &&
-        d.quantity >= 1 &&
-        d.quantity <= QUANTITY_MAX
-      );
+      if (d.pickupDate === null || !isIsoDate(d.pickupDate)) return 'pickupDate';
+      if (d.pickupDate < today) return 'pickupDatePast';
+      if (d.deliveryDate !== null && d.deliveryDate < d.pickupDate) return 'deliveryBeforePickup';
+      return null;
+    case 'item': {
+      const description = d.itemDescription.trim();
+      if (description === '') return 'itemDescription';
+      if (description.length > DESCRIPTION_MAX) return 'descriptionTooLong';
+      if (!Number.isInteger(d.quantity) || d.quantity < 1 || d.quantity > QUANTITY_MAX) {
+        return 'quantity';
+      }
+      return Number.isNaN(itemValue(d) ?? 0) ? 'itemValue' : null;
+    }
     case 'vehicle':
-      return d.notes.trim().length <= INSTRUCTIONS_MAX;
+      return d.notes.trim().length > INSTRUCTIONS_MAX ? 'notesTooLong' : null;
     case 'check':
-      return LOGISTICS_STEPS.every((s) => s === 'check' || logisticsStepReady(s, d, today));
+      for (const s of LOGISTICS_STEPS) {
+        const missing = s === 'check' ? null : logisticsStepMissing(s, d, today);
+        if (missing !== null) return missing;
+      }
+      return null;
   }
 }
+
+export const logisticsStepReady = (step: LogisticsStep, d: LogisticsDraft, today: IsoDate) =>
+  logisticsStepMissing(step, d, today) === null;
 
 export type LogisticsBody = {
   service_type: ServiceType;

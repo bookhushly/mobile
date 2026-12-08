@@ -1,6 +1,7 @@
 import {
   EMPTY_SECURITY,
   securityBody,
+  securityStepMissing,
   securityStepReady,
   type SecurityDraft,
 } from '@/features/customer/domain/security/securityRequest';
@@ -142,5 +143,37 @@ describe('securityBody', () => {
   it('is null while anything required is missing', () => {
     expect(securityBody({ ...ready, guardType: null }, contact, TODAY)).toBeNull();
     expect(securityBody(ready, { ...contact, phone: '' }, TODAY)).toBeNull();
+  });
+});
+
+describe('securityStepMissing (why Next is off, in the order the fields appear)', () => {
+  const m = securityStepMissing;
+  it('names the first thing in the way on each step', () => {
+    expect(m('service', EMPTY_SECURITY, TODAY)).toBe('service');
+    expect(m('where', EMPTY_SECURITY, TODAY)).toBe('address');
+    expect(m('where', { ...ready, state: null }, TODAY)).toBe('state');
+    expect(m('when', EMPTY_SECURITY, TODAY)).toBe('startDate');
+    expect(m('when', { ...ready, startDate: '2026-11-30' }, TODAY)).toBe('startDatePast');
+    expect(m('when', { ...ready, endDate: '2026-12-04' }, TODAY)).toBe('endBeforeStart');
+    expect(m('team', { ...ready, duration: null }, TODAY)).toBe('duration');
+    expect(m('team', { ...ready, guards: 501 }, TODAY)).toBe('guards');
+    expect(m('team', { ...ready, guardType: null }, TODAY)).toBe('guardType');
+    const event: SecurityDraft = { ...ready, service: 'event_security' };
+    expect(m('details', { ...event, attendance: 'many' }, TODAY)).toBe('attendance');
+    expect(m('details', { ...event, eventHours: 'x' }, TODAY)).toBe('eventHours');
+    expect(m('details', { ...ready, entrances: '0' }, TODAY)).toBe('entrances');
+    expect(m('details', { ...ready, notes: 'x'.repeat(1001) }, TODAY)).toBe('notesTooLong');
+  });
+
+  it('on the check step, names what is missing from an earlier step', () => {
+    expect(m('check', { ...ready, guardType: null }, TODAY)).toBe('guardType');
+  });
+
+  it('is null exactly when the step is ready', () => {
+    for (const step of ['service', 'where', 'when', 'team', 'bring', 'details', 'check'] as const) {
+      for (const d of [EMPTY_SECURITY, ready]) {
+        expect(m(step, d, TODAY) === null).toBe(securityStepReady(step, d, TODAY));
+      }
+    }
   });
 });

@@ -1,4 +1,5 @@
 import {
+  ChevronRight,
   CircleHelp,
   ExternalLink,
   FileText,
@@ -6,19 +7,20 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
 
 import { useProfile, useSaveProfile } from '@/features/customer/hooks/useProfile';
 import {
   ProfileFieldSheet,
   type ProfileField,
 } from '@/features/customer/screens/ProfileFieldSheet';
+import { useAvatar } from '@/features/customer/hooks/useAvatar';
+import { AvatarSheet } from '@/features/customer/ui/AvatarSheet';
 import { initials } from '@/features/customer/ui/initials';
 import { openWeb } from '@/features/customer/ui/links';
+import { ProfileCard } from '@/features/customer/ui/ProfileCard';
 import { APP_VERSION } from '@/shared/api/instance';
-import { HELP_URL, PRIVACY_URL, TERMS_URL } from '@/shared/config/store';
+import { HELP_URL, TERMS_URL } from '@/shared/config/store';
 import { formatNigerianPhone } from '@/shared/lib/phone';
-import { cardSize, color, elevation, radius, space } from '@/shared/theme';
 import {
   Button,
   ErrorState,
@@ -30,10 +32,8 @@ import {
   SkeletonRows,
   Stack,
   Text,
-  TextLink,
 } from '@/shared/ui';
 
-const AVATAR = cardSize.avatarLg;
 const ADD = 'Not provided';
 
 type Props = {
@@ -42,17 +42,20 @@ type Props = {
   /** The mode switcher (renders nothing when the user has one mode). */
   modeSwitcher?: ReactNode;
   onSignOut: () => void;
-  onDeleteAccount: () => void;
+  /** Privacy and data: the privacy policy, notifications, and deleting the account. */
+  onPrivacy: () => void;
 };
 
 // Spec C14; Mobbin §6.
-export function AccountScreen({ userId, email, modeSwitcher, onSignOut, onDeleteAccount }: Props) {
+export function AccountScreen({ userId, email, modeSwitcher, onSignOut, onPrivacy }: Props) {
   const { profile, loading, refetch } = useProfile(userId);
   const { save, saving } = useSaveProfile(userId);
   // The field stays set while the sheet slides away; `opened` keys a fresh draft per open.
   const [field, setField] = useState<ProfileField | null>(null);
   const [opened, setOpened] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const { avatar, choose } = useAvatar(userId);
+  const [picking, setPicking] = useState(false);
 
   const edit = (f: ProfileField) => {
     setField(f);
@@ -119,46 +122,14 @@ export function AccountScreen({ userId, email, modeSwitcher, onSignOut, onDelete
 
   return (
     <Screen scroll header={<Header title="Account" />}>
-      {/* Airbnb's profile card (Mobbin, 2026-11-15): a raised card, the initials large in a
-          neutral circle, the name and email centred under it. */}
-      <View
-        style={{
-          alignItems: 'center',
-          gap: space.s3,
-          paddingVertical: space.s7,
-          paddingHorizontal: space.s5,
-          borderRadius: radius.r4,
-          borderCurve: 'continuous',
-          backgroundColor: color.surface,
-          ...elevation.e3,
+      <ProfileCard
+        name={name}
+        email={shown}
+        avatar={avatar}
+        onChangePicture={() => {
+          setPicking(true);
         }}
-      >
-        <View
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          style={{
-            width: AVATAR,
-            height: AVATAR,
-            borderRadius: radius.rFull,
-            // Neutral: violet is for the action and the selected state, never decoration.
-            backgroundColor: color.wash,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text variant="displaySm" maxScale={1}>
-            {initials(name, shown)}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'center', gap: space.s1 }}>
-          <Text variant="title" align="center" numberOfLines={2}>
-            {name === '' ? 'Your account' : name}
-          </Text>
-          <Text variant="bodySm" tone="textSecondary" align="center" numberOfLines={1}>
-            {shown}
-          </Text>
-        </View>
-      </View>
+      />
       {modeSwitcher}
       <Stack gap="s1">
         <SectionHeader label="Your details" />
@@ -168,17 +139,33 @@ export function AccountScreen({ userId, email, modeSwitcher, onSignOut, onDelete
         <SectionHeader label="Help and legal" />
         {link('Help', HELP_URL, CircleHelp)}
         {link('Terms', TERMS_URL, FileText)}
-        {link('Privacy', PRIVACY_URL, ShieldCheck)}
+        <ListRow
+          title="Privacy and data"
+          leading={<Icon as={ShieldCheck} size="md" />}
+          onPress={onPrivacy}
+          trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
+          testID="account-privacy"
+        />
       </Stack>
       <Stack gap="s3">
         <Button variant="secondary" label="Sign out" onPress={onSignOut} />
-        <View style={{ alignItems: 'center' }}>
-          <TextLink label="Delete account" onPress={onDeleteAccount} />
-        </View>
         <Text variant="caption" tone="textSecondary" align="center">
           {`Version ${APP_VERSION}`}
         </Text>
       </Stack>
+      <AvatarSheet
+        visible={picking}
+        avatar={avatar}
+        initials={initials(name, shown)}
+        onPick={(next) => {
+          choose(next);
+          setPicking(false);
+        }}
+        onTone={choose}
+        onClose={() => {
+          setPicking(false);
+        }}
+      />
       {field !== null && profile !== null ? (
         <ProfileFieldSheet
           key={opened}

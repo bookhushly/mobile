@@ -1,4 +1,5 @@
 import type {
+  SecurityMissing,
   Duration,
   GuardType,
   PropertySize,
@@ -95,3 +96,20 @@ export function priceUnit(d: Duration): string | null {
       return null;
   }
 }
+
+/** Shown above Next while it is off: what to do to go on. */
+export const SECURITY_MISSING: Record<SecurityMissing, string> = {
+  service: 'Pick a service to continue.',
+  address: 'Type the address (at least 3 characters) to continue.',
+  state: 'Pick the state to continue.',
+  startDate: 'Pick a start date to continue.',
+  startDatePast: 'That start date has passed. Pick today or a later day.',
+  endBeforeStart: 'The end date is before the start. Pick a later end date.',
+  duration: 'Choose how long you need guards to continue.',
+  guards: 'Set between 1 and 500 guards to continue.',
+  guardType: 'Choose armed or unarmed to continue.',
+  attendance: 'Type the number of guests as a whole number, or leave it blank.',
+  eventHours: 'Type how many hours it runs as a whole number, or leave it blank.',
+  entrances: 'Type the number of entrances as a whole number, or leave it blank.',
+  notesTooLong: 'Shorten your notes to 1,000 characters to continue.',
+};

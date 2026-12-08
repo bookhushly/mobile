@@ -1,4 +1,5 @@
 import { daysBetween, isIsoDate, type IsoDate } from '@/shared/lib/lagosDay';
+import { addressLongEnough } from '@/features/customer/domain/addressLength';
 
 // A car rental request as the customer builds it, step by step (Phase 6, design 1A). Values are
 // the web's own (`app/(user)/rent-car/page.jsx`, `lib/rfq/schemas.js`): the server re-checks all
@@ -88,33 +89,52 @@ function duration(d: CarDraft): number | null {
   return Number.isFinite(n) && n > 0 ? n : Number.NaN;
 }
 
-const MIN_ADDRESS = 3;
+/** Why a step can't go on yet, first in the order its fields appear; null when it can. */
+export type CarMissing =
+  | 'pickupAddress'
+  | 'pickupState'
+  | 'destinationState'
+  | 'pickupDate'
+  | 'pickupDatePast'
+  | 'returnBeforePickup'
+  | 'tripType'
+  | 'passengers'
+  | 'duration'
+  | 'notesTooLong';
 
-export function stepReady(step: Step, d: CarDraft, today: IsoDate): boolean {
+export function stepMissing(step: Step, d: CarDraft, today: IsoDate): CarMissing | null {
   switch (step) {
     case 'where':
-      return (
-        d.pickupState !== null &&
-        d.pickupAddress.trim().length >= MIN_ADDRESS &&
-        (d.destination === null || d.destination.state !== null)
-      );
+      if (!addressLongEnough(d.pickupAddress)) return 'pickupAddress';
+      if (d.pickupState === null) return 'pickupState';
+      if (d.destination !== null && d.destination.state === null) return 'destinationState';
+      return null;
     case 'when':
-      return (
-        d.pickupDate !== null &&
-        isIsoDate(d.pickupDate) &&
-        d.pickupDate >= today &&
-        (d.returnDate === null || d.returnDate >= d.pickupDate)
-      );
+      if (d.pickupDate === null || !isIsoDate(d.pickupDate)) return 'pickupDate';
+      if (d.pickupDate < today) return 'pickupDatePast';
+      if (d.returnDate !== null && d.returnDate < d.pickupDate) return 'returnBeforePickup';
+      return null;
     case 'how':
-      return d.tripType !== null && d.passengers >= 1 && d.passengers <= MAX_PASSENGERS;
+      if (d.tripType === null) return 'tripType';
+      if (d.passengers < 1 || d.passengers > MAX_PASSENGERS) return 'passengers';
+      return null;
     case 'car':
-      return true;
+      return null;
     case 'details':
-      return !Number.isNaN(duration(d) ?? 0) && d.notes.trim().length <= NOTES_MAX;
+      if (Number.isNaN(duration(d) ?? 0)) return 'duration';
+      if (d.notes.trim().length > NOTES_MAX) return 'notesTooLong';
+      return null;
     case 'check':
-      return STEPS.every((s) => s === 'check' || stepReady(s, d, today));
+      for (const s of STEPS) {
+        const missing = s === 'check' ? null : stepMissing(s, d, today);
+        if (missing !== null) return missing;
+      }
+      return null;
   }
 }
+
+export const stepReady = (step: Step, d: CarDraft, today: IsoDate) =>
+  stepMissing(step, d, today) === null;
 
 type Dates = { pickupDate: IsoDate | null; returnDate: IsoDate | null };
 

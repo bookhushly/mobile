@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import {
   STEPS,
-  stepReady,
+  stepMissing,
   submitBody,
   tripDays,
   type CarDraft,
@@ -23,7 +23,7 @@ import { HowStep } from '@/features/customer/ui/car/HowStep';
 import { StepHeader } from '@/features/customer/ui/car/StepHeader';
 import { PickupTimeChips, WhenStep } from '@/features/customer/ui/car/WhenStep';
 import { WhereStep } from '@/features/customer/ui/car/WhereStep';
-import { daysWords } from '@/features/customer/ui/car/carWords';
+import { daysWords, CAR_MISSING } from '@/features/customer/ui/car/carWords';
 import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
@@ -75,7 +75,8 @@ export function CarRequestFlowScreen({ userId, email, onClose, onSent }: Props) 
   });
   const guide = useCarPriceGuide(draft.pickupState, draft.vehicleType, draft.pricingModel);
   const index = STEPS.indexOf(step);
-  const ready = stepReady(step, draft, today);
+  const missing = stepMissing(step, draft, today);
+  const ready = missing === null;
 
   const { title, note } = TITLE[step];
   const heading = (
@@ -160,6 +161,7 @@ export function CarRequestFlowScreen({ userId, email, onClose, onSent }: Props) 
           problem={sender.problem}
           label={label}
           disabled={!ready || sender.sending}
+          why={missing === null ? null : CAR_MISSING[missing]}
           loading={sender.sending}
           onPress={() => {
             if (step === 'check') void sender.sendNow();

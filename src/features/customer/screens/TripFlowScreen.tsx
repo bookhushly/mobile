@@ -7,19 +7,21 @@ import { useShallow } from 'zustand/react/shallow';
 import {
   suggestName,
   TRIP_STEPS,
-  tripStepReady,
+  tripStepMissing,
   type TripStep,
 } from '@/features/customer/domain/trips/trips';
 import { CustomerLoadError } from '@/features/customer/hooks/customerKeys';
 import { useTripDraft } from '@/features/customer/hooks/useTripDraft';
 import { useCreateTrip } from '@/features/customer/hooks/useTrips';
 import { StepHeader } from '@/features/customer/ui/car/StepHeader';
+import { NextBlocked } from '@/features/customer/ui/NextBlocked';
 import {
   TripNameStep,
   TripServicesStep,
   TripWhenStep,
   TripWhereStep,
 } from '@/features/customer/ui/trips/TripSteps';
+import { TRIP_MISSING } from '@/features/customer/ui/trips/tripWords';
 import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
@@ -55,7 +57,8 @@ export function TripFlowScreen({ userId, onClose, onCreated }: Props) {
   const [tripId] = useState(() => Crypto.randomUUID());
   const today = lagosToday(clock.serverNow());
   const index = TRIP_STEPS.indexOf(step);
-  const ready = tripStepReady(step, draft);
+  const missing = tripStepMissing(step, draft);
+  const ready = missing === null;
 
   // Android back steps back, like the round button; on the first step it leaves.
   useEffect(() => {
@@ -128,6 +131,12 @@ export function TripFlowScreen({ userId, onClose, onCreated }: Props) {
               }
             />
           ) : null}
+          {create.isPending ? null : (
+            <NextBlocked
+              why={missing === null ? null : TRIP_MISSING[missing]}
+              testID="trip-next-why"
+            />
+          )}
           <Button
             label={step === 'name' ? 'Create trip' : skippable ? 'Skip' : 'Next'}
             variant={skippable ? 'secondary' : 'primary'}

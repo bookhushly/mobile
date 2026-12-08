@@ -40,7 +40,7 @@ function withProfile(p: ProfileRow | null, over: Partial<ReturnType<typeof usePr
 }
 
 async function open(over: { modeSwitcher?: React.ReactNode } = {}) {
-  const h = { onSignOut: jest.fn(), onDeleteAccount: jest.fn() };
+  const h = { onSignOut: jest.fn(), onPrivacy: jest.fn() };
   await render(<AccountScreen userId="u1" email="ada@example.com" {...h} {...over} />);
   return h;
 }
@@ -86,8 +86,6 @@ it('shows the header, each detail, help links and the version', async () => {
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/help');
   await fireEvent.press(screen.getByRole('button', { name: 'Terms, opens bookhushly.com' }));
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/terms');
-  await fireEvent.press(screen.getByRole('button', { name: 'Privacy, opens bookhushly.com' }));
-  expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/privacy');
 });
 
 it('unset details read "Add"', async () => {
@@ -228,13 +226,14 @@ it('a saved edit closes the sheet', async () => {
   });
 });
 
-it('sign out and delete account call back', async () => {
+it('sign out calls back; deleting lives one level down, under Privacy and data', async () => {
   withProfile(full);
   const h = await open();
   await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
   expect(h.onSignOut).toHaveBeenCalled();
-  await fireEvent.press(screen.getByRole('link', { name: 'Delete account' }));
-  expect(h.onDeleteAccount).toHaveBeenCalled();
+  expect(screen.queryByText('Delete account')).toBeNull();
+  await fireEvent.press(screen.getByTestId('account-privacy'));
+  expect(h.onPrivacy).toHaveBeenCalled();
 });
 
 it('text fields scroll in their sheet; the state list keeps its own list', async () => {
@@ -245,4 +244,17 @@ it('text fields scroll in their sheet; the state list keeps its own list', async
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
   await fireEvent.press(screen.getByRole('button', { name: 'State, Lagos, edit' }));
   expect(scrollsInSheet(screen.getByLabelText('Search states') as unknown as Node)).toBe(false);
+});
+
+it('the picture opens a sheet of people; the pick is shown and kept', async () => {
+  withProfile(full);
+  await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Change your picture' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Woman in a hijab' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Change your picture' }));
+  expect(screen.getByRole('radio', { name: 'Woman in a hijab' })).toBeChecked();
+  // A tone is saved in place: the sheet stays open to compare.
+  await fireEvent.press(screen.getByRole('radio', { name: 'Light skin tone' }));
+  expect(screen.getByRole('radio', { name: 'Light skin tone' })).toBeChecked();
+  expect(screen.getByRole('radio', { name: 'Woman in a hijab' })).toBeChecked();
 });
