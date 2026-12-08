@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { space } from '@/shared/theme';
+import { NextBlocked } from '@/features/customer/ui/NextBlocked';
 import { Banner, Button } from '@/shared/ui';
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   problem: { words: string; refused: boolean } | null;
   label: string;
   disabled: boolean;
+  /** Why the button is off, when it is (the step's missing answer); null otherwise. */
+  why: string | null;
   loading: boolean;
   onPress: () => void;
   testID: string;
@@ -28,6 +31,7 @@ export function FlowFooter({
   problem,
   label,
   disabled,
+  why,
   loading,
   onPress,
   testID,
@@ -50,6 +54,9 @@ export function FlowFooter({
       {problem === null ? null : (
         <Banner tone={problem.refused ? 'danger' : 'neutral'} message={problem.words} />
       )}
+      {disabled && !loading && !detailsUnknown ? (
+        <NextBlocked why={why} testID={`${testID}-why`} />
+      ) : null}
       <Button
         label={label}
         disabled={disabled || detailsUnknown}

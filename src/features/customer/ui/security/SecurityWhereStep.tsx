@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SecurityDraft } from '@/features/customer/domain/security/securityRequest';
 import { StateSheet } from '@/features/customer/ui/car/StateSheet';
 import { StateField } from '@/features/customer/ui/car/WhereStep';
+import { addressHint } from '@/features/customer/ui/addressWords';
 import { Input, Stack, Text } from '@/shared/ui';
 
 type Props = { draft: SecurityDraft; onChange: (p: Partial<SecurityDraft>) => void };
@@ -17,6 +18,7 @@ export function SecurityWhereStep({ draft, onChange }: Props) {
       <Input
         label={personal ? 'Where they meet you' : 'Address'}
         value={draft.address}
+        hint={addressHint(draft.address)}
         onChangeText={(t) => {
           onChange({ address: t });
         }}

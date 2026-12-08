@@ -6,7 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import {
   SECURITY_STEPS,
   securityBody,
-  securityStepReady,
+  securityStepMissing,
   type SecurityDraft,
   type SecurityStep,
 } from '@/features/customer/domain/security/securityRequest';
@@ -14,6 +14,7 @@ import { SECURITY_KIND } from '@/features/customer/hooks/rfqKinds';
 import { useSecurityDraft, useSecurityPriceGuide } from '@/features/customer/hooks/useSecurity';
 import { useRequestSender } from '@/features/customer/hooks/useRequestSender';
 import { FlowFooter } from '@/features/customer/ui/car/FlowFooter';
+import { SECURITY_MISSING } from '@/features/customer/ui/security/securityWords';
 import { StepHeader } from '@/features/customer/ui/car/StepHeader';
 import { PickupTimeChips } from '@/features/customer/ui/car/WhenStep';
 import { BringStep } from '@/features/customer/ui/security/BringStep';
@@ -71,7 +72,8 @@ export function SecurityFlowScreen({ userId, email, onClose, onSent }: Props) {
   });
   const guide = useSecurityPriceGuide(draft.state, draft.guardType, draft.duration);
   const index = SECURITY_STEPS.indexOf(step);
-  const ready = securityStepReady(step, draft, today);
+  const missing = securityStepMissing(step, draft, today);
+  const ready = missing === null;
 
   const { title, note } = TITLE[step];
   const heading = (
@@ -151,6 +153,7 @@ export function SecurityFlowScreen({ userId, email, onClose, onSent }: Props) {
           problem={sender.problem}
           label={step === 'check' ? 'Ask for quotes' : 'Next'}
           disabled={!ready || sender.sending}
+          why={missing === null ? null : SECURITY_MISSING[missing]}
           loading={sender.sending}
           onPress={() => {
             if (step === 'check') void sender.sendNow();

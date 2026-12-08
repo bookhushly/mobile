@@ -1,6 +1,7 @@
 import {
   EMPTY_LOGISTICS,
   logisticsBody,
+  logisticsStepMissing,
   logisticsStepReady,
   type LogisticsDraft,
 } from '@/features/customer/domain/logistics/logisticsRequest';
@@ -110,5 +111,52 @@ describe('logisticsBody', () => {
   it('is null while anything required is missing', () => {
     expect(logisticsBody({ ...ready, serviceType: null }, contact, TODAY)).toBeNull();
     expect(logisticsBody(ready, { ...contact, phone: '' }, TODAY)).toBeNull();
+  });
+});
+
+describe('logisticsStepMissing (why Next is off, in the order the fields appear)', () => {
+  const m = logisticsStepMissing;
+  it('names the first thing in the way on each step', () => {
+    expect(m('service', EMPTY_LOGISTICS, TODAY)).toBe('serviceType');
+    expect(m('pickup', EMPTY_LOGISTICS, TODAY)).toBe('pickupAddress');
+    expect(m('pickup', { ...ready, pickup: { ...ready.pickup, state: null } }, TODAY)).toBe(
+      'pickupState',
+    );
+    expect(m('dropoff', { ...ready, dropoff: { ...ready.dropoff, address: 'Wu' } }, TODAY)).toBe(
+      'dropoffAddress',
+    );
+    expect(m('dropoff', { ...ready, dropoff: { ...ready.dropoff, state: null } }, TODAY)).toBe(
+      'dropoffState',
+    );
+    expect(m('when', EMPTY_LOGISTICS, TODAY)).toBe('pickupDate');
+    expect(m('when', { ...ready, pickupDate: '2026-11-30' }, TODAY)).toBe('pickupDatePast');
+    expect(m('when', { ...ready, deliveryDate: '2026-12-03' }, TODAY)).toBe('deliveryBeforePickup');
+    expect(m('item', EMPTY_LOGISTICS, TODAY)).toBe('itemDescription');
+    expect(m('item', { ...ready, itemDescription: 'x'.repeat(1001) }, TODAY)).toBe(
+      'descriptionTooLong',
+    );
+    expect(m('item', { ...ready, quantity: 0 }, TODAY)).toBe('quantity');
+    expect(m('item', { ...ready, itemValue: 'lots' }, TODAY)).toBe('itemValue');
+    expect(m('vehicle', { ...ready, notes: 'x'.repeat(1001) }, TODAY)).toBe('notesTooLong');
+  });
+
+  it('on the check step, names what is missing from an earlier step', () => {
+    expect(m('check', { ...ready, pickupDate: null }, TODAY)).toBe('pickupDate');
+  });
+
+  it('is null exactly when the step is ready', () => {
+    for (const step of [
+      'service',
+      'pickup',
+      'dropoff',
+      'when',
+      'item',
+      'vehicle',
+      'check',
+    ] as const) {
+      for (const d of [EMPTY_LOGISTICS, ready]) {
+        expect(m(step, d, TODAY) === null).toBe(logisticsStepReady(step, d, TODAY));
+      }
+    }
   });
 });

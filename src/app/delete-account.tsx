@@ -8,6 +8,7 @@ import {
   type Unsynced,
 } from '@/features/auth/domain/deletionPlan';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { forgetAvatar } from '@/features/customer/hooks/useAvatar';
 import { DeleteAccountScreen } from '@/features/auth/screens/DeleteAccountScreen';
 import { api } from '@/shared/api/instance';
 import { checkSignOut } from '@/shared/lib/signOutGuard';
@@ -61,6 +62,7 @@ export default function DeleteAccountRoute() {
         onDeleted={() => {
           // The id is captured here: a banned refresh may already have emitted SIGNED_OUT, and
           // the wipe must still run. Signing out flips auth; the effect above then leaves.
+          void forgetAvatar(state.userId);
           void signOutAfterDeletion(state.userId);
         }}
         onCancel={() => {

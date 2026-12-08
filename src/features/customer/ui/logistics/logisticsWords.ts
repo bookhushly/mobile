@@ -1,4 +1,5 @@
 import type {
+  LogisticsMissing,
   ItemCategory,
   ItemWeight,
   LogisticsVehicle,
@@ -62,3 +63,20 @@ export function itemWords(i: {
 export function stateRoute(from: string, to: string, name: (s: string) => string): string {
   return from === to ? name(from) : `${name(from)} → ${name(to)}`;
 }
+
+/** Shown above Next while it is off: what to do to go on. */
+export const LOGISTICS_MISSING: Record<LogisticsMissing, string> = {
+  serviceType: 'Pick a service to continue.',
+  pickupAddress: 'Type the pick-up address (at least 3 characters) to continue.',
+  pickupState: 'Pick the pick-up state to continue.',
+  dropoffAddress: 'Type the drop-off address (at least 3 characters) to continue.',
+  dropoffState: 'Pick the drop-off state to continue.',
+  pickupDate: 'Pick a pick-up date to continue.',
+  pickupDatePast: 'That pick-up date has passed. Pick today or a later day.',
+  deliveryBeforePickup: 'The delivery date is before pick-up. Pick a later delivery date.',
+  itemDescription: 'Say what you’re sending to continue.',
+  descriptionTooLong: 'Shorten the description to 1,000 characters to continue.',
+  quantity: 'Set between 1 and 10,000 items to continue.',
+  itemValue: 'Type what it’s worth as a number, or leave it blank.',
+  notesTooLong: 'Shorten the instructions to 1,000 characters to continue.',
+};

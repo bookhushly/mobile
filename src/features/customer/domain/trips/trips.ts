@@ -117,17 +117,23 @@ export const EMPTY_TRIP: TripDraft = {
 export const TRIP_NAME_MAX = 100;
 export const TRIP_NOTES_MAX = 1000;
 
-export function tripStepReady(step: TripStep, d: TripDraft): boolean {
+/** Why a step can't go on yet; null when it can. */
+export type TripMissing = 'services' | 'name';
+
+export function tripStepMissing(step: TripStep, d: TripDraft): TripMissing | null {
   switch (step) {
     case 'where':
     case 'when':
-      return true;
+      return null;
     case 'services':
-      return d.services.length > 0;
+      return d.services.length > 0 ? null : 'services';
     case 'name':
-      return d.services.length > 0 && d.name.trim() !== '';
+      if (d.services.length === 0) return 'services';
+      return d.name.trim() === '' ? 'name' : null;
   }
 }
+
+export const tripStepReady = (step: TripStep, d: TripDraft) => tripStepMissing(step, d) === null;
 
 /** The web's suggestion when the name step opens empty. */
 export function suggestName(destination: string | null, start: IsoDate | null): string {

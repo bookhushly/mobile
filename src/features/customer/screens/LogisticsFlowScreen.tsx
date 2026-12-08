@@ -6,7 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import {
   LOGISTICS_STEPS,
   logisticsBody,
-  logisticsStepReady,
+  logisticsStepMissing,
   type LogisticsDraft,
   type LogisticsStep,
 } from '@/features/customer/domain/logistics/logisticsRequest';
@@ -15,6 +15,7 @@ import { useLogisticsPriceGuide } from '@/features/customer/hooks/useLogistics';
 import { useLogisticsDraft } from '@/features/customer/hooks/useLogisticsDraft';
 import { useRequestSender } from '@/features/customer/hooks/useRequestSender';
 import { FlowFooter } from '@/features/customer/ui/car/FlowFooter';
+import { LOGISTICS_MISSING } from '@/features/customer/ui/logistics/logisticsWords';
 import { StepHeader } from '@/features/customer/ui/car/StepHeader';
 import { PickupTimeChips } from '@/features/customer/ui/car/WhenStep';
 import { ItemStep } from '@/features/customer/ui/logistics/ItemStep';
@@ -74,7 +75,8 @@ export function LogisticsFlowScreen({ userId, email, onClose, onSent }: Props) {
   });
   const guide = useLogisticsPriceGuide(draft.pickup.state, draft.vehicleType);
   const index = LOGISTICS_STEPS.indexOf(step);
-  const ready = logisticsStepReady(step, draft, today);
+  const missing = logisticsStepMissing(step, draft, today);
+  const ready = missing === null;
 
   const { title, note } = TITLE[step];
   const heading = (
@@ -153,6 +155,7 @@ export function LogisticsFlowScreen({ userId, email, onClose, onSent }: Props) {
           problem={sender.problem}
           label={step === 'check' ? 'Ask for quotes' : 'Next'}
           disabled={!ready || sender.sending}
+          why={missing === null ? null : LOGISTICS_MISSING[missing]}
           loading={sender.sending}
           onPress={() => {
             if (step === 'check') void sender.sendNow();

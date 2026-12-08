@@ -38,8 +38,8 @@ function SignedInAccount({ userId, email }: { userId: string; email: string }) {
       onSignOut={() => {
         signOut();
       }}
-      onDeleteAccount={() => {
-        router.push('/delete-account');
+      onPrivacy={() => {
+        router.push('/privacy-data');
       }}
     />
   );

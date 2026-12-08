@@ -12,6 +12,7 @@ import {
   suggestName,
   TRIP_SERVICES,
   tripProgress,
+  tripStepMissing,
   tripStepReady,
   type Trip,
 } from '@/features/customer/domain/trips/trips';
@@ -137,5 +138,17 @@ describe('after a booking (the web’s cross-sell)', () => {
     const done = trip({ id: 'done', services: [{ id: 's1', type: 'hotel', status: 'booked' }] });
     expect(openTrip([done, trip({ id: 't2' }), trip({ id: 't3' })])?.id).toBe('t2');
     expect(openTrip([done])).toBeNull();
+  });
+});
+
+describe('tripStepMissing', () => {
+  it('asks for a service, then a name', () => {
+    expect(tripStepMissing('where', EMPTY_TRIP)).toBeNull();
+    expect(tripStepMissing('services', EMPTY_TRIP)).toBe('services');
+    expect(tripStepMissing('name', EMPTY_TRIP)).toBe('services');
+    expect(tripStepMissing('name', { ...EMPTY_TRIP, services: ['hotel'], name: ' ' })).toBe('name');
+    expect(
+      tripStepMissing('name', { ...EMPTY_TRIP, services: ['hotel'], name: 'Lagos' }),
+    ).toBeNull();
   });
 });

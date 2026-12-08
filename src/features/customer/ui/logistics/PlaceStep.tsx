@@ -4,6 +4,7 @@ import type { LogisticsDraft, Place } from '@/features/customer/domain/logistics
 import { CheckRow } from '@/features/customer/ui/CheckRow';
 import { StateSheet } from '@/features/customer/ui/car/StateSheet';
 import { StateField } from '@/features/customer/ui/car/WhereStep';
+import { addressHint } from '@/features/customer/ui/addressWords';
 import { Input, Stack, Text } from '@/shared/ui';
 
 type Props = {
@@ -29,6 +30,7 @@ export function PlaceStep({ draft, end, onChange }: Props) {
       <Input
         label="Street address"
         value={place.address}
+        hint={addressHint(place.address)}
         onChangeText={(t) => {
           set({ address: t });
         }}
