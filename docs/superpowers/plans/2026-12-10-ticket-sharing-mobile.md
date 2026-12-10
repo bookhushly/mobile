@@ -29,77 +29,88 @@
   - **Given away:** "Sent to {email}".
   - **Incoming request:** "{name} sent you a ticket for {event}". Actions: "Accept", "Decline".
   - **Cutoff:** "Sending closes 2 hours before the event".
-- **Printed QR.** The printed QR value is `staticTicketUrl(id, printVersion)`: `https://bookhushly.com/t/<id>` for version 1, and `…?v=N` for N ≥ 2.
+- **Printed QR.** The printed QR value is the server's `print_url` for that ticket (`https://bookhushly.com/t/<id>` when never reissued, `…?k=<32 hex>` after). The app never builds a keyed URL itself; `staticTicketUrl(id)` is only the fallback when the server sent no `print_url`.
 - **Feature switch.** While the server's sharing switch is off, `GET /api/tickets/shares` answers 404. The app then hides "Send to a friend" and the incoming-requests section, and nothing else changes.
 - **Design rules.** Hex only in `src/shared/theme`, no `fontWeight`, no `any`; follow DESIGN_SYSTEM.md. The violet accent goes only on the primary action: Send and Accept.
 
 ## Review focus
 
-1. **A gate phone that was offline when the friend accepted, scanning the buyer's old PDF.** The roster still shows version 1, so it admits the ticket offline. That's accepted by the 2-hour cutoff, but after a delta sync it must refuse with `reissued`. Test: task 2, `delta sync then old printed code is refused`.
+1. **A gate phone that was offline when the friend accepted, scanning the buyer's old PDF.** The roster still has no key hash, so it admits the ticket offline. That's accepted by the 2-hour cutoff, but after a delta sync it must refuse with `reissued`. Test: task 2, `delta sync then old printed code is refused`.
 2. **The answer to an accept is lost on a bad network.** Never show "couldn't accept". Re-read the shares, and only then show accepted or still pending. Test: task 5, `lost accept answer rechecks shares`.
 3. **A buyer opening their tickets offline after giving one away.** The wallet must not show the given-away ticket's printed QR once a sync has seen the change. Test: task 3, `wallet drops tickets held by someone else`.
-4. **The friend's received ticket with no signal.** The printed fallback must show the version-2 URL, never the bare v1 URL. Test: task 6, `received ticket fallback uses its print version`.
+4. **The friend's received ticket with no signal.** The printed fallback must show the server's keyed `print_url`, never the bare URL. Test: task 6, `received ticket fallback uses its print url`.
 5. **A send to an address the server treats as "no account" (vendor, staff, unconfirmed).** Show the exact no-account copy, and keep the ticket with the sender. Test: task 4, `no_account keeps ticket and shows copy`.
 
 ---
 
-### Task 1: The printed-code version through the gate's online scan and outbox
+### Task 1: The printed-code key through the gate's online scan and outbox
+
+> **Rework note (2026-12-10).** Tasks 1 and 2 were first built with a version number in the QR (`?v=N`, commits c830c58 and 711d600). The security review showed the buyer could forge it, so the owner chose a secret key. The text below is the final design; a rework commit converts the version code to it. `MIGRATIONS[2]` has never shipped in a build, so it is rewritten in place rather than followed by a fourth migration.
 
 **Files:**
-- Modify: `src/features/gate/domain/parseTicketCode.ts`, `src/features/gate/api/scan.ts`, `src/features/gate/api/batch.ts`, `src/features/gate/offline/schema.ts` (append `MIGRATIONS[2]`), `src/features/gate/offline/outboxStore.ts`, `src/features/gate/offline/batchSync.ts`
-- Test: `src/features/gate/domain/__tests__/parseTicketCode.test.ts`, `src/features/gate/api/__tests__/scan.test.ts`, `src/features/gate/offline/__tests__/migration3.test.ts` (new, modelled on `migration2.test.ts`), plus the existing outbox and batch tests
+- Modify: `src/features/gate/domain/parseTicketCode.ts`, `src/features/gate/api/scan.ts`, `src/features/gate/api/batch.ts`, `src/features/gate/offline/schema.ts` (`MIGRATIONS[2]`), `src/features/gate/offline/outboxStore.ts`, `src/features/gate/offline/batchSync.ts`, `src/features/gate/domain/scanQueue.ts`, `src/features/gate/hooks/scanSession.ts` (or wherever "Try again" re-submits)
+- Test: `src/features/gate/domain/__tests__/parseTicketCode.test.ts`, `src/features/gate/api/__tests__/scan.test.ts`, `src/features/gate/offline/__tests__/migration3.test.ts`, plus the existing outbox, batch, queue and session tests
 
 **Interfaces:**
 - **Produces:**
-  - `ParsedCode = { kind: 'rotating' | 'static'; value: TicketCode; printVersion: number | null }`. The version is the `v` query parameter as an integer from 1 to 1,000,000, on static codes only, and null otherwise.
-  - `submitScan(client, eventId, code: TicketCode, printVersion: number | null)`: the body adds `print_version` when it isn't null.
-  - `BatchItem` adds `print_version?: number`.
-  - The outbox row gets a `print_version INTEGER NULL` column.
+  - `ParsedCode = { kind: 'rotating' | 'static'; value: TicketCode; printKey: string | null }`. The key is the `k` query parameter when it is exactly 32 lowercase hex characters (`/^[0-9a-f]{32}$/`), on static codes only; null otherwise. A malformed `k` is null, never an error.
+  - `submitScan(client, eventId, code: TicketCode, printKey: string | null)`: the body adds `print_key` when it isn't null.
+  - `BatchItem` adds `print_key?: string`.
+  - The outbox row gets a `print_key TEXT NULL` column.
   - `MIGRATIONS[2]`:
     ```sql
-    ALTER TABLE outbox ADD COLUMN print_version INTEGER;
+    ALTER TABLE outbox ADD COLUMN print_key TEXT;
     ALTER TABLE roster_ticket ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE roster_ticket ADD COLUMN print_key_hash TEXT;
     ALTER TABLE roster_staging ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE roster_staging ADD COLUMN print_key_hash TEXT;
     ```
-    `ROSTER_COLUMNS` gains `print_version INTEGER NOT NULL DEFAULT 1`, so fresh installs match.
+    `ROSTER_COLUMNS` is not changed, because `MIGRATIONS[0]` embeds it.
+  - The scan queue's duplicate key and the session overlay key are code + print key for static codes, and "Try again" re-submits the entry's own key, never the latest scan's.
+  - The print key is a credential: never log it, never put it in Sentry breadcrumbs or analytics.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `parseTicketCode('https://bookhushly.com/t/<UUID>?v=2')` deep-equals `{kind:'static', value:'<uuid>', printVersion:2}`.
-  - `?v=0`, `?v=x` and `?v=1.5` give `printVersion: null`.
-  - A BH2 code gives `printVersion: null`.
-  - `submitScan` with `printVersion: 3` sends `{ticket_id, print_version: 3}`; with null it sends no `print_version` key.
-  - `migration3`: a DB at `user_version` 2 migrates to 3, and existing roster rows read `print_version = 1`.
-  - The outbox round-trips `print_version` into `BatchItem`.
+  - `parseTicketCode('https://bookhushly.com/t/<UUID>?k=<32 hex>')` deep-equals `{kind:'static', value:'<uuid>', printKey:'<32 hex>'}`.
+  - `?k=` with 31 or 33 characters, uppercase hex, or a non-hex character gives `printKey: null`; `?v=2` is ignored (`printKey: null`).
+  - A BH2 code gives `printKey: null`.
+  - `submitScan` with a key sends `{ticket_id, print_key}`; with null it sends no `print_key` key.
+  - `migration3`: a DB at `user_version` 2 migrates to 3; existing roster rows read `print_version = 1` and `print_key_hash` null.
+  - The outbox round-trips `print_key` into `BatchItem`.
+  - `try again keeps the entry's own key`: scan the bare code, then the keyed code of the same ticket; "Try again" on the first entry submits no key.
 - [ ] **Step 2: Run them.** Run `npx jest src/features/gate/domain/__tests__/parseTicketCode.test.ts src/features/gate/api/__tests__/scan.test.ts src/features/gate/offline/__tests__/migration3.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Thread `printVersion` from the scanner's parse through `scanSession` and `scanQueue` to `submitScan` and the outbox write. Every caller of `parseTicketCode` must compile.
+- [ ] **Step 3: Implement.** Thread `printKey` from the scanner's parse through `scanSession` and `scanQueue` to `submitScan` and the outbox write. Every caller of `parseTicketCode` must compile.
 - [ ] **Step 4: Run the gate tests.** Run `npx jest src/features/gate && npx tsc --noEmit`. Expected: PASS.
 - [ ] **Step 5: Commit.**
 ```bash
 git add src/features/gate
-git commit -m "feat(gate): send the printed ticket version with each scan"
+git commit -m "feat(gate): send the printed ticket key with each scan"
 ```
 
-### Task 2: Roster version, offline check and the `reissued` outcome
+### Task 2: Roster key hash, offline check and the `reissued` outcome
 
 **Files:**
-- Modify: `src/features/gate/schemas/roster.ts` (`rosterTicket`, `toRosterRows`), `src/features/gate/offline/rosterStore.ts` (`COLS`, `values()`, `TicketSqlRow`/`toTicket`, `DELTA_MERGE`, which must update `print_version` and `holder_name`), `src/features/gate/domain/offlineDecide.ts`, `src/features/gate/domain/outcome.ts` (`RefusalReason`, `fromConflict`), `src/features/gate/domain/present.ts` (`REASON`), `src/features/gate/domain/syncLine.ts` (the batch item copy for `reissued`), and `src/features/gate/schemas/batch.ts` (the item code enum)
-- Test: `src/features/gate/domain/__tests__/offlineDecide.test.ts`, `outcome.test.ts`, `present.test.ts`, `src/features/gate/offline/__tests__/rosterStore*.test.ts`, `src/features/gate/schemas/__tests__/roster.test.ts`
+- Modify: `src/features/gate/schemas/roster.ts` (`rosterTicket`, `toRosterRows`), `src/features/gate/offline/rosterStore.ts` (`COLS`, `values()`, `TicketSqlRow`/`toTicket`, `DELTA_MERGE`, which must update `print_version`, `print_key_hash` and `holder_name`), `src/features/gate/domain/printKey.ts` (new), `src/features/gate/domain/offlineDecide.ts`, `src/features/gate/domain/outcome.ts` (`RefusalReason`, `fromConflict`), `src/features/gate/domain/present.ts` (`REASON`), `src/features/gate/domain/syncLine.ts` (the batch item copy for `reissued`), and `src/features/gate/schemas/batch.ts` (the item code enum)
+- Test: `src/features/gate/domain/__tests__/offlineDecide.test.ts`, `printKey.test.ts`, `outcome.test.ts`, `present.test.ts`, `src/features/gate/offline/__tests__/rosterStore*.test.ts`, `src/features/gate/schemas/__tests__/roster.test.ts`
 
 **Interfaces:**
-- **Consumes:** `ParsedCode.printVersion` from task 1.
+- **Consumes:** `ParsedCode.printKey` from task 1.
 - **Produces:**
-  - The roster schema field `print_version: z.number().int().min(1).default(1)`.
-  - `RosterTicket` adds `printVersion: number`.
-  - `OfflineFacts` adds `printVersion: number | null` (the scanned code's version).
-  - `decideOffline` refuses `'reissued'` (not fixable) when the code is static, the ticket exists and `(f.printVersion ?? 1) < ticket.printVersion`. The check comes after the `staticNotAllowed` and null-ticket checks.
+  - Roster schema fields `print_version: z.number().int().min(1).default(1)` and `print_key_hash: z.string().regex(/^[0-9a-f]{64}$/).nullable().default(null)`.
+  - `RosterTicket` adds `printVersion: number` and `printKeyHash: string | null`.
+  - `hashPrintKey(key: string): string` in `domain/printKey.ts`: lowercase hex SHA-256 of the UTF-8 key, using `sha256` from `@noble/hashes` (already a dependency). Pure, no React.
+  - `OfflineFacts` adds `printKeyHash: string | null` (the hash of the scanned key, null when the scan had no key).
+  - `decideOffline` refuses `'reissued'` (not fixable) when the code is static, the ticket exists, `ticket.printKeyHash` is not null and `f.printKeyHash !== ticket.printKeyHash`. Exact match only. The check comes after the `staticNotAllowed` and null-ticket checks. When `ticket.printKeyHash` is null, a bare or keyed printed code is admitted as today.
+  - `DELTA_MERGE` takes the incoming `print_version` and `print_key_hash` only when `excluded.print_version >= current print_version`, so an out-of-order delta can't bring back an old key.
   - `RefusalReason` adds `'reissued'`; `fromConflict` maps `case 'reissued'`; `REASON.reissued` is the exact gate copy.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `offlineDecide`: v1 code, roster v2 → refused `reissued`; v2 code, roster v2 → admit; rotating code, roster v2 → admit.
+  - `printKey`: `hashPrintKey('abc')` equals `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`.
+  - `offlineDecide`: roster hash set, scan without key → refused `reissued`; scan with a different key → `reissued`; scan with the matching key → admit; roster hash null, bare scan → admit; rotating code with roster hash set → admit.
   - `outcome`: a 409 `{code:'reissued'}` → refused `reissued`.
   - `present`: the title is the exact copy.
-  - `roster`: a missing `print_version` parses as 1.
-  - `delta sync then old printed code is refused`: write a full page at v1, then a delta page with the same id at v2 and a new `holder_name`. `search` finds the new name, and `decideOffline` with v1 → `reissued`.
+  - `roster`: missing `print_version` parses as 1 and missing `print_key_hash` as null; a hash that isn't 64 lowercase hex fails.
+  - `delta sync then old printed code is refused`: write a full page with no hash, then a delta page with the same id, `print_version` 2, a hash and a new `holder_name`. `search` finds the new name, and `decideOffline` with the bare code → `reissued`.
+  - `stale delta keeps the newer key`: after version 3 with hash B, a delta row at version 2 with hash A leaves hash B.
 - [ ] **Step 2: Run them.** Run `npx jest src/features/gate`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run the gate tests and the typecheck.** Run `npx jest src/features/gate && npx tsc --noEmit`. Expected: PASS.
@@ -116,7 +127,7 @@ git commit -m "feat(gate): refuse replaced printed tickets online and offline"
 
 **Files:**
 - Create: `src/features/customer/schemas/ticketShares.ts`, `src/features/customer/api/ticketSharesApi.ts`
-- Modify: `src/features/customer/schemas/bookings.ts` (`EVENT_BOOKING_COLUMNS` embed adds `holder_id, print_version`; `eventTicket`; `mineEventRow` tickets add `holder, print_version, shared_to, pending_to`; `mineBody` adds `received_tickets`), `src/features/customer/domain/tickets.ts`, `src/features/customer/domain/myBookings.ts`, `src/features/customer/hooks/useMyBookings.ts`, `src/features/customer/offline/wallet.ts`, `src/features/customer/hooks/customerKeys.ts`, `src/features/customer/domain/actionOutcome.ts`
+- Modify: `src/features/customer/schemas/bookings.ts` (`EVENT_BOOKING_COLUMNS` embed adds `holder_id` only, because the print key is server-only; `eventTicket`; `mineEventRow` tickets add `holder, print_url, shared_to, pending_to`; `mineBody` adds `received_tickets`), `src/features/customer/domain/tickets.ts`, `src/features/customer/domain/myBookings.ts`, `src/features/customer/hooks/useMyBookings.ts`, `src/features/customer/offline/wallet.ts`, `src/features/customer/hooks/customerKeys.ts`, `src/features/customer/domain/actionOutcome.ts`
 - Test: `src/features/customer/api/__tests__/ticketSharesApi.test.ts` (uses `fakeRequester`), `src/features/customer/domain/__tests__/tickets.test.ts`, `myBookings.test.ts`, `actionOutcome.test.ts`, `src/features/customer/offline/__tests__/wallet.test.ts`
 
 **Interfaces:**
@@ -134,20 +145,20 @@ git commit -m "feat(gate): refuse replaced printed tickets online and offline"
   - `cancelOutcome`, `transferOutcome` and `refundOutcome` gain the refusal `hasSharedTickets`.
 - **Query keys:** `customerKeys.shares(userId, direction)`.
 - **Ticket data:**
-  - `TicketView` adds `printVersion: number` and `away: { to: string; state: 'sent' | 'pending' } | null`.
+  - `TicketView` adds `printUrl: string` and `away: { to: string; state: 'sent' | 'pending' } | null`.
   - `ticketsOf(row, outgoing?: readonly TicketShare[])` fills `away` from `shared_to`/`pending_to`, or from the outgoing pending shares when the row came from the database (RLS) read.
   - `ownTickets(views)` drops `away.state === 'sent'`, for the pager and the wallet.
-  - `staticTicketUrl(id: string, printVersion: number)`.
+  - `printUrl` is the server's `print_url` (validated as `https://bookhushly.com/t/<uuid>` with an optional `?k=<32 hex>`) when present, else `staticTicketUrl(id)` (unchanged). When the database read is the main source, `print_url` is merged in from the `/api/bookings/mine` call the hook already makes.
 - **Received tickets:** `MyBooking` (event) adds `received: { fromName: string } | null`, and `fromReceived(group)` maps one `received_tickets` entry.
   - `useMyBookings` always merges the `received_tickets` from `/api/bookings/mine`. When the database read is the main source, it still makes the `/api/bookings/mine` call to get them.
   - The database read can't see received tickets, because RLS only shows a booking to its buyer.
-- **Wallet:** wallet ticket entries add `printVersion`, and only `ownTickets` are saved.
+- **Wallet:** wallet ticket entries store `printUrl` (it holds the key: the wallet is already in secure storage, and the key is never logged), and only `ownTickets` are saved.
 
 - [ ] **Step 1: Write the failing tests.**
   - The API: the happy path for all four calls, every server code, 429, 503, a malformed body (`validation`), and the email sent trimmed and lowercased.
   - `ticketsOf` marks pending and sent.
   - `ownTickets` drops sent tickets.
-  - `staticTicketUrl` keeps v1 unchanged and adds `?v=2`.
+  - `ticketsOf` uses `print_url` when present and the bare URL when not; a `print_url` on another host or with a malformed `k` is rejected by the schema.
   - `fromReceived` carries no contact fields.
   - `wallet drops tickets held by someone else`.
   - `shareOutcome` maps 404 `no_account` to `noAccount`, and 503 to `uncertain`, never to a refusal.
@@ -157,7 +168,7 @@ git commit -m "feat(gate): refuse replaced printed tickets online and offline"
 - [ ] **Step 5: Commit.**
 ```bash
 git add src/features/customer
-git commit -m "feat(customer): ticket share API, received tickets and print versions"
+git commit -m "feat(customer): ticket share API, received tickets and printed urls"
 ```
 
 ### Task 4: Send a ticket to a friend
@@ -245,7 +256,7 @@ git commit -m "feat(customer): accept or decline tickets sent by friends"
 
 - [ ] **Step 1: Write the failing tests.**
   - A received booking renders its tickets and has no Manage section.
-  - `received ticket fallback uses its print version`: offline, the friend's v2 ticket QR value ends with `?v=2`.
+  - `received ticket fallback uses its print url`: offline, the friend's ticket QR value equals the server's keyed `print_url`.
   - `bookingActions` hides transfer, cancel and refund when one ticket is sent.
   - A 409 `has_shared_tickets` on cancel shows the notice, never "couldn't cancel, try again".
 - [ ] **Step 2: Run them.** Run `npx jest src/features/customer`. Expected: FAIL.

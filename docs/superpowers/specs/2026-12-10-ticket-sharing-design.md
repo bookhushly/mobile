@@ -1,6 +1,6 @@
 # Sending single event tickets to friends (design)
 
-Status: design agreed with the owner on 2026-12-10. Updated the same day after the builder check: printed codes are reissued when a friend accepts, sends close 2 hours before the start, and only customer accounts can receive. Not built. Backend work is in `../web`, and the mobile work follows it.
+Status: design agreed with the owner on 2026-12-10. Updated the same day after the builder check: printed codes are reissued when a friend accepts, sends close 2 hours before the start, and only customer accounts can receive. Updated again on 2026-12-10 after a security review: a reissued printed code carries a random secret, not a version number, because anyone who knows the ticket id could forge `?v=2` (owner chose this fix). Not built. Backend work is in `../web`, and the mobile work follows it.
 
 ## Why
 
@@ -77,15 +77,22 @@ The owner chose 1 and kept the accept step: a mistyped email that went straight 
   - the ticket is unused, and
   - the sharing cutoff hasn't passed.
 
-  Then it sets `holder_id`, adds one to `print_version` (which issues a new printed code, below), sets `holder_changed_at = now()`, and marks the send `accepted`. If two actions race, only one wins.
+  Then it sets `holder_id`, issues a new printed code (a new secret print key and one added to `print_version`, below), sets `holder_changed_at = now()`, and marks the send `accepted`. If two actions race, only one wins.
 - **Cutoff.** Sending, accepting and declining all close at the sharing cutoff, 2 hours before the start. Pending sends expire at the cutoff: a lazy check when anyone acts on them, plus a sweep (or a status worked out when read). An accept after the cutoff is refused with 409 `sharing_closed`. **Why 2 hours:** gate phones that go offline at doors-open only learn about holder changes when they next sync. Stopping changes well before the start gives them time to sync, so an old printed code isn't still accepted. After the cutoff, groups use the buyer's phone at the gate, as they do today.
 - **Live codes.** The live code routes use `coalesce(holder_id, booking.customer_id)` as the holder. The per-booking codes route leaves out tickets the caller no longer holds.
-- **Printed QRs are reissued on accept (owner's choice).** Every ticket gets a `print_version`, starting at 1. The printed QR carries the version. Version 1 keeps today's exact URL, `<base>/t/<ticket id>`, so every PDF already sent still works. Later versions add it: for example `<base>/t/<ticket id>?v=2`; the exact format is the builder's call, as long as version 1 stays unchanged.
-  - The gate accepts a printed code only when its version equals the ticket's current `print_version`. That check happens online in `admit_ticket` and the batch route, and offline from the roster. An older version is refused with a new code, `reissued` (409), worded for staff as "This printed ticket was replaced — ask for the current ticket".
+- **Printed QRs are reissued on accept (owner's choice), with a secret key (owner's choice after the security review).**
+  - **Why a secret:** the ticket id is printed on the buyer's PDF, so a version number in the URL (`?v=2`) can be typed by the buyer. Only a value the buyer has never seen can make their old copy useless.
+  - A ticket that was never reissued has no print key and keeps today's exact URL, `<base>/t/<ticket id>`, so every PDF already sent still works.
+  - On accept the server makes a new print key: 16 random bytes from `gen_random_bytes`, written as 32 lowercase hex characters. The printed URL becomes `<base>/t/<ticket id>?k=<key>`. Each accept replaces the key, so every earlier printed copy stops working.
+  - The key is stored in its own table, `event_ticket_print_keys (ticket_id primary key, print_key, created_at)`, with RLS on and no policies, so only server code can read it. It must not be a column on `event_tickets`: the buyer can read those rows through their booking, which would hand them the friend's key. The current holder gets their printed URL from the server (`/api/bookings/mine`, the PDF, `ticket-download`). The key never appears in the roster, logs, notifications or the `/t/` page's HTML for anyone else.
+  - `event_tickets.print_version` (starts at 1, one added per accept) stays, but only as an internal counter so a gate phone can order roster updates. It is never in the QR and never trusted from a scan.
+  - **The gate check is an exact match.** When the ticket has a print key, a printed scan is admitted only if the scanned `k` equals it; a missing or different key is refused with a new code, `reissued` (409), worded for staff as "This printed ticket was replaced — ask for the current ticket". When the ticket has no print key, the bare URL is admitted as today.
+  - **Online:** `admit_ticket` takes `p_check_print boolean default false` and `p_print_key text default null`. The scan route and the batch route (mode `offline` only) check printed scans; staff lookups, PIN overrides and the check-in route don't, because staff chose the ticket by hand.
+  - **Offline:** the roster carries `print_key_hash`, the lowercase hex SHA-256 of the key (null when there is none), and the gate phone compares the SHA-256 of the scanned key with it (`@noble/hashes`). A 128-bit random key can't be recovered from its hash, so the roster, which staff phones hold, never holds a usable key.
   - The sender's old PDF, and any screenshot of it, stop working. The friend's app saves the new printed code as its offline backup, exactly as the buyer's app does today. The friend has the same no-signal fallback as the buyer.
-  - The organiser's "Require live ticket codes" switch is unchanged and applies to everyone: when it's on, printed codes of any version are refused (`static_not_allowed`).
+  - The organiser's "Require live ticket codes" switch is unchanged and applies to everyone: when it's on, all printed codes are refused (`static_not_allowed`).
   - Live codes (BH1/BH2) sign the ticket id and don't change. A holder change is enforced for them by who can fetch a fresh code, so codes already fetched expire within one step (30 s plus the gate's allowed clock drift).
-  - The `/t/` page for an old version shows "This ticket was replaced". The PDF download for the friend builds the current version. The sender can no longer download given-away tickets.
+  - The `/t/` page with a missing or wrong key for a reissued ticket shows "This ticket was replaced" and no ticket details. The PDF download for the friend builds the current printed URL. The sender can no longer download given-away tickets.
 - **Cancelling, refunding and whole-booking transfer.**
   - Once any ticket in a booking has been accepted by someone else, all three are refused with 409 `has_shared_tickets`.
   - While a send is only pending, cancelling the booking or transferring the whole booking first cancels the pending sends.
@@ -111,6 +118,7 @@ To remove the check completely, the server would give the same answer whether or
 - **Migration.**
   - Add `event_tickets.holder_id uuid null references users(id)`.
   - Add `event_tickets.print_version int not null default 1` and `event_tickets.holder_changed_at timestamptz null`.
+  - Create `event_ticket_print_keys (ticket_id uuid primary key references event_tickets on delete cascade, print_key text not null, created_at timestamptz not null default now())`, RLS on, no policies.
   - Create a new table `event_ticket_shares`: `id, ticket_id, from_user, to_user, to_email, status pending|accepted|declined|cancelled|expired, created_at, decided_at`, with a unique partial index on `(ticket_id) where status = 'pending'`.
   - Add RLS so that the sender and the recipient can read their own rows. Writes go only through routes and functions.
 - **New routes.** All take a Bearer token and use the `user` tier plus the per-account limits.
@@ -129,9 +137,9 @@ To remove the check completely, the server would give the same answer whether or
     - adds the tickets the caller received, grouped by event, with `received_from` and the seat for that ticket only;
     - marks the caller's own tickets that were given away (`shared_to`) or are pending (`pending_to`).
   - Cancel, refund and whole-booking transfer get the `has_shared_tickets` guard.
-  - `admit_ticket` and the batch check-in take the printed code's version and refuse an old one with `reissued`. The roster carries `print_version` and the holder's display name, so staff searching the guest list can find the friend.
+  - `admit_ticket` and the batch check-in take the printed code's key and refuse a missing or wrong one with `reissued` (exact match, above). The roster carries `print_version`, `print_key_hash` and the holder's display name, so staff searching the guest list can find the friend.
   - The roster's `?since=` update also returns tickets whose `holder_changed_at` is after `since`. Today it only returns new tickets and new check-ins, so without this, phones only learn of an accept on a full refresh.
-  - The `/t/` page, the PDF and `ticket-download` use `print_version`.
+  - The `/t/` page, the PDF and `ticket-download` use the print key; `/api/bookings/mine` returns `print_url` for each ticket the caller holds.
 - **Notifications.**
   - The recipient is notified on a send.
   - The sender is notified on an accept or a decline.
@@ -144,8 +152,9 @@ To remove the check completely, the server would give the same answer whether or
 - **Requests.** Incoming requests appear at the top of the tickets area and open from the notification's deep link, with Accept and Decline.
 - **Received tickets.** These show in Bookings and the tickets pager like the buyer's own, but without manage actions (no cancel, refund, transfer or send).
 - **Gate.**
-  - `parseTicketCode` reads the printed code's version; a missing version means 1.
-  - `offlineDecide` refuses a version older than the roster's `print_version` ("This printed ticket was replaced — ask for the current ticket").
+  - `parseTicketCode` reads the printed code's `k` (exactly 32 lowercase hex characters, else none).
+  - The scan and the outbox carry that key; "Try again" and the scan queue keep each scan's own key.
+  - `offlineDecide` refuses a printed scan whose key hash doesn't exactly match the roster's `print_key_hash` when that is set ("This printed ticket was replaced — ask for the current ticket").
   - `outcome.ts` maps `reissued`.
   - The offline-saved ticket on the customer's phone is replaced with the new printed code after an accept, and removed from the sender's phone.
   - This touches gate scanning, so it needs the `offline-scan-reviewer`.

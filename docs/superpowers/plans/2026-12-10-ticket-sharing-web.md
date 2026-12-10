@@ -24,23 +24,26 @@
   - The new paths use the `user` tier.
   - At most **5** pending shares from one sender to one recipient (409 `too_many_pending`).
   - One pending share per ticket (409 `pending_exists`).
-- **Printed codes.** `print_version` starts at 1. Version 1's URL stays exactly `${origin}/t/${ticketId}`; version N ≥ 2 is `${origin}/t/${ticketId}?v=N`.
-  - A scan with no version means version 1.
-  - A printed scan whose version is lower than `print_version` is refused with **409 `reissued`**.
-  - Live codes (BH1/BH2) skip the version check.
+- **Printed codes (secret key, owner's choice after the security review; a `?v=N` version was forgeable by the buyer, who knows the ticket id).**
+  - A ticket never reissued has no print key; its URL stays exactly `${origin}/t/${ticketId}`.
+  - Each accept writes a new key, `encode(gen_random_bytes(16), 'hex')` (32 lowercase hex), into `event_ticket_print_keys`, and the URL becomes `${origin}/t/${ticketId}?k=${key}`.
+  - The key is server-only: its table has RLS on and no policies, it is never a column on `event_tickets` (the buyer can read those rows), and it never appears in the roster, logs, notifications, or any response except to the current holder.
+  - When a ticket has a key, a printed scan is admitted only if the scanned key **equals** it; a missing or different key is refused with **409 `reissued`**. When it has no key, the bare URL works as today.
+  - `print_version` (starts at 1, +1 per accept) is an internal counter for ordering roster updates. It is never read from a scan.
+  - Live codes (BH1/BH2) skip the key check.
 - **Feature switch.** The env var `TICKET_SHARING_ENABLED` must be `"true"` or the share routes return 404 `not_found`. Read-side changes ship regardless; they're inert while no share exists.
 - **Rollout order:**
   1. Deploy with the switch off.
   2. Ship the mobile gate update (mobile plan, tasks 1–2) and wait for adoption.
   3. Turn the switch on.
 
-  Gate apps older than the update send no version, so they would refuse a friend's version-2 printed code as `reissued`. That is the safe direction, but it's why the switch waits for the update.
+  Gate apps older than the update send no key, so they would refuse a friend's reissued printed code as `reissued`. That is the safe direction, but it's why the switch waits for the update.
 - **Response contract.** Every response uses `json`/`jsonError` from `@/lib/auth/http` with `NO_STORE` headers. Each error carries a literal `code`, which the static contract test enforces.
 - **Migrations.** Use `create or replace` and `add column if not exists`. Revoke execute from `public, anon, authenticated` and grant to `service_role`. Record the migration in `docs/STAGING.md` as "NOT applied anywhere" until the owner applies it.
 
 ## Review focus
 
-1. **Old gate apps scanning a friend's version-2 printed code.** These send no version. The server must treat that as version 1 and refuse with `reissued`; it must never admit an old PDF. Test: task 2, `admit_refuses_missing_version_after_reissue`.
+1. **The buyer's old PDF, or a URL they edited, scanned after the accept.** Old gate apps send no key; the buyer can type any `k`. The scan route and batch mode `offline` must refuse anything but the exact key; lookup and override admissions must not be refused. Test: task 2, `admit_refuses_missing_key_after_reissue`, `admit_refuses_wrong_key` and `batch_lookup_after_reissue_admits`.
 2. **An accept racing a scan of the sender's live code.** If the ticket is admitted first, the accept must fail with `already_used`, and no holder may be set on an admitted ticket. Test: task 1, `accept_after_admit_refused`.
 3. **Accept, decline or cancel exactly at the cutoff, and a pending row read after the cutoff.** The read must report `expired`, and the write must return `sharing_closed`, never `ok`. Test: task 1, `accept_at_cutoff_closed`, and task 5, `shares GET marks past-cutoff pending as expired`.
 4. **A recipient email with different case or surrounding spaces, or the sender's own email.** The email must be normalised before lookup, and `self` checked after normalising. Test: task 4, `share POST normalises email and refuses self`.
@@ -57,9 +60,10 @@
 
 **Interfaces:**
 - **Produces the columns:**
-  - `event_tickets.holder_id uuid null references public.users(id) on delete set null` (a deleted friend account hands the ticket back to the buyer; `print_version` stays raised, so old printed copies stay refused)
+  - `event_tickets.holder_id uuid null references public.users(id) on delete set null` (a deleted friend account hands the ticket back to the buyer; the print key stays, so old printed copies stay refused, and the buyer gets the keyed URL from `/api/bookings/mine`)
   - `event_tickets.print_version int not null default 1`
   - `event_tickets.holder_changed_at timestamptz null`
+- **Produces the table** `event_ticket_print_keys(ticket_id uuid primary key references event_tickets(id) on delete cascade, print_key text not null check (print_key ~ '^[0-9a-f]{32}$'), created_at timestamptz not null default now())`, RLS enabled with no policies; all privileges revoked from `anon, authenticated`.
 - **Produces the table** `event_ticket_shares(id uuid pk default gen_random_uuid(), ticket_id uuid not null references event_tickets(id) on delete cascade, from_user uuid not null, to_user uuid not null, to_email text not null, status text not null check (status in ('pending','accepted','declined','cancelled','expired')), created_at timestamptz not null default now(), decided_at timestamptz)`. It has:
   - a unique partial index on `(ticket_id) where status = 'pending'`;
   - an index on `(to_user, status)` and one on `(from_user, status)`;
@@ -76,11 +80,11 @@
   - `share_pending_exists`: sharing the same ticket again → `pending_exists`.
   - `recipient_rules`: the vendor, the scanner-linked customer, the unconfirmed customer and an unknown email each return `no_account`; the buyer's own email in another case (`Buyer@X.com `) → `self`.
   - `too_many_pending`: with 5 pending to the friend, a 6th → `too_many_pending` (needs 6 tickets, so seed a second booking).
-  - `accept_moves_holder`: after accepting, `holder_id = friend`, `print_version = 2`, `holder_changed_at` is not null, and the share is `accepted`.
+  - `accept_moves_holder`: after accepting, `holder_id = friend`, `print_version = 2`, an `event_ticket_print_keys` row exists with a 32-hex key, `holder_changed_at` is not null, and the share is `accepted`. `print_key_not_readable`: as role `authenticated` with the buyer's JWT claims, `select` from `event_ticket_print_keys` returns no rows.
   - `received_cannot_resend`: the friend sharing that ticket → `forbidden`.
   - `accept_after_admit_refused`: set `checked_in_at`, then accept → `already_used`, and `holder_id` stays null.
   - `accept_at_cutoff_closed`: update `event_date = now() + interval '2 hours'`, then accept → `sharing_closed`, and the share becomes `expired`.
-  - `decline_keeps_holder`: decline → status `declined`, `holder_id` null, `print_version` 1.
+  - `decline_keeps_holder`: decline → status `declined`, `holder_id` null, `print_version` 1, no print key row.
   - `cancel_only_pending`: cancel after accepting → `not_pending`.
   - `has_shares`: `ticket_has_shares(booking)` is true after a share.
 
@@ -99,7 +103,7 @@
     4. the ticket is unused;
     5. the sender still holds the ticket.
 
-    On success it sets `holder_id`, increments `print_version`, sets `holder_changed_at = now()`, then sets status and `decided_at`.
+    On success it sets `holder_id`, increments `print_version`, upserts a new key into `event_ticket_print_keys`, sets `holder_changed_at = now()`, then sets status and `decided_at`.
 
 - [ ] **Step 4: Run the tests and confirm they pass.** Same command. Expected: every check prints PASS.
 
@@ -120,22 +124,25 @@ git commit -m "feat(tickets): ticket sharing schema and share functions"
 **Interfaces:**
 - **Consumes:** the task 1 columns.
 - **Produces:**
-  - `admit_ticket(p_listing_id uuid, p_ticket_id uuid, p_user_id uuid, p_is_rotating boolean default false, p_print_version int default null)`. When not rotating and `coalesce(p_print_version, 1) < t.print_version`, it returns `{ok:false, code:'reissued'}`. It checks this after `static_not_allowed` and before `already_checked_in`.
-  - `admit_tickets_batch` reads an optional per-item `print_version` (an int) and passes it through.
+  - `admit_ticket(p_listing_id uuid, p_ticket_id uuid, p_user_id uuid, p_is_rotating boolean default false, p_check_print boolean default false, p_print_key text default null)`. When `p_check_print` and not `p_is_rotating` and the ticket has a print key row, and `p_print_key is distinct from` that key, it returns `{ok:false, code:'reissued'}`. `p_check_print = false` means staff chose the ticket by hand (lookup, override, check-in route) and skips the check. It checks this after `static_not_allowed` and before `already_checked_in`.
+  - `admit_tickets_batch` passes `p_check_print => true, p_print_key => item.print_key` for a non-rotating item in mode `offline` (a scan), and `false, null` for modes `offline_override` and `manual_lookup`.
   - `scan_roster`, for each ticket:
-    - adds `print_version`;
+    - adds `print_version` and `print_key_hash` (`encode(digest(k.print_key, 'sha256'), 'hex')`, null when no key; needs `pgcrypto`, which Supabase has in `extensions`), never the key;
     - sets `holder_name` from the ticket's holder when `holder_id` is set, otherwise from the booking's customer as today;
     - its `?since=` predicate adds `or t.holder_changed_at > p_since`.
   - The old four-argument `admit_ticket` is dropped (`drop function if exists … (uuid, uuid, uuid, boolean)`) so calls aren't ambiguous.
 
 - [ ] **Step 1: Add the failing checks.**
-  - `admit_refuses_missing_version_after_reissue`: after an accept, `admit_ticket(…, false, null)` → `reissued`.
-  - `admit_accepts_current_version`: `admit_ticket(…, false, 2)` → `ok`.
-  - `admit_rotating_ignores_version`: `admit_ticket(…, true, null)` → `ok` on a fresh reissued ticket.
-  - `batch_passes_version`: a batch item `{…, print_version:1}` for a reissued ticket → item code `reissued`.
-  - `roster_delta_includes_holder_change`: `scan_roster(…, p_since => <before the accept>)` includes the ticket, with `print_version = 2` and `holder_name` = the friend's name.
+  - `admit_refuses_missing_key_after_reissue`: after an accept, `admit_ticket(…, false, true, null)` → `reissued`.
+  - `admit_refuses_wrong_key`: `admit_ticket(…, false, true, '<another 32 hex>')` → `reissued`.
+  - `admit_unchecked_skips_key`: `admit_ticket(…, false, false, null)` → `ok` (a lookup admission).
+  - `admit_never_reissued_bare_ok`: on an unshared ticket, `admit_ticket(…, false, true, null)` → `ok`.
+  - `batch_lookup_after_reissue_admits`: a batch item in mode `manual_lookup` with no `print_key` → `ok`; one in mode `offline` with no `print_key` → `reissued`.
+  - `admit_accepts_current_key`: `admit_ticket(…, false, true, <the stored key>)` → `ok`.
+  - `admit_rotating_ignores_key`: `admit_ticket(…, true, true, null)` → `ok` on a fresh reissued ticket.
+  - `roster_delta_includes_holder_change`: `scan_roster(…, p_since => <before the accept>)` includes the ticket, with `print_version = 2`, `print_key_hash` = the SHA-256 hex of the stored key, no `print_key` field, and `holder_name` = the friend's name.
 
-- [ ] **Step 2: Run the tests.** Expected: FAIL; `admit_ticket` has no fifth argument.
+- [ ] **Step 2: Run the tests.** Expected: FAIL; `admit_ticket` has no fifth or sixth argument.
 - [ ] **Step 3: Write the redefinitions,** then re-apply the grants for every changed signature.
 - [ ] **Step 4: Run the tests.** Expected: every check passes, including task 1's.
 - [ ] **Step 5: Commit.**
@@ -144,29 +151,31 @@ git add supabase/migrations/20261210120000_ticket_sharing.sql supabase/tests/tic
 git commit -m "feat(scan): reissued printed codes and holder changes in roster delta"
 ```
 
-### Task 3: Scan path carries the printed version
+### Task 3: Scan path carries the printed key
 
 **Files:**
 - Modify: `lib/scan/parse-code.js:20-26`, `app/scan/client.jsx:24`, `app/api/events/[id]/scan/route.js` (body at about line 59, RPC call at lines 103–108, `STATUS` at 33–41), `lib/scan/batch.js` (`validateBatchBody` at 49–117, `prepareBatchItems` at 129–161), and `lib/scan/refusal.js` (add a case to the switch at 71–200).
 - Test: `test/scan-parse-code.test.mjs`, `test/scan-batch.test.mjs` (whichever file covers `lib/scan/batch.js` today; create it if there isn't one), `test/scan-refusal.test.mjs` (same rule).
 
 **Interfaces:**
-- **Consumes:** the `admit_ticket` `p_print_version` argument from task 2.
+- **Consumes:** the `admit_ticket` `p_check_print` and `p_print_key` arguments from task 2.
 - **Produces:**
-  - `parseTicketCode(raw)` → `{code: string, printVersion: number|null} | null`. `printVersion` comes from a `v` query parameter that is an integer ≥ 1 on a static code. It is null for BH1/BH2 tokens and for a static code without `v`.
-  - The scan body accepts an optional `print_version` (an integer from 1 to 1,000,000; anything else → 400 `bad_request`).
-  - Batch items accept an optional `print_version`, with the same rule; a bad value makes the item `bad_item`.
+  - `parseTicketCode(raw)` → `{code: string, printKey: string|null} | null`. `printKey` is the `k` query parameter when it matches `/^[0-9a-f]{32}$/` on a static code; null for BH1/BH2 tokens, for a static code without `k`, and for a malformed `k`.
+  - The scan body accepts an optional `print_key` (a string matching `/^[0-9a-f]{32}$/`; anything else → 400 `bad_request`). For a non-rotating code the route calls `admit_ticket` with `p_check_print => true, p_print_key => print_key ?? null`; for a rotating code, `false, null`.
+  - `app/api/events/[id]/checkin` (the manual check-in by search) passes `false, null`.
+  - Batch items accept an optional `print_key`, with the same rule; a bad value makes the item `bad_item`.
+  - The key is never logged (scan logs, Sentry, `scan_audit` rows).
   - `STATUS.reissued = 409`, and `describeRefusal({code:'reissued'})` returns the title "This printed ticket was replaced — ask for the current ticket".
 
 - [ ] **Step 1: Write the failing tests.**
-  - `parseTicketCode('https://bookhushly.com/t/<uuid>?v=2')` deep-equals `{code:'<uuid>', printVersion:2}`.
-  - A bare UUID gives `printVersion:null`.
-  - `?v=0`, `?v=abc` and `?v=1.5` give `printVersion:null`.
-  - A BH2 token gives `{code: token, printVersion:null}`.
-  - The batch validator rejects `print_version: 0`.
+  - `parseTicketCode('https://bookhushly.com/t/<uuid>?k=<32 hex>')` deep-equals `{code:'<uuid>', printKey:'<32 hex>'}`.
+  - A bare UUID gives `printKey:null`.
+  - `?k=` with 31 characters, uppercase hex or `zz…` gives `printKey:null`; `?v=2` gives `printKey:null`.
+  - A BH2 token gives `{code: token, printKey:null}`.
+  - The batch validator rejects `print_key: 'abc'`.
   - `describeRefusal({code:'reissued'})` gives the title above.
 - [ ] **Step 2: Run them.** Run `node --test --import ./test/helpers/register.mjs test/scan-parse-code.test.mjs`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Update `app/scan/client.jsx` to read `.code` and send `print_version` in its POST body.
+- [ ] **Step 3: Implement.** Update `app/scan/client.jsx` to read `.code` and send `print_key` in its POST body.
 - [ ] **Step 4: Run the whole test suite.** Run `npm test`. Expected: PASS.
 - [ ] **Step 5: Commit.**
 ```bash
@@ -224,9 +233,9 @@ git commit -m "feat(tickets): send, cancel, accept and decline ticket shares"
 - Test: `test/ticket-share-reads.test.mjs`
 
 **Interfaces:**
-- **Consumes:** the task 1 columns and `print_version`.
+- **Consumes:** the task 1 columns and `event_ticket_print_keys`.
 - **Produces:**
-  - **`printedTicketUrl(origin, ticketId, printVersion)`**, in `lib/tickets/share.js`. Version 1 gives the bare URL; version N gives `?v=N`. Every QR builder uses it.
+  - **`printedTicketUrl(origin, ticketId, printKey)`**, in `lib/tickets/share.js`. A null key gives the bare URL; a key gives `?k=<key>`. Every QR builder uses it, reading the key with the service-role client only for tickets the caller holds.
   - **Live codes.** The holder is `coalesce(ticket.holder_id, booking.customer_id)`.
     - `/code` returns 403 for anyone else.
     - `/codes` allows a caller who holds at least one ticket in the booking, and returns only the tickets the caller holds.
@@ -236,13 +245,13 @@ git commit -m "feat(tickets): send, cancel, accept and decline ticket shares"
     - The recipient never sees `to_email`; the sender never sees `from_name`.
   - **`/api/bookings/mine` (events).** For the caller's own bookings, each ticket gains:
     - `holder: 'me'|'other'`
-    - `print_version`
+    - `print_url` (only when `holder` is `'me'`; null otherwise)
     - `shared_to: string|null` (the accepted recipient's email)
     - `pending_to: string|null`
 
-    It also adds a top-level `received_tickets: [{booking_id, from_name, listing:{…same fields as events}, tickets:[{id, ticket_type, ticket_index, checked_in_at, seat, print_version}]}]`, grouped by booking. It includes none of the booking's contact fields.
-  - **`/t/` page.** It reads `searchParams.v`. When `v` (default 1) is lower than `print_version`, it shows "This ticket was replaced" with no ticket details.
-  - **`ticket-download`.** It builds tickets the caller holds, at their current version. A buyer's download leaves out tickets they gave away.
+    It also adds a top-level `received_tickets: [{booking_id, from_name, listing:{…same fields as events}, tickets:[{id, ticket_type, ticket_index, checked_in_at, seat, print_url}]}]`, grouped by booking. It includes none of the booking's contact fields.
+  - **`/t/` page.** It reads `searchParams.k`. When the ticket has a print key and `k` is not exactly equal to it, it shows "This ticket was replaced" with no ticket details. The page never renders the key except inside the QR of a request that already carried it.
+  - **`ticket-download`.** It builds tickets the caller holds, with their current printed URL. A buyer's download leaves out tickets they gave away.
 
 - [ ] **Step 1: Write the failing tests.**
   - `printedTicketUrl keeps v1 unchanged`.
