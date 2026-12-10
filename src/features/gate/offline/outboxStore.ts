@@ -19,7 +19,7 @@ export type OutboxItem = {
   mode: OutboxMode;
   reason: string | null;
   approvedBy: string | null;
-  printVersion: number | null;
+  printKey: string | null;
   kid: string | null;
   appVersion: string;
   state: OutboxState;
@@ -37,8 +37,8 @@ export type AdmissionInput = {
   appVersion: string;
   mode?: OutboxMode;
   approval?: Approval;
-  /** The `v` of a scanned printed ticket; absent for anything else. */
-  printVersion?: number | null;
+  /** The `k` of a scanned printed ticket; absent for anything else. A credential: never log it. */
+  printKey?: string | null;
 };
 // No `code`: an override always syncs the ticket UUID (the server skips the liveness proof for
 // offline_override), so a scanned BH2 code can't expire on the server before the sync.
@@ -82,7 +82,7 @@ type ItemSqlRow = {
   mode: string;
   reason: string | null;
   approved_by: string | null;
-  print_version: number | null;
+  print_key: string | null;
   kid: string | null;
   app_version: string;
   state: string;
@@ -112,7 +112,7 @@ const toItem = (r: ItemSqlRow): OutboxItem => ({
   mode: MODES.find((m) => m === r.mode) ?? 'offline',
   reason: r.reason,
   approvedBy: r.approved_by,
-  printVersion: r.print_version,
+  printKey: r.print_key,
   kid: r.kid,
   appVersion: r.app_version,
   state: STATES.find((s) => s === r.state) ?? 'error',
@@ -132,11 +132,11 @@ async function insertItem(
     appVersion: string;
     mode: OutboxMode;
     approval: Approval | null;
-    printVersion?: number | null;
+    printKey?: string | null;
   },
 ): Promise<number> {
   const r = await t.get<{ seq: number }>(
-    `INSERT INTO outbox (event_id, ticket_id, code, scanned_at, mode, kid, app_version, state, reason, approved_by, print_version)
+    `INSERT INTO outbox (event_id, ticket_id, code, scanned_at, mode, kid, app_version, state, reason, approved_by, print_key)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?) RETURNING client_seq AS seq`,
     [
       i.eventId,
@@ -148,7 +148,7 @@ async function insertItem(
       i.appVersion,
       i.approval?.reason ?? null,
       i.approval?.approvedBy ?? null,
-      i.printVersion ?? null,
+      i.printKey ?? null,
     ],
   );
   if (r === null) throw new Error('outbox insert returned no row');

@@ -15,11 +15,11 @@ export function submitScan(
   client: Requester,
   eventId: string,
   code: TicketCode,
-  printVersion: number | null,
+  printKey: string | null,
 ): Promise<ScanResponse> {
   return client.request(`/api/events/${encodeURIComponent(eventId)}/scan`, {
     method: 'POST',
-    body: { ticket_id: code, ...(printVersion === null ? {} : { print_version: printVersion }) },
+    body: { ticket_id: code, ...(printKey === null ? {} : { print_key: printKey }) },
     schema: admitBody,
     timeoutMs: SCAN_TIMEOUT_MS,
   });

@@ -33,13 +33,16 @@ it('posts the code with a 6 s timeout and no retry flag', async () => {
   expect(calls[0]?.opts).not.toHaveProperty('idempotent');
 });
 
-it('sends the printed version when there is one', async () => {
+it('sends the printed key when there is one', async () => {
   const { client, calls } = fake();
-  const code = parseTicketCode('https://bookhushly.com/t/3f2b8c4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f?v=3');
+  const key = '0123456789abcdef0123456789abcdef';
+  const code = parseTicketCode(
+    `https://bookhushly.com/t/3f2b8c4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f?k=${key}`,
+  );
   if (!code) throw new Error('fixture');
-  await submitScan(client, EVENT, code.value, code.printVersion);
+  await submitScan(client, EVENT, code.value, code.printKey);
   expect(calls[0]?.opts).toEqual(
-    expect.objectContaining({ body: { ticket_id: code.value, print_version: 3 } }),
+    expect.objectContaining({ body: { ticket_id: code.value, print_key: key } }),
   );
 });
 

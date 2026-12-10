@@ -5,6 +5,8 @@ import { HOLD_ADMITTED_MS, HOLD_USED_MS } from './present';
 export type OverlayItem = {
   id: number;
   code: TicketCode | null;
+  /** The printed key the scan carried; "Try again" repeats exactly this presentation. */
+  printKey: string | null;
   outcome: ScanOutcome;
   shownAt: number | null;
   extraAdmitted: number;
@@ -49,20 +51,30 @@ export function createOverlayQueue(deps: { now: () => number; collapseAfter?: nu
   const items = () => (current === null ? waiting : [current, ...waiting]);
 
   return {
-    /** False when an identical (code, kind) is already showing or waiting: one overlay per presentation. */
-    push(code: TicketCode | null, outcome: ScanOutcome): boolean {
+    /** False when an identical (code, key, kind) is already showing or waiting: one overlay per presentation. */
+    push(code: TicketCode | null, outcome: ScanOutcome, printKey: string | null = null): boolean {
       if (
         code !== null &&
-        items().some((i) => i.code === code && i.outcome.kind === outcome.kind)
+        items().some(
+          (i) => i.code === code && i.printKey === printKey && i.outcome.kind === outcome.kind,
+        )
       ) {
         return false;
       }
-      const item: OverlayItem = { id: nextId++, code, outcome, shownAt: null, extraAdmitted: 0 };
+      const item: OverlayItem = {
+        id: nextId++,
+        code,
+        printKey,
+        outcome,
+        shownAt: null,
+        extraAdmitted: 0,
+      };
       if (current === null) current = { ...item, shownAt: deps.now() };
       else waiting.push(item);
       return true;
     },
-    hasCode: (code: TicketCode) => items().some((i) => i.code === code),
+    hasCode: (code: TicketCode, printKey: string | null = null) =>
+      items().some((i) => i.code === code && i.printKey === printKey),
     current: () => current,
     dismiss() {
       if (current !== null) advance();

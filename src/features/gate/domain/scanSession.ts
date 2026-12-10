@@ -48,15 +48,19 @@ export function createScanSession(deps: ScanSessionDeps) {
     }
   }
 
-  function pushShown(code: TicketCode | null, outcome: ScanOutcome) {
-    overlays.push(code, outcome);
+  function pushShown(
+    code: TicketCode | null,
+    outcome: ScanOutcome,
+    printKey: string | null = null,
+  ) {
+    overlays.push(code, outcome, printKey);
     shown(outcome);
   }
 
   const queue = createScanQueue({
     ...deps,
-    onResult: (code, outcome) => {
-      pushShown(code, outcome);
+    onResult: (code, outcome, printKey) => {
+      pushShown(code, outcome, printKey);
       if (outcome.kind === 'admitted') deps.onAdmitted();
       publish();
     },
@@ -116,13 +120,13 @@ export function createScanSession(deps: ScanSessionDeps) {
       }
       const code = parsed.value;
       // The camera keeps reporting a code that is on screen: that is the same presentation.
-      if (source === 'camera' && overlays.hasCode(code)) {
-        queue.touch(code, parsed.printVersion);
+      if (source === 'camera' && overlays.hasCode(code, parsed.printKey)) {
+        queue.touch(code, parsed.printKey);
         return;
       }
       const r = queue.enqueue(code, {
         manual: source === 'manual',
-        printVersion: parsed.printVersion,
+        printKey: parsed.printKey,
       });
       if (r === 'queued' || r === 'replayed') publish();
     },
@@ -144,7 +148,7 @@ export function createScanSession(deps: ScanSessionDeps) {
       const c = overlays.current();
       if (c === null || c.id !== id) return;
       overlays.dismiss();
-      if (c.code !== null) queue.enqueue(c.code, { manual: true });
+      if (c.code !== null) queue.enqueue(c.code, { manual: true, printKey: c.printKey });
       publish();
     },
     dismiss(id: number) {

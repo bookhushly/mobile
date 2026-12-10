@@ -15,6 +15,22 @@ const raw = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+describe('toRosterRows print_key_hash', () => {
+  it('a missing print_key_hash parses as null', () => {
+    expect(toRosterRows([raw()]).rows[0]?.printKeyHash).toBeNull();
+  });
+  it('keeps a 64-char lowercase hex hash', () => {
+    const h = 'ab12'.repeat(16);
+    expect(toRosterRows([raw({ print_key_hash: h })]).rows[0]?.printKeyHash).toBe(h);
+  });
+  it.each(['a'.repeat(63), 'a'.repeat(65), 'A'.repeat(64), 'g'.repeat(64), '', 5])(
+    'drops a row with print_key_hash %j',
+    (v) => {
+      expect(toRosterRows([raw({ print_key_hash: v })])).toEqual({ rows: [], dropped: 1 });
+    },
+  );
+});
+
 describe('toRosterRows print_version', () => {
   it('a missing print_version parses as 1', () => {
     expect(toRosterRows([raw()]).rows[0]?.printVersion).toBe(1);

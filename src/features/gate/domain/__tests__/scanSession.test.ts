@@ -7,6 +7,7 @@ import { err, ok } from '@/shared/lib/result';
 
 const U1 = '3f2b8c4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const U2 = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const KEY = '0123456789abcdef0123456789abcdef';
 const flush = () => new Promise<void>((r) => setImmediate(r));
 
 function harness(
@@ -120,19 +121,49 @@ describe('scan session', () => {
     expect(h.s.view().current?.outcome.kind).toBe('admitted');
   });
 
-  it('sends the printed version with the scan, and again on try again', async () => {
+  it('sends the printed key with the scan, and again on try again', async () => {
     const h = harness([err({ kind: 'timeout' }), ok(admitBody.parse(fx.admitted.body))]);
-    h.s.scan(`https://bookhushly.com/t/${U1}?v=3`, 'camera');
+    h.s.scan(`https://bookhushly.com/t/${U1}?k=${KEY}`, 'camera');
     await flush();
     h.s.tryAgain(h.currentId());
     await flush();
     expect(h.submit.mock.calls).toEqual([
-      [U1, 3],
-      [U1, 3],
+      [U1, KEY],
+      [U1, KEY],
     ]);
   });
 
-  it('a code without a printed version is sent without one', async () => {
+  it("try again keeps the entry's own key", async () => {
+    const h = harness([
+      err({ kind: 'timeout' }),
+      err({ kind: 'timeout' }),
+      ok(admitBody.parse(fx.admitted.body)),
+    ]);
+    h.s.scan(U1, 'camera');
+    await flush();
+    const bareId = h.currentId();
+    h.s.scan(`https://bookhushly.com/t/${U1}?k=${KEY}`, 'camera');
+    await flush();
+    expect(h.currentId()).toBe(bareId);
+    h.s.tryAgain(bareId);
+    await flush();
+    expect(h.submit.mock.calls).toEqual([
+      [U1, null],
+      [U1, KEY],
+      [U1, null],
+    ]);
+  });
+
+  it('the camera re-seeing a bare code does not hide a keyed scan of the same ticket', async () => {
+    const h = harness([err({ kind: 'timeout' }), err({ kind: 'timeout' })]);
+    h.s.scan(U1, 'camera');
+    await flush();
+    h.s.scan(`https://bookhushly.com/t/${U1}?k=${KEY}`, 'camera');
+    await flush();
+    expect(h.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it('a code without a printed key is sent without one', async () => {
     const h = harness([ok(admitBody.parse(fx.admitted.body))]);
     h.s.scan(U1, 'manual');
     await flush();

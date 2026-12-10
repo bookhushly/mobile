@@ -59,10 +59,13 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE outbox ADD COLUMN reason TEXT;
   ALTER TABLE outbox ADD COLUMN approved_by TEXT;
   `,
-  // Ticket sharing: the printed-ticket version (a reissued PDF is `?v=N`; an older one is refused).
+  // Ticket sharing: the printed-ticket key a scan carried (outbox), and per roster ticket the
+  // reissue version (orders deltas) and the SHA-256 of the current key (a reissued PDF is `?k=<key>`).
   `
-  ALTER TABLE outbox ADD COLUMN print_version INTEGER;
+  ALTER TABLE outbox ADD COLUMN print_key TEXT;
   ALTER TABLE roster_ticket ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE roster_ticket ADD COLUMN print_key_hash TEXT;
   ALTER TABLE roster_staging ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE roster_staging ADD COLUMN print_key_hash TEXT;
   `,
 ];

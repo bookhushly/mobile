@@ -49,6 +49,7 @@ const COLS = [
   'phone_masked',
   'seat',
   'print_version',
+  'print_key_hash',
 ] as const;
 const COL_LIST = COLS.join(', ');
 const ROW_PLACEHOLDERS = `(${COLS.map(() => '?').join(', ')})`;
@@ -68,7 +69,8 @@ const DELTA_MERGE = `ON CONFLICT (event_id, id) DO UPDATE SET
   holder_name = excluded.holder_name,
   phone_masked = excluded.phone_masked,
   seat = excluded.seat,
-  print_version = MAX(excluded.print_version, roster_ticket.print_version)`;
+  print_version = MAX(excluded.print_version, roster_ticket.print_version),
+  print_key_hash = CASE WHEN excluded.print_version >= roster_ticket.print_version THEN excluded.print_key_hash ELSE roster_ticket.print_key_hash END`;
 
 // After a full swap or a delta, admissions this phone made (and may not have synced before the snapshot)
 // are put back so a second presentation is still "already used". Every outbox state counts —
@@ -110,6 +112,7 @@ type TicketSqlRow = {
   scanned_by: string | null;
   by_me: number | null;
   print_version: number;
+  print_key_hash: string | null;
 };
 type MetaSqlRow = {
   event_id: string;
@@ -139,6 +142,7 @@ const toTicket = (r: TicketSqlRow): RosterTicket => ({
   scannedBy: r.scanned_by,
   byMe: r.by_me === null ? null : r.by_me === 1,
   printVersion: r.print_version,
+  printKeyHash: r.print_key_hash,
 });
 
 function parseKeys(text: string): TicketKey[] {
@@ -201,6 +205,7 @@ const values = (eventId: string, r: RosterRow): SqlValue[] => [
   r.phoneMasked,
   r.seat,
   r.printVersion,
+  r.printKeyHash,
 ];
 
 async function insertRows(t: Sql, head: string, tail: string, eventId: string, rows: RosterRow[]) {
@@ -214,7 +219,7 @@ async function insertRows(t: Sql, head: string, tail: string, eventId: string, r
 }
 
 const TICKET_SELECT =
-  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, print_version FROM roster_ticket';
+  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, print_version, print_key_hash FROM roster_ticket';
 
 type GuestSqlRow = TicketSqlRow & { holder_name: string | null; phone_masked: string | null };
 const toGuest = (r: GuestSqlRow): GuestRow => ({
@@ -223,7 +228,7 @@ const toGuest = (r: GuestSqlRow): GuestRow => ({
   phoneMasked: r.phone_masked,
 });
 const GUEST_SELECT =
-  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, print_version, holder_name, phone_masked FROM roster_ticket';
+  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, print_version, print_key_hash, holder_name, phone_masked FROM roster_ticket';
 const SEARCH_LIMIT = 50;
 // LIKE wildcards in what staff type must match literally.
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);

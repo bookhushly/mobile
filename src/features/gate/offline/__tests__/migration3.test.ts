@@ -6,7 +6,7 @@ const COLS =
   'event_id, id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, holder_name, phone_masked, seat';
 const VALS = "'e', 't', 'Regular', 1, 'b', 'confirmed', NULL, NULL, NULL, NULL, NULL, NULL";
 
-it('migration 3 keeps existing rows and adds the printed version', async () => {
+it('migration 3 keeps existing rows and adds the printed-ticket key columns', async () => {
   const db = nodeSql();
   await migrate(db, MIGRATIONS.slice(0, 2));
   await db.run(`INSERT INTO roster_ticket (${COLS}) VALUES (${VALS})`);
@@ -18,19 +18,28 @@ it('migration 3 keeps existing rows and adds the printed version', async () => {
   expect(await db.get<{ user_version: number }>('PRAGMA user_version')).toEqual({
     user_version: 3,
   });
-  expect(await db.get('SELECT print_version FROM roster_ticket')).toEqual({ print_version: 1 });
-  expect(await db.get('SELECT print_version FROM roster_staging')).toEqual({ print_version: 1 });
-  expect(await db.get('SELECT ticket_id, print_version FROM outbox')).toEqual({
+  for (const table of ['roster_ticket', 'roster_staging']) {
+    expect(await db.get(`SELECT print_version, print_key_hash FROM ${table}`)).toEqual({
+      print_version: 1,
+      print_key_hash: null,
+    });
+  }
+  expect(await db.get('SELECT ticket_id, print_key FROM outbox')).toEqual({
     ticket_id: 't',
-    print_version: null,
+    print_key: null,
   });
 });
 
-it('a fresh install has the printed-version columns', async () => {
+it('a fresh install has the printed-ticket key columns', async () => {
   const db = nodeSql();
   await migrate(db, MIGRATIONS);
-  for (const table of ['roster_ticket', 'roster_staging', 'outbox']) {
+  const want = {
+    roster_ticket: ['print_version', 'print_key_hash'],
+    roster_staging: ['print_version', 'print_key_hash'],
+    outbox: ['print_key'],
+  };
+  for (const [table, names] of Object.entries(want)) {
     const cols = await db.all<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`);
-    expect(cols.map((c) => c.name)).toContain('print_version');
+    for (const n of names) expect(cols.map((c) => c.name)).toContain(n);
   }
 });

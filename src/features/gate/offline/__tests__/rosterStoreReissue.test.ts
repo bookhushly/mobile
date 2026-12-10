@@ -1,4 +1,5 @@
 import { decideOffline } from '@/features/gate/domain/offlineDecide';
+import { hashPrintKey } from '@/features/gate/domain/printKey';
 import { parseTicketCode } from '@/features/gate/domain/parseTicketCode';
 import { createRosterStore } from '@/features/gate/offline/rosterStore';
 import { MIGRATIONS } from '@/features/gate/offline/schema';
@@ -30,88 +31,92 @@ function printed(url: string) {
   return p;
 }
 
-const facts = (store: ReturnType<typeof createRosterStore>, printVersion: number | null) =>
-  store.ticket(EV, ID).then((ticket) => ({
-    ticket,
+const KEY_A = 'a'.repeat(32);
+const KEY_B = 'b'.repeat(32);
+const HASH_A = hashPrintKey(KEY_A);
+const HASH_B = hashPrintKey(KEY_B);
+const url = (key?: string) =>
+  `https://bookhushly.com/t/${ID}${key === undefined ? '' : `?k=${key}`}`;
+
+const decide = async (store: ReturnType<typeof createRosterStore>, scan: string) => {
+  const p = printed(scan);
+  return decideOffline(p.value, {
+    ticket: await store.ticket(EV, ID),
     isBookingId: false,
     requireDynamic: false,
     keys: [],
     clockSuspect: false,
     nowMs: 0,
     listUpdatedAt: 0,
-    printVersion,
-  }));
+    printKeyHash: p.printKey === null ? null : hashPrintKey(p.printKey),
+  });
+};
+
+async function fresh() {
+  const db = nodeSql();
+  await migrate(db, MIGRATIONS);
+  return createRosterStore(db);
+}
+async function full(store: ReturnType<typeof createRosterStore>, over: Record<string, unknown>) {
+  await store.beginSync(EV, 'full', '2026-12-10T10:00:00Z', INFO, [], null);
+  await store.writePage(EV, 'full', toRosterRows([serverTicket(over)]).rows, null);
+  await store.finishSync(EV, 'full');
+}
+async function delta(store: ReturnType<typeof createRosterStore>, over: Record<string, unknown>) {
+  await store.beginSync(EV, 'delta', '2026-12-10T11:00:00Z', INFO, null);
+  await store.writePage(EV, 'delta', toRosterRows([serverTicket(over)]).rows, null);
+  await store.finishSync(EV, 'delta');
+}
 
 describe('delta sync then old printed code is refused', () => {
-  it('a delta raises print_version and the holder name; the old print is then reissued', async () => {
-    const db = nodeSql();
-    await migrate(db, MIGRATIONS);
-    const store = createRosterStore(db);
+  it('a delta raises print_version, the key hash and the holder name; the old print is then reissued', async () => {
+    const store = await fresh();
+    // Full page before any reissue: the server omits print_version and print_key_hash.
+    await full(store, {});
+    expect((await decide(store, url())).kind).toBe('admit');
 
-    // Full page at version 1: the server omits print_version (default 1).
-    await store.beginSync(EV, 'full', '2026-12-10T10:00:00Z', INFO, [], null);
-    await store.writePage(EV, 'full', toRosterRows([serverTicket()]).rows, null);
-    await store.finishSync(EV, 'full');
-
-    const old = printed(`https://bookhushly.com/t/${ID}`);
-    expect(decideOffline(old.value, await facts(store, old.printVersion)).kind).toBe('admit');
-
-    // The friend accepted: a delta page carries the same id at version 2 with the friend's name.
-    await store.beginSync(EV, 'delta', '2026-12-10T11:00:00Z', INFO, null);
-    await store.writePage(
-      EV,
-      'delta',
-      toRosterRows([serverTicket({ print_version: 2, holder_name: 'Friend Person' })]).rows,
-      null,
-    );
-    await store.finishSync(EV, 'delta');
+    // The friend accepted: a delta page carries the same id at version 2, a key hash and the new name.
+    await delta(store, { print_version: 2, print_key_hash: HASH_A, holder_name: 'Friend Person' });
 
     const found = await store.search(EV, { kind: 'name', value: 'friend' });
     expect(found.map((r) => r.holderName)).toEqual(['Friend Person']);
     expect(await store.search(EV, { kind: 'name', value: 'buyer' })).toEqual([]);
-    expect((await store.ticket(EV, ID))?.printVersion).toBe(2);
+    const t = await store.ticket(EV, ID);
+    expect(t?.printVersion).toBe(2);
+    expect(t?.printKeyHash).toBe(HASH_A);
 
-    expect(decideOffline(old.value, await facts(store, old.printVersion))).toEqual({
+    expect(await decide(store, url())).toEqual({
       kind: 'outcome',
       outcome: { kind: 'refused', reason: 'reissued', fixable: false },
     });
-    const current = printed(`https://bookhushly.com/t/${ID}?v=2`);
-    expect(decideOffline(current.value, await facts(store, current.printVersion)).kind).toBe(
-      'admit',
-    );
+    expect((await decide(store, url(KEY_B))).kind).toBe('outcome');
+    expect((await decide(store, url(KEY_A))).kind).toBe('admit');
   });
 
-  it('a stale delta never lowers print_version', async () => {
-    const db = nodeSql();
-    await migrate(db, MIGRATIONS);
-    const store = createRosterStore(db);
-    await store.beginSync(EV, 'full', '2026-12-10T10:00:00Z', INFO, [], null);
-    await store.writePage(
-      EV,
-      'full',
-      toRosterRows([serverTicket({ print_version: 2 })]).rows,
-      null,
-    );
-    await store.finishSync(EV, 'full');
-    await store.beginSync(EV, 'delta', '2026-12-10T11:00:00Z', INFO, null);
-    await store.writePage(EV, 'delta', toRosterRows([serverTicket()]).rows, null);
-    await store.finishSync(EV, 'delta');
-    expect((await store.ticket(EV, ID))?.printVersion).toBe(2);
+  it('stale delta keeps the newer key', async () => {
+    const store = await fresh();
+    await full(store, { print_version: 3, print_key_hash: HASH_B });
+    await delta(store, { print_version: 2, print_key_hash: HASH_A });
+    const t = await store.ticket(EV, ID);
+    expect(t?.printVersion).toBe(3);
+    expect(t?.printKeyHash).toBe(HASH_B);
+    expect((await decide(store, url(KEY_A))).kind).toBe('outcome');
+    expect((await decide(store, url(KEY_B))).kind).toBe('admit');
   });
 
-  it('a full resync keeps print_version', async () => {
-    const db = nodeSql();
-    await migrate(db, MIGRATIONS);
-    const store = createRosterStore(db);
-    await store.beginSync(EV, 'full', '2026-12-10T10:00:00Z', INFO, [], null);
-    await store.writePage(
-      EV,
-      'full',
-      toRosterRows([serverTicket({ print_version: 3 })]).rows,
-      null,
-    );
-    await store.finishSync(EV, 'full');
+  it('a delta at the same version takes the incoming hash', async () => {
+    const store = await fresh();
+    await full(store, { print_version: 2, print_key_hash: HASH_A });
+    await delta(store, { print_version: 2, print_key_hash: HASH_B });
+    expect((await store.ticket(EV, ID))?.printKeyHash).toBe(HASH_B);
+  });
+
+  it('a full page stores version and hash, and search returns them', async () => {
+    const store = await fresh();
+    await full(store, { print_version: 3, print_key_hash: HASH_A });
     expect((await store.ticket(EV, ID))?.printVersion).toBe(3);
-    expect((await store.search(EV, { kind: 'name', value: 'buyer' }))[0]?.printVersion).toBe(3);
+    const hit = (await store.search(EV, { kind: 'name', value: 'buyer' }))[0];
+    expect(hit?.printVersion).toBe(3);
+    expect(hit?.printKeyHash).toBe(HASH_A);
   });
 });
