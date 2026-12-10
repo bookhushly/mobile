@@ -24,6 +24,7 @@ const ticket = (over: Partial<RosterTicket> = {}): RosterTicket => ({
   checkedInAt: null,
   scannedBy: null,
   byMe: null,
+  printVersion: 1,
   ...over,
 });
 const facts = (over: Partial<OfflineFacts> = {}): OfflineFacts => ({
@@ -34,6 +35,7 @@ const facts = (over: Partial<OfflineFacts> = {}): OfflineFacts => ({
   clockSuspect: false,
   nowMs: BH2_AT,
   listUpdatedAt: LISTED_AT,
+  printVersion: null,
   ...over,
 });
 const outcomeOf = (c: TicketCode, f: OfflineFacts) => {
@@ -140,6 +142,41 @@ describe('decideOffline (spec §4)', () => {
       kid: 't',
     });
     expect(decideOffline(STATIC, facts())).toEqual({ kind: 'admit', ticketId: BH2_ID, kid: null });
+  });
+  describe('reissued printed tickets', () => {
+    const v2 = ticket({ printVersion: 2 });
+    it('an older printed version is refused as reissued (not fixable)', () => {
+      expect(outcomeOf(STATIC, facts({ ticket: v2, printVersion: 1 }))).toEqual({
+        kind: 'refused',
+        reason: 'reissued',
+        fixable: false,
+      });
+    });
+    it('a printed code without a version is version 1', () => {
+      expect(outcomeOf(STATIC, facts({ ticket: v2, printVersion: null }))).toMatchObject({
+        reason: 'reissued',
+      });
+    });
+    it('the current printed version is admitted', () => {
+      expect(decideOffline(STATIC, facts({ ticket: v2, printVersion: 2 })).kind).toBe('admit');
+    });
+    it('a rotating code is not checked against the printed version', () => {
+      expect(decideOffline(code(BH2_TOKEN), facts({ ticket: v2 })).kind).toBe('admit');
+    });
+    it('comes after the live-ticket rule and the roster miss', () => {
+      expect(
+        outcomeOf(STATIC, facts({ ticket: v2, printVersion: 1, requireDynamic: true })),
+      ).toMatchObject({ reason: 'staticNotAllowed' });
+      expect(outcomeOf(STATIC, facts({ ticket: null, printVersion: 1 }))).toMatchObject({
+        reason: 'notInList',
+      });
+    });
+    it('an old print of an admitted ticket is still refused as reissued', () => {
+      const used = ticket({ printVersion: 2, checkedInAt: '2026-10-07T18:00:00.000Z' });
+      expect(outcomeOf(STATIC, facts({ ticket: used, printVersion: 1 }))).toMatchObject({
+        reason: 'reissued',
+      });
+    });
   });
   it('the static rules never depend on the clock', () => {
     expect(decideOffline(STATIC, facts({ clockSuspect: true })).kind).toBe('admit');

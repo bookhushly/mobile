@@ -103,6 +103,49 @@ describe('scan queue', () => {
     expect(h.q.enqueue(code(1))).toBe('queued');
   });
 
+  describe('printed versions', () => {
+    it('an old print refused as reissued, then the current print in the cooldown, is checked', async () => {
+      const h = harness();
+      expect(h.q.enqueue(code(1), { printVersion: 1 })).toBe('queued');
+      await h.answer(fail(fx.reissued));
+      expect(h.results[0]?.outcome).toMatchObject({ kind: 'refused', reason: 'reissued' });
+      expect(h.q.enqueue(code(1), { printVersion: 2 })).toBe('queued');
+      expect(h.submit).toHaveBeenLastCalledWith(code(1), 2);
+      await h.answer(ADMIT);
+      expect(h.results[1]?.outcome.kind).toBe('admitted');
+    });
+    it('the current print is not held back while the old one is in flight', () => {
+      const h = harness();
+      h.q.enqueue(code(1), { printVersion: 1 });
+      expect(h.q.enqueue(code(1), { printVersion: 2 })).toBe('queued');
+      expect(h.submit).toHaveBeenCalledTimes(2);
+    });
+    it('a code without a version is the same print as version 1', async () => {
+      const h = harness();
+      h.q.enqueue(code(1));
+      expect(h.q.enqueue(code(1), { printVersion: 1 })).toBe('inFlight');
+      await h.answer(fail(fx.notFound));
+      expect(h.q.enqueue(code(1), { printVersion: 1 })).toBe('cooldown');
+    });
+    it('the same print in the cooldown is still absorbed', async () => {
+      const h = harness();
+      h.q.enqueue(code(1), { printVersion: 2 });
+      await h.answer(fail(fx.reissued));
+      expect(h.q.enqueue(code(1), { printVersion: 2 })).toBe('cooldown');
+      expect(h.submit).toHaveBeenCalledTimes(1);
+    });
+    it('touch slides the cooldown of the print on screen only', async () => {
+      const h = harness();
+      h.q.enqueue(code(1), { printVersion: 1 });
+      await h.answer(fail(fx.reissued));
+      h.advance(1500);
+      h.q.touch(code(1), 1);
+      h.advance(1500);
+      expect(h.q.enqueue(code(1), { printVersion: 1 })).toBe('cooldown');
+      expect(h.q.enqueue(code(1), { printVersion: 2 })).toBe('queued');
+    });
+  });
+
   it('replays a settled code as already used on this phone without a request', async () => {
     const h = harness();
     h.q.enqueue(code(1));
@@ -191,7 +234,7 @@ describe('scan queue', () => {
     h.q.enqueue(code(1));
     await h.answer(fail(fx.notFound));
     h.advance(1900);
-    h.q.touch(code(1));
+    h.q.touch(code(1), null);
     h.advance(1900);
     expect(h.q.enqueue(code(1))).toBe('cooldown');
     expect(h.submit).toHaveBeenCalledTimes(1);

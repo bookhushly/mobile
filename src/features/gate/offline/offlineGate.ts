@@ -50,7 +50,7 @@ export function createOfflineGate(deps: OfflineGateDeps) {
 
   async function decide(
     code: TicketCode,
-    printVersion: number | null = null,
+    printVersion: number | null,
   ): Promise<ScanOutcome> {
     const meta = await deps.roster.meta(eventId);
     if (meta === null || !meta.ready) return { kind: 'couldntCheck', cause: 'noOfflineList' };
@@ -70,6 +70,7 @@ export function createOfflineGate(deps: OfflineGateDeps) {
       clockSuspect: deps.clockState().suspect,
       nowMs,
       listUpdatedAt: meta.syncedAt ?? 0,
+      printVersion,
     });
     if (d.kind === 'outcome') {
       // An override this phone already approved for an unlisted ticket: a second presentation is

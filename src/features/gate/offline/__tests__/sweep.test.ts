@@ -40,6 +40,7 @@ it('drops expired lists only once their admissions have synced', async () => {
         holderName: null,
         phoneMasked: null,
         seat: null,
+        printVersion: 1,
       },
     ],
     null,

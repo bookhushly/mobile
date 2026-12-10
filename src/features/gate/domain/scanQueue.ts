@@ -35,7 +35,15 @@ export type ScanQueueDeps = {
   onLive?: (code: TicketCode, outcome: ScanOutcome) => void;
 };
 
-// Port of web lib/scan/queue.js: queue, don't drop; de-dupe on the code; replay settled codes.
+// One presentation: a static code and its printed version (none = 1). A reissued ticket's old and
+// current prints are different presentations, so refusing the old one never holds back the new one.
+// Rotating codes carry no version.
+type PrintKey = string;
+const printKey = (code: TicketCode, printVersion: number | null): PrintKey =>
+  code.startsWith('BH') ? code : `${code}#${String(printVersion ?? 1)}`;
+
+// Port of web lib/scan/queue.js: queue, don't drop; de-dupe on the code (and printed version);
+// replay settled codes.
 // Differences: the queue (not the API client) owns retries because the scan POST is not
 // idempotent, and it tracks when an attempt may have committed (see classify's uncertainSince).
 // Phase 2a: when the server can't be reached, `fallback` decides on the phone.
@@ -49,12 +57,13 @@ export function createScanQueue(deps: ScanQueueDeps) {
   let generation = 0;
   let active = 0;
   const waiting: { code: TicketCode; printVersion: number | null }[] = [];
-  const pending = new Set<TicketCode>();
+  const pending = new Set<PrintKey>();
   // The printed version last queued for a code, so "Try again" resends what was scanned.
   const versions = new Map<TicketCode, number | null>();
-  const settled = new Map<TicketCode, ScanOutcome>();
+  const settled = new Map<PrintKey, ScanOutcome>();
+  // By code: an attempt that may have committed admitted the ticket, whichever print was shown.
   const uncertain = new Map<TicketCode, number>();
-  const cooldownUntil = new Map<TicketCode, number>();
+  const cooldownUntil = new Map<PrintKey, number>();
 
   function emit(code: TicketCode, outcome: ScanOutcome) {
     try {
@@ -65,17 +74,17 @@ export function createScanQueue(deps: ScanQueueDeps) {
   }
 
   // Sliding: every camera sighting pushes the end forward, so a code held in view stays one presentation.
-  function startCooldown(code: TicketCode) {
+  function startCooldown(key: PrintKey) {
     const now = deps.localNow();
-    cooldownUntil.set(code, now + cooldownMs);
+    cooldownUntil.set(key, now + cooldownMs);
     if (cooldownUntil.size > 1_000) {
       for (const [k, until] of cooldownUntil) if (until <= now) cooldownUntil.delete(k);
     }
   }
 
-  function remember(code: TicketCode, outcome: ScanOutcome) {
-    settled.delete(code);
-    settled.set(code, outcome);
+  function remember(key: PrintKey, outcome: ScanOutcome) {
+    settled.delete(key);
+    settled.set(key, outcome);
     if (settled.size > maxSettled) {
       const oldest = settled.keys().next();
       if (!oldest.done) settled.delete(oldest.value);
@@ -165,6 +174,7 @@ export function createScanQueue(deps: ScanQueueDeps) {
       const next = waiting.shift();
       if (next === undefined) return;
       const { code } = next;
+      const key = printKey(code, next.printVersion);
       active += 1;
       const gen = generation;
       const failed: RunResult = {
@@ -177,14 +187,14 @@ export function createScanQueue(deps: ScanQueueDeps) {
           if (result === null || gen !== generation) return;
           const { outcome, uncertainSince } = result;
           active -= 1;
-          pending.delete(code);
+          pending.delete(key);
           if (outcome.kind === 'admitted' || outcome.kind === 'used') {
-            remember(code, outcome);
+            remember(key, outcome);
             uncertain.delete(code);
           } else if (outcome.kind === 'couldntCheck' && uncertainSince !== null) {
             uncertain.set(code, uncertainSince);
           }
-          startCooldown(code);
+          startCooldown(key);
           emit(code, outcome);
           drain();
         });
@@ -197,34 +207,35 @@ export function createScanQueue(deps: ScanQueueDeps) {
       code: TicketCode,
       opts: { manual?: boolean; printVersion?: number | null } = {},
     ): EnqueueResult {
-      if (pending.has(code)) return 'inFlight';
-      const until = cooldownUntil.get(code);
+      const printVersion =
+        opts.printVersion === undefined ? (versions.get(code) ?? null) : opts.printVersion;
+      const key = printKey(code, printVersion);
+      if (pending.has(key)) return 'inFlight';
+      const until = cooldownUntil.get(key);
       if (opts.manual !== true && until !== undefined && deps.localNow() < until) {
-        startCooldown(code);
+        startCooldown(key);
         return 'cooldown';
       }
-      const s = settled.get(code);
+      const s = settled.get(key);
       if (s) {
-        startCooldown(code);
+        startCooldown(key);
         emit(code, replayOf(s));
         return 'replayed';
       }
-      const printVersion =
-        opts.printVersion === undefined ? (versions.get(code) ?? null) : opts.printVersion;
       versions.delete(code);
       versions.set(code, printVersion);
       if (versions.size > maxSettled) {
         const oldest = versions.keys().next();
         if (!oldest.done) versions.delete(oldest.value);
       }
-      pending.add(code);
+      pending.add(key);
       waiting.push({ code, printVersion });
       drain();
       return 'queued';
     },
     /** A camera sighting that is otherwise ignored (the code is on screen): keep its cooldown sliding. */
-    touch(code: TicketCode) {
-      startCooldown(code);
+    touch(code: TicketCode, printVersion: number | null) {
+      startCooldown(printKey(code, printVersion));
     },
     pendingCount: () => pending.size,
     reset() {

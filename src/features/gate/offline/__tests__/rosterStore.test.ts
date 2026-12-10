@@ -20,6 +20,7 @@ const row = (n: number, over: Partial<RosterRow> = {}): RosterRow => ({
   holderName: null,
   phoneMasked: '0803••••210',
   seat: null,
+  printVersion: 1,
   ...over,
 });
 

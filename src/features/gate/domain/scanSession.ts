@@ -117,7 +117,7 @@ export function createScanSession(deps: ScanSessionDeps) {
       const code = parsed.value;
       // The camera keeps reporting a code that is on screen: that is the same presentation.
       if (source === 'camera' && overlays.hasCode(code)) {
-        queue.touch(code);
+        queue.touch(code, parsed.printVersion);
         return;
       }
       const r = queue.enqueue(code, {

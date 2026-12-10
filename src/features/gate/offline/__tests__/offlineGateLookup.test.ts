@@ -45,6 +45,7 @@ const row = (id: string, over: Partial<RosterRow> = {}): RosterRow => ({
   holderName: 'Ada',
   phoneMasked: '0803••••210',
   seat: null,
+  printVersion: 1,
   ...over,
 });
 
@@ -284,14 +285,14 @@ describe('lookup and override', () => {
     const { gate } = await setup();
     await gate.checkPin('123456');
     await gate.override(code(UNLISTED), { approvedBy: 'Tunde', reason: 'Bought at the door' });
-    expect(await gate.decide(code(UNLISTED))).toEqual({
+    expect(await gate.decide(code(UNLISTED), null)).toEqual({
       kind: 'used',
       checkedInAt: new Date(NOW).toISOString(),
       scannedBy: { kind: 'me' },
       ticketType: null,
       replayed: false,
     });
-    expect(await gate.decide(code('00000000-0000-4000-8000-0000000000fe'))).toMatchObject({
+    expect(await gate.decide(code('00000000-0000-4000-8000-0000000000fe'), null)).toMatchObject({
       kind: 'refused',
       reason: 'notInList',
     });

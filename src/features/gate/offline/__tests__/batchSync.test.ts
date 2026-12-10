@@ -22,6 +22,7 @@ const row = (n: number): RosterRow => ({
   holderName: null,
   phoneMasked: null,
   seat: null,
+  printVersion: 1,
 });
 
 async function setup(n: number, printVersion: (i: number) => number | null = () => null) {

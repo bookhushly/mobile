@@ -255,7 +255,7 @@ export function createOfflineController(deps: ControllerDeps) {
       unsubscribe?.();
       unsubscribe = null;
     },
-    decide: async (code: TicketCode, printVersion: number | null = null): Promise<ScanOutcome> => {
+    decide: async (code: TicketCode, printVersion: number | null): Promise<ScanOutcome> => {
       try {
         return await (await gate()).decide(code, printVersion);
       } catch (e) {

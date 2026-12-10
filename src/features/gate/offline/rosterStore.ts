@@ -48,13 +48,15 @@ const COLS = [
   'holder_name',
   'phone_masked',
   'seat',
+  'print_version',
 ] as const;
 const COL_LIST = COLS.join(', ');
 const ROW_PLACEHOLDERS = `(${COLS.map(() => '?').join(', ')})`;
-// 50 rows × 12 columns = 600 parameters per statement: few bridge calls, under SQLite's limit.
+// 50 rows × 13 columns = 650 parameters per statement: few bridge calls, under SQLite's limit.
 const CHUNK = 50;
 
 // A delta never erases an admission: a later server null keeps what this phone already knows.
+// Printed versions only go up: a stale page must never make a replaced print valid again.
 const DELTA_MERGE = `ON CONFLICT (event_id, id) DO UPDATE SET
   ticket_type = excluded.ticket_type,
   ticket_index = excluded.ticket_index,
@@ -65,7 +67,8 @@ const DELTA_MERGE = `ON CONFLICT (event_id, id) DO UPDATE SET
   by_me = CASE WHEN excluded.checked_in_at IS NULL THEN roster_ticket.by_me ELSE excluded.by_me END,
   holder_name = excluded.holder_name,
   phone_masked = excluded.phone_masked,
-  seat = excluded.seat`;
+  seat = excluded.seat,
+  print_version = MAX(excluded.print_version, roster_ticket.print_version)`;
 
 // After a full swap or a delta, admissions this phone made (and may not have synced before the snapshot)
 // are put back so a second presentation is still "already used". Every outbox state counts —
@@ -106,6 +109,7 @@ type TicketSqlRow = {
   checked_in_at: string | null;
   scanned_by: string | null;
   by_me: number | null;
+  print_version: number;
 };
 type MetaSqlRow = {
   event_id: string;
@@ -134,6 +138,7 @@ const toTicket = (r: TicketSqlRow): RosterTicket => ({
   checkedInAt: r.checked_in_at,
   scannedBy: r.scanned_by,
   byMe: r.by_me === null ? null : r.by_me === 1,
+  printVersion: r.print_version,
 });
 
 function parseKeys(text: string): TicketKey[] {
@@ -195,6 +200,7 @@ const values = (eventId: string, r: RosterRow): SqlValue[] => [
   r.holderName,
   r.phoneMasked,
   r.seat,
+  r.printVersion,
 ];
 
 async function insertRows(t: Sql, head: string, tail: string, eventId: string, rows: RosterRow[]) {
@@ -208,7 +214,7 @@ async function insertRows(t: Sql, head: string, tail: string, eventId: string, r
 }
 
 const TICKET_SELECT =
-  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me FROM roster_ticket';
+  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, print_version FROM roster_ticket';
 
 type GuestSqlRow = TicketSqlRow & { holder_name: string | null; phone_masked: string | null };
 const toGuest = (r: GuestSqlRow): GuestRow => ({
@@ -217,7 +223,7 @@ const toGuest = (r: GuestSqlRow): GuestRow => ({
   phoneMasked: r.phone_masked,
 });
 const GUEST_SELECT =
-  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, holder_name, phone_masked FROM roster_ticket';
+  'SELECT id, ticket_type, ticket_index, booking_id, booking_status, checked_in_at, scanned_by, by_me, print_version, holder_name, phone_masked FROM roster_ticket';
 const SEARCH_LIMIT = 50;
 // LIKE wildcards in what staff type must match literally.
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);

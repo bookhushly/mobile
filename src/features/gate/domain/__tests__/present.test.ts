@@ -101,6 +101,15 @@ describe('present', () => {
     expect(present({ ...admitted, offline: true }, NOW).tag).toBe('Offline · will sync');
     expect(present(admitted, NOW).tag).toBeNull();
   });
+  it('a replaced printed ticket is refused with the exact gate copy', () => {
+    expect(present({ kind: 'refused', reason: 'reissued', fixable: false }, NOW)).toMatchObject({
+      tone: 'refused',
+      cue: 'error',
+      title: 'Refused',
+      detail: 'This printed ticket was replaced — ask for the current ticket',
+      action: 'done',
+    });
+  });
   it('not in offline list says how fresh the list is', () => {
     const p = present(
       { kind: 'refused', reason: 'notInList', fixable: false, listUpdatedAt: NOW - 4 * 60_000 },

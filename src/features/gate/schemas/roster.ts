@@ -18,6 +18,9 @@ const rosterTicket = z.object({
   holder_name: nullString,
   phone_masked: nullString,
   seat: nullString,
+  // Absent on rosters from before ticket sharing: every ticket starts at version 1. A bad value
+  // drops the row (fails closed, as above).
+  print_version: z.number().int().min(1).default(1),
 });
 
 export const rosterPage = z.object({
@@ -63,6 +66,7 @@ export function toRosterRows(tickets: unknown[]): { rows: RosterRow[]; dropped: 
       holderName: r.holder_name,
       phoneMasked: r.phone_masked,
       seat: r.seat,
+      printVersion: r.print_version,
     });
   }
   return { rows, dropped };

@@ -19,6 +19,7 @@ const row = (id: string): RosterRow => ({
   holderName: 'Ada',
   phoneMasked: '0803••••210',
   seat: null,
+  printVersion: 1,
 });
 const approval = { approvedBy: 'Tunde', reason: 'Bought at the door' };
 

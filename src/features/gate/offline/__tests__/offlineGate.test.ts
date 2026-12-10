@@ -29,6 +29,7 @@ const row = (id: string, index: number): RosterRow => ({
   holderName: null,
   phoneMasked: null,
   seat: null,
+  printVersion: 1,
 });
 
 async function setup(opts: { ready?: boolean } = {}) {
@@ -64,7 +65,7 @@ async function setup(opts: { ready?: boolean } = {}) {
 describe('offline gate', () => {
   it('admits a valid BH2, writing the outbox before answering', async () => {
     const { outbox, gate, onAdmitted } = await setup();
-    const o = await gate.decide(code(BH2_TOKEN));
+    const o = await gate.decide(code(BH2_TOKEN), null);
     expect(o).toEqual({
       kind: 'admitted',
       offline: true,
@@ -93,10 +94,10 @@ describe('offline gate', () => {
     onKeysOutdated.mockImplementation(() => {
       throw new Error('boom');
     });
-    expect((await gate.decide(code(BH2_TOKEN))).kind).toBe('admitted');
+    expect((await gate.decide(code(BH2_TOKEN), null)).kind).toBe('admitted');
     expect(await outbox.due(EV, 0, 10)).toHaveLength(1);
     await roster.setKeys(EV, []);
-    expect(await gate.decide(code(BH2_TOKEN))).toEqual({
+    expect(await gate.decide(code(BH2_TOKEN), null)).toEqual({
       kind: 'couldntCheck',
       cause: 'keysOutdated',
     });
@@ -104,8 +105,8 @@ describe('offline gate', () => {
 
   it('the same ticket as a printed code right after is already used by you', async () => {
     const { gate } = await setup();
-    await gate.decide(code(BH2_TOKEN));
-    expect(await gate.decide(code(BH2_ID))).toMatchObject({
+    await gate.decide(code(BH2_TOKEN), null);
+    expect(await gate.decide(code(BH2_ID), null)).toMatchObject({
       kind: 'used',
       scannedBy: { kind: 'me' },
     });
@@ -113,14 +114,14 @@ describe('offline gate', () => {
 
   it('two presentations of one ticket at once admit exactly once', async () => {
     const { outbox, gate } = await setup();
-    const [a, b] = await Promise.all([gate.decide(code(BH2_TOKEN)), gate.decide(code(BH2_ID))]);
+    const [a, b] = await Promise.all([gate.decide(code(BH2_TOKEN), null), gate.decide(code(BH2_ID), null)]);
     expect([a.kind, b.kind].sort()).toEqual(['admitted', 'used']);
     expect(await outbox.due(EV, 0, 10)).toHaveLength(1);
   });
 
   it('no finished list yet → couldnt check, nothing written', async () => {
     const { outbox, gate } = await setup({ ready: false });
-    expect(await gate.decide(code(BH2_ID))).toEqual({
+    expect(await gate.decide(code(BH2_ID), null)).toEqual({
       kind: 'couldntCheck',
       cause: 'noOfflineList',
     });
@@ -136,7 +137,7 @@ describe('offline gate', () => {
       { title: null, eventDate: null, requireDynamic: false, total: 0 },
       null,
     );
-    expect((await gate.decide(code(OTHER))).kind).toBe('admitted');
+    expect((await gate.decide(code(OTHER), null)).kind).toBe('admitted');
   });
 
   it('writes the printed version of an offline admission to the outbox', async () => {
@@ -145,13 +146,34 @@ describe('offline gate', () => {
     expect((await outbox.due(EV, 0, 10)).map((i) => i.printVersion)).toEqual([2]);
   });
 
+  it('checks the scanned printed version against the roster: an old print is refused, unrecorded', async () => {
+    const { roster, gate, outbox } = await setup();
+    await roster.beginSync(
+      EV,
+      'delta',
+      '2026-10-07T17:30:00Z',
+      { title: null, eventDate: null, requireDynamic: false, total: 2 },
+      null,
+    );
+    await roster.writePage(EV, 'delta', [{ ...row(OTHER, 2), printVersion: 2 }], null);
+    await roster.finishSync(EV, 'delta');
+    expect(await gate.decide(code(OTHER), 1)).toEqual({
+      kind: 'refused',
+      reason: 'reissued',
+      fixable: false,
+    });
+    expect(await gate.decide(code(OTHER), null)).toMatchObject({ reason: 'reissued' });
+    expect(await outbox.due(EV, 0, 10)).toEqual([]);
+    expect((await gate.decide(code(OTHER), 2)).kind).toBe('admitted');
+  });
+
   it('a booking code and an unknown ticket are refused differently', async () => {
     const { gate } = await setup();
-    expect(await gate.decide(code(BOOKING))).toMatchObject({
+    expect(await gate.decide(code(BOOKING), null)).toMatchObject({
       kind: 'refused',
       reason: 'oldFormat',
     });
-    expect(await gate.decide(code('00000000-0000-4000-8000-0000000000ff'))).toMatchObject({
+    expect(await gate.decide(code('00000000-0000-4000-8000-0000000000ff'), null)).toMatchObject({
       kind: 'refused',
       reason: 'notInList',
       listUpdatedAt: Date.parse('2026-10-07T17:00:00Z'),
@@ -161,7 +183,7 @@ describe('offline gate', () => {
   it('an unknown key asks for a key refresh', async () => {
     const { roster, gate, onKeysOutdated } = await setup();
     await roster.setKeys(EV, []);
-    expect(await gate.decide(code(BH2_TOKEN))).toEqual({
+    expect(await gate.decide(code(BH2_TOKEN), null)).toEqual({
       kind: 'couldntCheck',
       cause: 'keysOutdated',
     });
