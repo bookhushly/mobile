@@ -120,7 +120,10 @@ export function createScanSession(deps: ScanSessionDeps) {
         queue.touch(code);
         return;
       }
-      const r = queue.enqueue(code, { manual: source === 'manual' });
+      const r = queue.enqueue(code, {
+        manual: source === 'manual',
+        printVersion: parsed.printVersion,
+      });
       if (r === 'queued' || r === 'replayed') publish();
     },
     // A confirmed lost assignment (not a scan result): shown at most once per session.

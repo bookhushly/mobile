@@ -8,7 +8,7 @@ it('migration 2 keeps existing rows and adds the new columns', async () => {
   await db.run(
     "INSERT INTO outbox (event_id, ticket_id, code, scanned_at, mode, app_version, state) VALUES ('e', 't', 't', 'x', 'offline', '1', 'pending')",
   );
-  await migrate(db, MIGRATIONS);
+  await migrate(db, MIGRATIONS.slice(0, 2));
   expect(await db.get<{ user_version: number }>('PRAGMA user_version')).toEqual({
     user_version: 2,
   });

@@ -48,7 +48,10 @@ export type OfflineGateDeps = {
 export function createOfflineGate(deps: OfflineGateDeps) {
   const { eventId } = deps;
 
-  async function decide(code: TicketCode): Promise<ScanOutcome> {
+  async function decide(
+    code: TicketCode,
+    printVersion: number | null = null,
+  ): Promise<ScanOutcome> {
     const meta = await deps.roster.meta(eventId);
     if (meta === null || !meta.ready) return { kind: 'couldntCheck', cause: 'noOfflineList' };
     const id = ticketIdOf(code);
@@ -94,6 +97,7 @@ export function createOfflineGate(deps: OfflineGateDeps) {
       scannedAt,
       kid: d.kid,
       appVersion: deps.appVersion,
+      printVersion,
     });
     if (!rec.recorded) {
       // The same ticket, presented another way, won the race a moment ago.

@@ -30,6 +30,7 @@ const toBatchItem = (i: OutboxItem): BatchItem => ({
   mode: i.mode,
   ...(i.reason !== null ? { reason: i.reason } : {}),
   ...(i.approvedBy !== null ? { approved_by: i.approvedBy } : {}),
+  ...(i.printVersion !== null ? { print_version: i.printVersion } : {}),
 });
 
 // auth: the client already refreshed once; validation: a 200 we couldn't read may have committed,

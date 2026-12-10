@@ -59,4 +59,10 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE outbox ADD COLUMN reason TEXT;
   ALTER TABLE outbox ADD COLUMN approved_by TEXT;
   `,
+  // Ticket sharing: the printed-ticket version (a reissued PDF is `?v=N`; an older one is refused).
+  `
+  ALTER TABLE outbox ADD COLUMN print_version INTEGER;
+  ALTER TABLE roster_ticket ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE roster_staging ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+  `,
 ];

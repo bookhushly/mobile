@@ -11,6 +11,7 @@ export type BatchItem = {
   mode: OutboxMode;
   reason?: string;
   approved_by?: string;
+  print_version?: number;
 };
 
 // Idempotent on the server (device_id + client_seq), so the client may retry it.

@@ -19,6 +19,7 @@ export type OutboxItem = {
   mode: OutboxMode;
   reason: string | null;
   approvedBy: string | null;
+  printVersion: number | null;
   kid: string | null;
   appVersion: string;
   state: OutboxState;
@@ -36,6 +37,8 @@ export type AdmissionInput = {
   appVersion: string;
   mode?: OutboxMode;
   approval?: Approval;
+  /** The `v` of a scanned printed ticket; absent for anything else. */
+  printVersion?: number | null;
 };
 // No `code`: an override always syncs the ticket UUID (the server skips the liveness proof for
 // offline_override), so a scanned BH2 code can't expire on the server before the sync.
@@ -79,6 +82,7 @@ type ItemSqlRow = {
   mode: string;
   reason: string | null;
   approved_by: string | null;
+  print_version: number | null;
   kid: string | null;
   app_version: string;
   state: string;
@@ -108,6 +112,7 @@ const toItem = (r: ItemSqlRow): OutboxItem => ({
   mode: MODES.find((m) => m === r.mode) ?? 'offline',
   reason: r.reason,
   approvedBy: r.approved_by,
+  printVersion: r.print_version,
   kid: r.kid,
   appVersion: r.app_version,
   state: STATES.find((s) => s === r.state) ?? 'error',
@@ -127,11 +132,12 @@ async function insertItem(
     appVersion: string;
     mode: OutboxMode;
     approval: Approval | null;
+    printVersion?: number | null;
   },
 ): Promise<number> {
   const r = await t.get<{ seq: number }>(
-    `INSERT INTO outbox (event_id, ticket_id, code, scanned_at, mode, kid, app_version, state, reason, approved_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?) RETURNING client_seq AS seq`,
+    `INSERT INTO outbox (event_id, ticket_id, code, scanned_at, mode, kid, app_version, state, reason, approved_by, print_version)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?) RETURNING client_seq AS seq`,
     [
       i.eventId,
       i.ticketId,
@@ -142,6 +148,7 @@ async function insertItem(
       i.appVersion,
       i.approval?.reason ?? null,
       i.approval?.approvedBy ?? null,
+      i.printVersion ?? null,
     ],
   );
   if (r === null) throw new Error('outbox insert returned no row');

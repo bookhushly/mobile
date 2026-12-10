@@ -13,6 +13,7 @@ const item = (seq: number, over: Partial<AttentionItem> = {}): AttentionItem => 
   seq,
   reason: null,
   approvedBy: null,
+  printVersion: null,
   eventId: 'e',
   ticketId: `t${String(seq)}`,
   code: `t${String(seq)}`,

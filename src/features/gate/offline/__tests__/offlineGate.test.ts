@@ -139,6 +139,12 @@ describe('offline gate', () => {
     expect((await gate.decide(code(OTHER))).kind).toBe('admitted');
   });
 
+  it('writes the printed version of an offline admission to the outbox', async () => {
+    const { gate, outbox } = await setup();
+    expect((await gate.decide(code(OTHER), 2)).kind).toBe('admitted');
+    expect((await outbox.due(EV, 0, 10)).map((i) => i.printVersion)).toEqual([2]);
+  });
+
   it('a booking code and an unknown ticket are refused differently', async () => {
     const { gate } = await setup();
     expect(await gate.decide(code(BOOKING))).toMatchObject({

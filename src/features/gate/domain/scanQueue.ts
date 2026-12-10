@@ -13,7 +13,7 @@ import type { TicketCode } from './parseTicketCode';
 export type EnqueueResult = 'queued' | 'inFlight' | 'replayed' | 'cooldown';
 
 export type ScanQueueDeps = {
-  submit: (code: TicketCode) => Promise<ScanResponse>;
+  submit: (code: TicketCode, printVersion: number | null) => Promise<ScanResponse>;
   onResult: (code: TicketCode, outcome: ScanOutcome) => void;
   // Server clock: only for uncertainSince, which is compared with the server's checked_in_at.
   now: () => number;
@@ -28,7 +28,7 @@ export type ScanQueueDeps = {
   cooldownMs?: number;
   maxSettled?: number;
   /** Phase 2a: the phone's own decision when the server can't be reached. Throwing = none. */
-  fallback?: (code: TicketCode) => Promise<ScanOutcome>;
+  fallback?: (code: TicketCode, printVersion: number | null) => Promise<ScanOutcome>;
   /** Degraded connection: decide locally first instead of waiting on the server. */
   skipOnline?: () => boolean;
   /** Every non-transient server answer; lets the offline list learn from live scans. */
@@ -48,8 +48,10 @@ export function createScanQueue(deps: ScanQueueDeps) {
 
   let generation = 0;
   let active = 0;
-  const waiting: TicketCode[] = [];
+  const waiting: { code: TicketCode; printVersion: number | null }[] = [];
   const pending = new Set<TicketCode>();
+  // The printed version last queued for a code, so "Try again" resends what was scanned.
+  const versions = new Map<TicketCode, number | null>();
   const settled = new Map<TicketCode, ScanOutcome>();
   const uncertain = new Map<TicketCode, number>();
   const cooldownUntil = new Map<TicketCode, number>();
@@ -80,9 +82,12 @@ export function createScanQueue(deps: ScanQueueDeps) {
     }
   }
 
-  async function submitSafely(code: TicketCode): Promise<ScanResponse> {
+  async function submitSafely(
+    code: TicketCode,
+    printVersion: number | null,
+  ): Promise<ScanResponse> {
     try {
-      return await deps.submit(code);
+      return await deps.submit(code, printVersion);
     } catch {
       return err({ kind: 'network' });
     }
@@ -90,10 +95,10 @@ export function createScanQueue(deps: ScanQueueDeps) {
 
   type RunResult = { outcome: ScanOutcome; uncertainSince: number | null };
 
-  async function local(code: TicketCode): Promise<ScanOutcome | null> {
+  async function local(code: TicketCode, printVersion: number | null): Promise<ScanOutcome | null> {
     if (deps.fallback === undefined) return null;
     try {
-      return await deps.fallback(code);
+      return await deps.fallback(code, printVersion);
     } catch {
       return null;
     }
@@ -115,10 +120,14 @@ export function createScanQueue(deps: ScanQueueDeps) {
       res.error.kind === 'unavailable');
 
   // Resolves null when a reset happened mid-run: a stale run must not submit again.
-  async function run(code: TicketCode, gen: number): Promise<RunResult | null> {
+  async function run(
+    code: TicketCode,
+    printVersion: number | null,
+    gen: number,
+  ): Promise<RunResult | null> {
     let uncertainSince = uncertain.get(code) ?? null;
     if (deps.skipOnline?.() === true) {
-      const o = await local(code);
+      const o = await local(code, printVersion);
       if (gen !== generation) return null;
       // No offline list this app can read (none on the phone, or one from a newer app version):
       // the server is still the only one who can answer.
@@ -132,7 +141,7 @@ export function createScanQueue(deps: ScanQueueDeps) {
     for (let attempt = 0; ; attempt++) {
       if (gen !== generation) return null;
       const startedAt = deps.now();
-      const res = await submitSafely(code);
+      const res = await submitSafely(code, printVersion);
       const outcome = classify(res, { uncertainSince });
       if (mayHaveCommitted(res)) uncertainSince ??= startedAt;
       if (!res.ok && res.error.kind === 'timeout') timeouts += 1;
@@ -140,7 +149,7 @@ export function createScanQueue(deps: ScanQueueDeps) {
       if (!retry) {
         if (!isTransient(res)) live(code, outcome);
         if (unreachable(res)) {
-          const o = await local(code);
+          const o = await local(code, printVersion);
           if (gen !== generation) return null;
           if (o !== null) return { outcome: o, uncertainSince };
         }
@@ -153,15 +162,16 @@ export function createScanQueue(deps: ScanQueueDeps) {
 
   function drain() {
     while (active < concurrency) {
-      const code = waiting.shift();
-      if (code === undefined) return;
+      const next = waiting.shift();
+      if (next === undefined) return;
+      const { code } = next;
       active += 1;
       const gen = generation;
       const failed: RunResult = {
         outcome: { kind: 'couldntCheck', cause: 'network' },
         uncertainSince: uncertain.get(code) ?? null,
       };
-      void run(code, gen)
+      void run(code, next.printVersion, gen)
         .catch(() => failed)
         .then((result) => {
           if (result === null || gen !== generation) return;
@@ -182,7 +192,11 @@ export function createScanQueue(deps: ScanQueueDeps) {
   }
 
   return {
-    enqueue(code: TicketCode, opts: { manual?: boolean } = {}): EnqueueResult {
+    /** Without `printVersion`, the version last queued for this code is reused (a retry). */
+    enqueue(
+      code: TicketCode,
+      opts: { manual?: boolean; printVersion?: number | null } = {},
+    ): EnqueueResult {
       if (pending.has(code)) return 'inFlight';
       const until = cooldownUntil.get(code);
       if (opts.manual !== true && until !== undefined && deps.localNow() < until) {
@@ -195,8 +209,16 @@ export function createScanQueue(deps: ScanQueueDeps) {
         emit(code, replayOf(s));
         return 'replayed';
       }
+      const printVersion =
+        opts.printVersion === undefined ? (versions.get(code) ?? null) : opts.printVersion;
+      versions.delete(code);
+      versions.set(code, printVersion);
+      if (versions.size > maxSettled) {
+        const oldest = versions.keys().next();
+        if (!oldest.done) versions.delete(oldest.value);
+      }
       pending.add(code);
-      waiting.push(code);
+      waiting.push({ code, printVersion });
       drain();
       return 'queued';
     },
@@ -211,6 +233,7 @@ export function createScanQueue(deps: ScanQueueDeps) {
       waiting.length = 0;
       pending.clear();
       settled.clear();
+      versions.clear();
       uncertain.clear();
       cooldownUntil.clear();
     },

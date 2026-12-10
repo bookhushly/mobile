@@ -24,7 +24,7 @@ const row = (n: number): RosterRow => ({
   seat: null,
 });
 
-async function setup(n: number) {
+async function setup(n: number, printVersion: (i: number) => number | null = () => null) {
   const db = nodeSql();
   await migrate(db, MIGRATIONS);
   const roster = createRosterStore(db);
@@ -51,6 +51,7 @@ async function setup(n: number) {
       scannedAt: '2026-10-07T18:00:00.000Z',
       kid: null,
       appVersion: '1',
+      printVersion: printVersion(i),
     });
   }
   const sent: BatchItem[][] = [];
@@ -108,6 +109,15 @@ describe('syncOutbox', () => {
     });
     expect(Object.keys(items[0] ?? {})).not.toContain('reason');
     expect(Object.keys(items[0] ?? {})).not.toContain('approved_by');
+  });
+
+  it('round-trips the printed version into the batch item, and omits it when there is none', async () => {
+    const { store, sent, deps } = await setup(2, (i) => (i === 2 ? 2 : null));
+    expect((await store.due(EV, 1_000, 10)).map((i) => i.printVersion)).toEqual([null, 2]);
+    await syncOutbox(deps(echo()));
+    const items = sent.flat();
+    expect(items[1]).toMatchObject({ ticket_id: id(2), print_version: 2 });
+    expect(Object.keys(items[0] ?? {})).not.toContain('print_version');
   });
 
   it.each<[ApiError]>([

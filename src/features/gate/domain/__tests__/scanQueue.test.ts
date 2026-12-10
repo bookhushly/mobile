@@ -344,8 +344,17 @@ describe('offline fallback (Phase 2a)', () => {
     const h = harness({ fallback, maxRetries: 0 });
     h.q.enqueue(code(1));
     await h.answer(NETWORK);
-    expect(fallback).toHaveBeenCalledWith(code(1));
+    expect(fallback).toHaveBeenCalledWith(code(1), null);
     expect(h.results).toEqual([{ code: code(1), outcome: OFFLINE_ADMIT }]);
+  });
+
+  it('the printed version reaches the server and the local decision', async () => {
+    const fallback = jest.fn(() => Promise.resolve(OFFLINE_ADMIT));
+    const h = harness({ fallback, maxRetries: 0 });
+    h.q.enqueue(code(1), { printVersion: 2 });
+    await h.answer(NETWORK);
+    expect(h.submit).toHaveBeenCalledWith(code(1), 2);
+    expect(fallback).toHaveBeenCalledWith(code(1), 2);
   });
 
   it('a rate limit is not a reason to decide locally', async () => {

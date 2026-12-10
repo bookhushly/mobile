@@ -120,6 +120,25 @@ describe('scan session', () => {
     expect(h.s.view().current?.outcome.kind).toBe('admitted');
   });
 
+  it('sends the printed version with the scan, and again on try again', async () => {
+    const h = harness([err({ kind: 'timeout' }), ok(admitBody.parse(fx.admitted.body))]);
+    h.s.scan(`https://bookhushly.com/t/${U1}?v=3`, 'camera');
+    await flush();
+    h.s.tryAgain(h.currentId());
+    await flush();
+    expect(h.submit.mock.calls).toEqual([
+      [U1, 3],
+      [U1, 3],
+    ]);
+  });
+
+  it('a code without a printed version is sent without one', async () => {
+    const h = harness([ok(admitBody.parse(fx.admitted.body))]);
+    h.s.scan(U1, 'manual');
+    await flush();
+    expect(h.submit).toHaveBeenCalledWith(U1, null);
+  });
+
   it('try again with a stale overlay id does not resubmit', async () => {
     const h = harness([err({ kind: 'timeout' }), ok(admitBody.parse(fx.admitted.body))]);
     h.s.scan(U1, 'camera');

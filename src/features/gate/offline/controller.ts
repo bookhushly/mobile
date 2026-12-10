@@ -255,9 +255,9 @@ export function createOfflineController(deps: ControllerDeps) {
       unsubscribe?.();
       unsubscribe = null;
     },
-    decide: async (code: TicketCode): Promise<ScanOutcome> => {
+    decide: async (code: TicketCode, printVersion: number | null = null): Promise<ScanOutcome> => {
       try {
-        return await (await gate()).decide(code);
+        return await (await gate()).decide(code, printVersion);
       } catch (e) {
         // A list from a newer app can't be read: say "update the app", never "scan again".
         if (!(e instanceof DatabaseTooNewError)) throw e;
