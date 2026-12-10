@@ -59,4 +59,16 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE outbox ADD COLUMN reason TEXT;
   ALTER TABLE outbox ADD COLUMN approved_by TEXT;
   `,
+  // Ticket sharing: the printed-ticket key a scan carried (outbox), and per roster ticket the
+  // reissue version (orders deltas) and the SHA-256 of the current key (a reissued PDF is `?k=<key>`).
+  `
+  ALTER TABLE outbox ADD COLUMN print_key TEXT;
+  ALTER TABLE roster_ticket ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE roster_ticket ADD COLUMN print_key_hash TEXT;
+  ALTER TABLE roster_staging ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE roster_staging ADD COLUMN print_key_hash TEXT;
+  -- Rows delta-synced on an older build have no key hash and the cursor is past them: make the next
+  -- sync a full one (the controller treats a null full_at as due). Roster rows and the outbox stay.
+  UPDATE roster_meta SET full_at = NULL;
+  `,
 ];

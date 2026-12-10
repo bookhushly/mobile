@@ -22,6 +22,8 @@ export type RefusalReason =
   | 'staticNotAllowed'
   | 'notAssigned'
   | 'notInList'
+  /** An older printed QR of a ticket that was passed on and reissued. */
+  | 'reissued'
   | 'other';
 
 export type CouldntCheckCause =
@@ -122,6 +124,8 @@ function fromConflict(code: string, body: unknown, ctx: ClassifyContext): ScanOu
       return refused('expired', true);
     case 'static_not_allowed':
       return refused('staticNotAllowed', true);
+    case 'reissued':
+      return refused('reissued');
     default:
       // A 409 is the server saying no; an unrecognised code is still a refusal.
       return refused('other');

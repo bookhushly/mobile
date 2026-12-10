@@ -22,9 +22,11 @@ const row = (n: number): RosterRow => ({
   holderName: null,
   phoneMasked: null,
   seat: null,
+  printVersion: 1,
+  printKeyHash: null,
 });
 
-async function setup(n: number) {
+async function setup(n: number, printKey: (i: number) => string | null = () => null) {
   const db = nodeSql();
   await migrate(db, MIGRATIONS);
   const roster = createRosterStore(db);
@@ -51,6 +53,7 @@ async function setup(n: number) {
       scannedAt: '2026-10-07T18:00:00.000Z',
       kid: null,
       appVersion: '1',
+      printKey: printKey(i),
     });
   }
   const sent: BatchItem[][] = [];
@@ -108,6 +111,15 @@ describe('syncOutbox', () => {
     });
     expect(Object.keys(items[0] ?? {})).not.toContain('reason');
     expect(Object.keys(items[0] ?? {})).not.toContain('approved_by');
+  });
+
+  it('round-trips the printed key into the batch item, and omits it when there is none', async () => {
+    const { store, sent, deps } = await setup(2, (i) => (i === 2 ? 'b'.repeat(32) : null));
+    expect((await store.due(EV, 1_000, 10)).map((i) => i.printKey)).toEqual([null, 'b'.repeat(32)]);
+    await syncOutbox(deps(echo()));
+    const items = sent.flat();
+    expect(items[1]).toMatchObject({ ticket_id: id(2), print_key: 'b'.repeat(32) });
+    expect(Object.keys(items[0] ?? {})).not.toContain('print_key');
   });
 
   it.each<[ApiError]>([

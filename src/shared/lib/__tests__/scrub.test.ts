@@ -66,6 +66,17 @@ describe('scrubEvent', () => {
   });
 });
 
+describe('redactText masks printed keys', () => {
+  it('masks both the ticket id and the key of a printed-ticket url', () => {
+    const id = '123e4567-e89b-12d3-a456-426614174000';
+    const key = '0123456789abcdef0123456789abcdef';
+    const out = redactText(`scanned https://bookhushly.com/t/${id}?k=${key} ok`);
+    expect(out).not.toContain(id);
+    expect(out).not.toContain(key);
+    expect(out).toContain('?k=[key]');
+  });
+});
+
 describe('redactText masks codes and ids', () => {
   it('masks rotating ticket codes', () => {
     expect(redactText('scan BH2.abc-DEF_1.2~x failed')).toBe('scan [code] failed');

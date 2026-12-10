@@ -41,7 +41,7 @@ export function useScanSession(
   );
   const [session] = useState(() =>
     createScanSession({
-      submit: (code) => submitScan(api, eventId, code),
+      submit: (code, printKey) => submitScan(api, eventId, code, printKey),
       now: () => clock.serverNow(),
       // Monotonic: hold times and cooldowns must not move when the wall clock or server offset does.
       localNow: () => performance.now(),

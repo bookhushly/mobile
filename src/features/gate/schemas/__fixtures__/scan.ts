@@ -86,6 +86,10 @@ export const fx = {
   wrongEvent: { status: 409, body: refusal('wrong_event', 'This ticket is for a different event') },
   notConfirmed: { status: 409, body: refusal('not_confirmed', 'Booking is not confirmed') },
   staticNotAllowed: { status: 409, body: refusal('static_not_allowed', 'Live code required') },
+  reissued: {
+    status: 409,
+    body: refusal('reissued', 'This printed ticket was replaced'),
+  },
   expiredCode: { status: 409, body: { error: 'Code expired', code: 'expired_code' } },
   invalidRotating: { status: 409, body: { error: 'Invalid ticket code', code: 'invalid_code' } },
   invalidStatic: { status: 400, body: { error: 'Not a Bookhushly ticket', code: 'invalid_code' } },

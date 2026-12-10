@@ -11,6 +11,7 @@ import {
   type LockRecord,
   type LockState,
 } from '@/features/gate/domain/overrideLock';
+import { hashPrintKey } from '@/features/gate/domain/printKey';
 import { parseVerifier, verifyPin, type PinVerifier } from '@/features/gate/domain/overridePin';
 import type { LookupQuery } from '@/features/gate/domain/lookupQuery';
 import type { ScanOutcome } from '@/features/gate/domain/outcome';
@@ -48,7 +49,7 @@ export type OfflineGateDeps = {
 export function createOfflineGate(deps: OfflineGateDeps) {
   const { eventId } = deps;
 
-  async function decide(code: TicketCode): Promise<ScanOutcome> {
+  async function decide(code: TicketCode, printKey: string | null): Promise<ScanOutcome> {
     const meta = await deps.roster.meta(eventId);
     if (meta === null || !meta.ready) return { kind: 'couldntCheck', cause: 'noOfflineList' };
     const id = ticketIdOf(code);
@@ -67,6 +68,7 @@ export function createOfflineGate(deps: OfflineGateDeps) {
       clockSuspect: deps.clockState().suspect,
       nowMs,
       listUpdatedAt: meta.syncedAt ?? 0,
+      printKeyHash: printKey === null ? null : hashPrintKey(printKey),
     });
     if (d.kind === 'outcome') {
       // An override this phone already approved for an unlisted ticket: a second presentation is
@@ -94,6 +96,7 @@ export function createOfflineGate(deps: OfflineGateDeps) {
       scannedAt,
       kid: d.kid,
       appVersion: deps.appVersion,
+      printKey,
     });
     if (!rec.recorded) {
       // The same ticket, presented another way, won the race a moment ago.
