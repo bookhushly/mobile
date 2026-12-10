@@ -67,5 +67,8 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE roster_ticket ADD COLUMN print_key_hash TEXT;
   ALTER TABLE roster_staging ADD COLUMN print_version INTEGER NOT NULL DEFAULT 1;
   ALTER TABLE roster_staging ADD COLUMN print_key_hash TEXT;
+  -- Rows delta-synced on an older build have no key hash and the cursor is past them: make the next
+  -- sync a full one (the controller treats a null full_at as due). Roster rows and the outbox stay.
+  UPDATE roster_meta SET full_at = NULL;
   `,
 ];

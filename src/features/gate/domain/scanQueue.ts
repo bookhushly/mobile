@@ -42,7 +42,7 @@ type PresentationKey = string;
 const presentationKey = (code: TicketCode, printKey: string | null): PresentationKey =>
   code.startsWith('BH') ? code : `${code}#${printKey ?? ''}`;
 
-// Port of web lib/scan/queue.js: queue, don't drop; de-dupe on the code (and printed version);
+// Port of web lib/scan/queue.js: queue, don't drop; de-dupe on the code (and printed key);
 // replay settled codes.
 // Differences: the queue (not the API client) owns retries because the scan POST is not
 // idempotent, and it tracks when an attempt may have committed (see classify's uncertainSince).

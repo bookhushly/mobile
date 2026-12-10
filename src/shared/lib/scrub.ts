@@ -5,6 +5,7 @@ const JWT = /eyJ[\w-]+\.[\w-]+\.[\w-]+/g;
 const BEARER = /Bearer\s+[\w.~+/=-]+/gi;
 // Ticket codes and ids identify a guest's ticket: never let them reach a report.
 const TICKET_CODE = /BH[12]\.[A-Za-z0-9._~-]+/g;
+const PRINT_KEY = /([?&]k=)[0-9a-f]{32}/gi;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 // A payment reference (in GET /api/payment/status/<ref>) is enough to read that payment back.
 const PAYMENT_STATUS_REF = /(\/api\/payment\/status\/)[^/?#\s]+/gi;
@@ -26,6 +27,7 @@ export function redactText(text: string): string {
     .replace(JWT, '[token]')
     .replace(BEARER, 'Bearer [token]')
     .replace(EMAIL, '[email]')
+    .replace(PRINT_KEY, '$1[key]')
     .replace(UUID, '[id]');
 }
 

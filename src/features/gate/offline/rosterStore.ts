@@ -53,7 +53,7 @@ const COLS = [
 ] as const;
 const COL_LIST = COLS.join(', ');
 const ROW_PLACEHOLDERS = `(${COLS.map(() => '?').join(', ')})`;
-// 50 rows × 13 columns = 650 parameters per statement: few bridge calls, under SQLite's limit.
+// 50 rows × 14 columns = 700 parameters per statement: few bridge calls, under SQLite's limit.
 const CHUNK = 50;
 
 // A delta never erases an admission: a later server null keeps what this phone already knows.

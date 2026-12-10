@@ -89,7 +89,10 @@ describe('delta sync then old printed code is refused', () => {
       kind: 'outcome',
       outcome: { kind: 'refused', reason: 'reissued', fixable: false },
     });
-    expect((await decide(store, url(KEY_B))).kind).toBe('outcome');
+    expect(await decide(store, url(KEY_B))).toEqual({
+      kind: 'outcome',
+      outcome: { kind: 'refused', reason: 'reissued', fixable: false },
+    });
     expect((await decide(store, url(KEY_A))).kind).toBe('admit');
   });
 
@@ -100,7 +103,10 @@ describe('delta sync then old printed code is refused', () => {
     const t = await store.ticket(EV, ID);
     expect(t?.printVersion).toBe(3);
     expect(t?.printKeyHash).toBe(HASH_B);
-    expect((await decide(store, url(KEY_A))).kind).toBe('outcome');
+    expect(await decide(store, url(KEY_A))).toEqual({
+      kind: 'outcome',
+      outcome: { kind: 'refused', reason: 'reissued', fixable: false },
+    });
     expect((await decide(store, url(KEY_B))).kind).toBe('admit');
   });
 
