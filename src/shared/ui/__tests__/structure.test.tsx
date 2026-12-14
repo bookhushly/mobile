@@ -270,3 +270,59 @@ it('a sheet title may take two lines', async () => {
   );
   expect(screen.getByRole('header').props.numberOfLines).toBe(2);
 });
+
+it('screen keeps its body and sticky footer inside a keyboard-avoiding view', async () => {
+  await render(
+    <Screen scroll footer={<Text>Continue</Text>}>
+      <Text>Guest details</Text>
+    </Screen>,
+  );
+  const avoiding = within(screen.getByTestId('screen-keyboard'));
+  expect(avoiding.getByText('Guest details')).toBeTruthy();
+  expect(avoiding.getByText('Continue')).toBeTruthy();
+});
+
+it('screen lifts a footer page once, not twice: no scroll-inset adjustment with a footer', async () => {
+  const withFooter = await render(
+    <Screen scroll footer={<Text>Continue</Text>}>
+      <Text>Form</Text>
+    </Screen>,
+  );
+  expect(JSON.stringify(withFooter.toJSON())).toContain('"automaticallyAdjustKeyboardInsets":false');
+  const plain = await render(
+    <Screen scroll>
+      <Text>List</Text>
+    </Screen>,
+  );
+  expect(JSON.stringify(plain.toJSON())).toContain('"automaticallyAdjustKeyboardInsets":true');
+});
+
+it('screen spaces form sections 32 apart when asked, 16 by default', async () => {
+  const sections = await render(
+    <Screen gap="section">
+      <Text>Dates</Text>
+    </Screen>,
+  );
+  expect(JSON.stringify(sections.toJSON())).toContain('"gap":32');
+  const items = await render(
+    <Screen>
+      <Text>Rows</Text>
+    </Screen>,
+  );
+  expect(JSON.stringify(items.toJSON())).not.toContain('"gap":32');
+});
+
+it('sheet follows a swipe down unless it cannot close right now', async () => {
+  const open = await render(
+    <Sheet visible title="Filters" onClose={jest.fn()} testID="sheet">
+      <Text>Body</Text>
+    </Sheet>,
+  );
+  expect(JSON.stringify(open.toJSON())).toContain('"allowSwipeDismissal":true');
+  const busy = await render(
+    <Sheet visible title="Paying" onClose={jest.fn()} closeDisabled testID="sheet">
+      <Text>Body</Text>
+    </Sheet>,
+  );
+  expect(JSON.stringify(busy.toJSON())).toContain('"allowSwipeDismissal":false');
+});

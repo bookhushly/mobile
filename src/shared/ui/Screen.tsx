@@ -7,7 +7,13 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { ScrollView, View, type RefreshControlProps } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+  type RefreshControlProps,
+} from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 
 import { borderWidth, color, layout, space } from '@/shared/theme';
@@ -35,6 +41,8 @@ type Props = {
    */
   overlayHeader?: boolean;
   overlayUntil?: number;
+  /** Space between the page's children: `item` (16) or `section` (32, forms; DESIGN_SYSTEM §2). */
+  gap?: 'item' | 'section';
 };
 
 // About a photo's height: past it the floating buttons would sit on the page's text.
@@ -51,6 +59,7 @@ export function Screen({
   scrollRef,
   overlayHeader = false,
   overlayUntil = OVERLAY_UNTIL,
+  gap = 'item',
 }: Props) {
   const [solid, setSolid] = useState(false);
   // Context, not the hook: the hook throws without a provider, which bare unit renders lack.
@@ -74,7 +83,7 @@ export function Screen({
     paddingHorizontal: gutter,
     paddingTop: overlayHeader ? 0 : space.s5,
     paddingBottom: space.s5,
-    gap: space.s5,
+    gap: gap === 'section' ? space.s8 : space.s5,
     width: '100%' as const,
     maxWidth: width === 'panel' ? layout.panelMaxWidth : layout.formMaxWidth,
     alignSelf: 'center' as const,
@@ -88,28 +97,52 @@ export function Screen({
       {header !== undefined && !overlayHeader ? (
         <View style={{ paddingHorizontal: gutter }}>{header}</View>
       ) : null}
-      {scroll ? (
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={body}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-          refreshControl={refresh}
-          {...(overlayHeader
-            ? {
-                scrollEventThrottle: 32,
-                onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-                  const past = e.nativeEvent.contentOffset.y > overlayUntil;
-                  if (past !== solid) setSolid(past);
-                },
-              }
-            : {})}
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[{ flex: 1 }, body]}>{children}</View>
-      )}
+      {/* The footer (the page's primary action) must stay above the keyboard, as in Sheet: iOS
+          pads. Android is left to the window (as before); whether it still resizes under SDK 57's
+          edge-to-edge is unchecked on a device. */}
+      <KeyboardAvoidingView
+        testID="screen-keyboard"
+        behavior={Platform.OS === 'ios' && footer !== undefined ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        {scroll ? (
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={body}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            // With a footer the keyboard view below lifts the page; adjusting the insets as well
+            // would lift it twice.
+            automaticallyAdjustKeyboardInsets={footer === undefined}
+            refreshControl={refresh}
+            {...(overlayHeader
+              ? {
+                  scrollEventThrottle: 32,
+                  onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+                    const past = e.nativeEvent.contentOffset.y > overlayUntil;
+                    if (past !== solid) setSolid(past);
+                  },
+                }
+              : {})}
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[{ flex: 1 }, body]}>{children}</View>
+        )}
+        {footer !== undefined ? (
+          <View
+            style={{
+              paddingHorizontal: gutter,
+              paddingTop: space.s3,
+              paddingBottom: Math.max(insets.bottom, space.s5),
+              gap: space.s3,
+            }}
+          >
+            {footer}
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
       {header !== undefined && overlayHeader ? (
         <View
           pointerEvents="box-none"
@@ -128,18 +161,6 @@ export function Screen({
         >
           {solid ? <StatusBar style="dark" /> : null}
           {header}
-        </View>
-      ) : null}
-      {footer !== undefined ? (
-        <View
-          style={{
-            paddingHorizontal: gutter,
-            paddingTop: space.s3,
-            paddingBottom: Math.max(insets.bottom, space.s5),
-            gap: space.s3,
-          }}
-        >
-          {footer}
         </View>
       ) : null}
     </SafeAreaView>

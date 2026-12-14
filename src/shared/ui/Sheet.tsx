@@ -60,6 +60,9 @@ export function Sheet({
       visible={visible}
       animationType={tier === 'none' ? 'none' : 'slide'}
       presentationStyle="pageSheet"
+      // iOS: let the sheet follow a swipe down (RN 0.86 holds it back without this); a sheet that
+      // can't close now (busy) still refuses.
+      allowSwipeDismissal={!closeDisabled}
       testID={testID}
       onRequestClose={requestClose}
       onDismiss={onDismissed}
