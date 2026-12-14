@@ -1,8 +1,11 @@
 import {
   cancelOutcome,
+  cancelShareOutcome,
   claimOutcome,
   refundOutcome,
+  respondOutcome,
   reviewOutcome,
+  shareOutcome,
   transferOutcome,
 } from '@/features/customer/domain/actionOutcome';
 import type { ApiError } from '@/shared/lib/errors';
@@ -124,4 +127,60 @@ describe('claimOutcome', () => {
   ])('%p → %s', (e, reason) => {
     expect(claimOutcome(err(e))).toEqual(refused(reason));
   });
+});
+
+describe('ticket sharing', () => {
+  it.each([
+    [{ kind: 'notFound', code: 'no_account' }, 'noAccount'],
+    [{ kind: 'forbidden', code: 'forbidden' }, 'forbidden'],
+    [{ kind: 'unknown', status: 400, code: 'self' }, 'self'],
+    [{ kind: 'conflict', code: 'not_eligible' }, 'notEligible'],
+    [{ kind: 'conflict', code: 'already_used' }, 'alreadyUsed'],
+    [{ kind: 'conflict', code: 'sharing_closed' }, 'sharingClosed'],
+    [{ kind: 'conflict', code: 'pending_exists' }, 'pendingExists'],
+    [{ kind: 'conflict', code: 'too_many_pending' }, 'tooManyPending'],
+  ] as [ApiError, string][])('share: %p is the refusal %s', (e, reason) => {
+    expect(shareOutcome(err(e))).toEqual(refused(reason));
+  });
+
+  it('share: a 503 is uncertain, never a refusal; a 429 is rate limited', () => {
+    expect(shareOutcome(err({ kind: 'unavailable', status: 503 }))).toEqual({ kind: 'uncertain' });
+    expect(shareOutcome(err({ kind: 'rateLimited' }))).toEqual({
+      kind: 'rateLimited',
+      retryAfterSec: null,
+    });
+    expect(shareOutcome(ok({ id: 's' }))).toEqual({ kind: 'done', value: { id: 's' } });
+  });
+
+  it.each([
+    [{ kind: 'notFound', code: 'not_found' }, 'gone'],
+    [{ kind: 'conflict', code: 'not_pending' }, 'gone'],
+    [{ kind: 'conflict', code: 'sharing_closed' }, 'sharingClosed'],
+    [{ kind: 'conflict', code: 'already_used' }, 'alreadyUsed'],
+    [{ kind: 'conflict', code: 'sender_changed' }, 'senderChanged'],
+  ] as [ApiError, string][])('respond: %p is the refusal %s', (e, reason) => {
+    expect(respondOutcome(err(e))).toEqual(refused(reason));
+  });
+
+  it('respond: a 503 is uncertain', () => {
+    expect(respondOutcome(err({ kind: 'unavailable', status: 503 }))).toEqual({
+      kind: 'uncertain',
+    });
+  });
+
+  it('cancel send: not_pending is the refusal, a 503 is uncertain', () => {
+    expect(cancelShareOutcome(err({ kind: 'conflict', code: 'not_pending' }))).toEqual(
+      refused('notPending'),
+    );
+    expect(cancelShareOutcome(err({ kind: 'network' }))).toEqual({ kind: 'uncertain' });
+  });
+
+  it.each([cancelOutcome, transferOutcome, refundOutcome])(
+    'has_shared_tickets is a refusal on whole-booking actions (%#)',
+    (f) => {
+      expect(f(err({ kind: 'conflict', code: 'has_shared_tickets' }))).toEqual(
+        refused('hasSharedTickets'),
+      );
+    },
+  );
 });

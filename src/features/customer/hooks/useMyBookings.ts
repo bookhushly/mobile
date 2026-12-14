@@ -3,16 +3,25 @@ import { useIsFocused } from 'expo-router';
 import { useMemo } from 'react';
 
 import { customerDb } from '@/features/customer/api/customerDb';
+import { isFallback } from '@/features/customer/api/fallback';
+import { fetchMyBookings } from '@/features/customer/api/myBookingsApi';
 import { showCheckInCode } from '@/features/customer/domain/checkInCode';
 import {
   fromApartment,
   fromEvent,
   fromHotel,
+  fromReceived,
+  receivedAsEvent,
   splitBookings,
   type MyBooking,
   type When,
 } from '@/features/customer/domain/myBookings';
-import { canShowTickets, liveOnly, ticketsOf } from '@/features/customer/domain/tickets';
+import {
+  canShowTickets,
+  liveOnly,
+  ownTickets,
+  ticketsOf,
+} from '@/features/customer/domain/tickets';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
 import { useFocusRefetch } from '@/features/customer/hooks/useFocusRefetch';
 import { fetchStamp, useLoadFailed } from '@/features/customer/hooks/loadState';
@@ -22,8 +31,10 @@ import type {
   ApartmentBookingRow,
   EventBookingRow,
   HotelBookingRow,
+  MineBookings,
+  ReceivedGroup,
 } from '@/features/customer/schemas/bookings';
-import { clock } from '@/shared/api/instance';
+import { api, clock } from '@/shared/api/instance';
 import { daysBetween, lagosToday, type IsoDate } from '@/shared/lib/lagosDay';
 import { supabase } from '@/shared/supabase/client';
 
@@ -31,6 +42,8 @@ export type BookingRows = {
   events: EventBookingRow[];
   hotels: HotelBookingRow[];
   apartments: ApartmentBookingRow[];
+  /** Tickets friends sent me (`/api/bookings/mine`; the database read can't see them). */
+  received?: ReceivedGroup[];
 };
 export type BookingLists = { today: MyBooking[]; upcoming: MyBooking[]; past: MyBooking[] };
 
@@ -39,7 +52,36 @@ export function mapBookings(rows: BookingRows, today: IsoDate): MyBooking[] {
     ...rows.events.map((r) => fromEvent(r, today)),
     ...rows.hotels.map((r) => fromHotel(r, today)),
     ...rows.apartments.map((r) => fromApartment(r, today)),
+    ...(rows.received ?? []).map((g) => fromReceived(g, today)),
   ];
+}
+
+// The database read (RLS) only has `holder_id`; `/api/bookings/mine` says who holds each ticket,
+// the printed url (with its reissue key) and where a send is pending. Merge them by ticket id.
+// Without `/mine`, a ticket whose holder isn't me is still known to be given away.
+export function mergeMine(
+  events: readonly EventBookingRow[],
+  mine: MineBookings | null,
+  userId: string,
+): EventBookingRow[] {
+  const byId = new Map<string, NonNullable<EventBookingRow['tickets']>[number]>();
+  for (const e of mine?.events ?? []) for (const t of e.tickets ?? []) byId.set(t.id, t);
+  return events.map((e) => ({
+    ...e,
+    tickets:
+      e.tickets?.map((t) => {
+        const m = byId.get(t.id);
+        const holder =
+          m?.holder ?? (t.holder_id == null || t.holder_id === userId ? 'me' : 'other');
+        return {
+          ...t,
+          holder,
+          print_url: m?.print_url ?? null,
+          shared_to: m?.shared_to ?? null,
+          pending_to: m?.pending_to ?? null,
+        };
+      }) ?? null,
+  }));
 }
 
 // C9: what the wallet may keep. Tickets only when they may be shown (C6), the check-in code only
@@ -49,8 +91,16 @@ export function walletEntries(rows: BookingRows, today: IsoDate): WalletEntry[] 
     ...rows.events.map((r): WalletEntry => {
       const b = fromEvent(r, today);
       return canShowTickets(r) === 'show'
-        ? { ...b, tickets: ticketsOf(r), liveOnly: liveOnly(r) }
+        ? { ...b, tickets: ownTickets(ticketsOf(r)), liveOnly: liveOnly(r) }
         : { ...b, liveOnly: liveOnly(r) };
+    }),
+    ...(rows.received ?? []).map((g): WalletEntry => {
+      const r = receivedAsEvent(g);
+      return {
+        ...fromReceived(g, today),
+        tickets: ownTickets(ticketsOf(r)),
+        liveOnly: liveOnly(r),
+      };
     }),
     ...rows.hotels.map((r): WalletEntry => {
       const b = fromHotel(r, today);
@@ -79,19 +129,37 @@ export function walletLists(entries: readonly WalletEntry[], today: IsoDate): Bo
   return { today: t, upcoming, past: [] };
 }
 
+// `/api/bookings/mine` is the only read that sees received tickets, printed urls and pending
+// sends. It adds to the database read, never replaces it: any failure (or a deploy without the
+// route) is `null`, and the lists load as before.
+async function loadMine(): Promise<MineBookings | null> {
+  try {
+    const r = await fetchMyBookings(api);
+    return r.ok && !isFallback(r.value) ? r.value : null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadAll(userId: string): Promise<BookingRows> {
   // Before any await: a sign-out (and its wipe) during the load must stop this save.
   const gen = wallet.generation();
-  const [events, hotels, apartments] = await Promise.all([
+  const [events, hotels, apartments, mine] = await Promise.all([
     customerDb.events(userId),
     customerDb.hotels(userId),
     customerDb.apartments(userId),
+    loadMine(),
   ]);
   // Any failed table fails the load: a partial list would read as "you have no hotel bookings".
   if (!events.ok) throw new CustomerLoadError(events.error);
   if (!hotels.ok) throw new CustomerLoadError(hotels.error);
   if (!apartments.ok) throw new CustomerLoadError(apartments.error);
-  const rows = { events: events.value, hotels: hotels.value, apartments: apartments.value };
+  const rows: BookingRows = {
+    events: mergeMine(events.value, mine, userId),
+    hotels: hotels.value,
+    apartments: apartments.value,
+    received: mine?.received_tickets ?? [],
+  };
   // Fire-and-forget: a wallet that can't be written only costs the offline copy.
   void saveWallet(userId, rows, gen);
   return rows;

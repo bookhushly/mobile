@@ -1,4 +1,5 @@
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
+import type { TicketShare } from '@/features/customer/schemas/ticketShares';
 import { lagosWhen12, type IsoDate } from '@/shared/lib/lagosDay';
 
 // Printed tickets encode the apex web link; the gate reads the UUID from it (never `www`).
@@ -11,12 +12,41 @@ export type TicketView = {
   type: string;
   seat: string | null;
   admittedAt: string | null;
+  /**
+   * What the QR encodes: the server's `print_url` (it holds the reissue key, so never log it), or
+   * the bare link when the server sent none.
+   */
+  printUrl: string;
+  /** The ticket is on its way to a friend (`pending`) or is theirs now (`sent`). `to` is an email. */
+  away: { to: string; state: 'sent' | 'pending' } | null;
 };
 
-export function ticketsOf(row: EventBookingRow): TicketView[] {
+function awayOf(
+  t: EventBookingRow['tickets'] extends (infer T)[] | null ? T : never,
+  outgoing: readonly TicketShare[],
+): TicketView['away'] {
+  if (t.shared_to) return { to: t.shared_to, state: 'sent' };
+  if (t.pending_to) return { to: t.pending_to, state: 'pending' };
+  // The database read can't see either: take them from my outgoing shares.
+  const mine = outgoing.filter((s) => s.ticketId === t.id && s.toEmail !== null);
+  const pending = mine.find((s) => s.status === 'pending');
+  if (pending?.toEmail && t.holder !== 'other') return { to: pending.toEmail, state: 'pending' };
+  if (t.holder === 'other') {
+    const accepted = mine.find((s) => s.status === 'accepted');
+    // The recipient's email may be unknown (an old share): it is still not mine to show.
+    return { to: accepted?.toEmail ?? '', state: 'sent' };
+  }
+  return null;
+}
+
+/** `outgoing`: my shares, for a row read from the database, which has no sharing columns. */
+export function ticketsOf(
+  row: EventBookingRow,
+  outgoing: readonly TicketShare[] = [],
+): TicketView[] {
   const tickets = [...(row.tickets ?? [])].sort((a, b) => a.ticket_index - b.ticket_index);
   return tickets.map((t) => {
-    const seat = row.seat_assignments?.[t.ticket_index - 1]?.seat;
+    const seat = t.seat ?? row.seat_assignments?.[t.ticket_index - 1]?.seat;
     return {
       id: t.id,
       index: t.ticket_index,
@@ -24,8 +54,15 @@ export function ticketsOf(row: EventBookingRow): TicketView[] {
       type: t.ticket_type,
       seat: typeof seat === 'string' && seat !== '' ? seat : null,
       admittedAt: t.checked_in_at,
+      printUrl: t.print_url ?? staticTicketUrl(t.id),
+      away: awayOf(t, outgoing),
     };
   });
+}
+
+/** The tickets I still hold (a pending send is still mine): what the pager and the wallet show. */
+export function ownTickets<T extends { away: TicketView['away'] }>(views: readonly T[]): T[] {
+  return views.filter((v) => v.away?.state !== 'sent');
 }
 
 /** C6: tickets only for paid, confirmed bookings; "issuing" until the rows exist. */

@@ -2,9 +2,11 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { customerDb } from '@/features/customer/api/customerDb';
+import { fetchMyBookings } from '@/features/customer/api/myBookingsApi';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { wallet, type Wallet, type WalletEntry } from '@/features/customer/offline/wallet';
+import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { ok } from '@/shared/lib/result';
 
 import { ap, ev, ho, makeQueryClient, NOON, TODAY, USER, wrapper } from './customerTestUtils';
@@ -27,6 +29,7 @@ jest.mock('@/shared/supabase/client', () => ({
 jest.mock('@/features/customer/offline/wallet', () => ({
   wallet: { save: jest.fn(), load: jest.fn(), generation: jest.fn() },
 }));
+jest.mock('@/features/customer/api/myBookingsApi', () => ({ fetchMyBookings: jest.fn() }));
 jest.mock('@/features/customer/api/customerDb', () => ({
   customerDb: {
     events: jest.fn(),
@@ -47,6 +50,7 @@ let db: {
   event: jest.SpiedFunction<Db['event']>;
   hotel: jest.SpiedFunction<Db['hotel']>;
 };
+const mockMine = jest.mocked(fetchMyBookings);
 let save: jest.SpiedFunction<typeof wallet.save>;
 let load: jest.SpiedFunction<typeof wallet.load>;
 let mockGen = 0;
@@ -81,6 +85,7 @@ beforeEach(() => {
   save = jest.spyOn(wallet, 'save').mockResolvedValue(undefined);
   load = jest.spyOn(wallet, 'load').mockResolvedValue(null);
   mockGen = 4;
+  mockMine.mockResolvedValue({ ok: false, error: { kind: 'network' } });
   jest.spyOn(wallet, 'generation').mockImplementation(() => mockGen);
   db = {
     events: jest.spyOn(customerDb, 'events').mockResolvedValue(ok([ev()])),
@@ -468,4 +473,78 @@ it('useMyBookings: returning to the screen reads nothing with no user', async ()
   expect(db.hotels).not.toHaveBeenCalled();
   await hook.unmount();
   qc.clear();
+});
+
+describe('/api/bookings/mine on top of the database read', () => {
+  const T = '0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c';
+  const KEYED = `https://bookhushly.com/t/${T}?k=0123456789abcdef0123456789abcdef`;
+  const received = {
+    booking_id: 'b9',
+    from_name: 'Ada',
+    listing: {
+      id: 'l9',
+      title: 'Jazz night',
+      image: null,
+      location: 'Eko',
+      event_date: '2026-10-20T00:00:00',
+      event_time: null,
+      require_dynamic_ticket: true,
+    },
+    tickets: [{ id: 'r1', ticket_type: 'VIP', ticket_index: 1, checked_in_at: null, seat: 'B7' }],
+  };
+  const mineWith = (tickets: NonNullable<EventBookingRow['tickets']>) => ({
+    ok: true as const,
+    value: { events: [ev({ tickets })], hotels: [], apartments: [], received_tickets: [received] },
+  });
+  const t1 = { id: 't1', ticket_type: 'Regular', ticket_index: 1, checked_in_at: null };
+
+  it('merges the received tickets, the printed url and who holds each ticket', async () => {
+    db.events.mockResolvedValue(
+      ok([
+        ev({
+          tickets: [
+            { ...t1, holder_id: USER },
+            { ...t1, id: 't2', ticket_index: 2, holder_id: 'friend' },
+          ],
+        }),
+      ]),
+    );
+    mockMine.mockResolvedValue(
+      mineWith([{ ...t1, holder: 'me', print_url: KEYED, pending_to: 'p@x.com' }]),
+    );
+    const { result, done } = await run();
+    const tickets = result.current.rows?.events[0]?.tickets;
+    expect(tickets?.[0]).toMatchObject({ holder: 'me', print_url: KEYED, pending_to: 'p@x.com' });
+    // Not in /mine: the database's holder_id still says it is someone else's.
+    expect(tickets?.[1]).toMatchObject({ holder: 'other', print_url: null });
+    expect(result.current.rows?.received).toHaveLength(1);
+    expect(result.current.bookings?.upcoming.map((b) => b.id)).toContain('b9');
+    expect(result.current.bookings?.upcoming.find((b) => b.id === 'b9')?.received).toEqual({
+      fromName: 'Ada',
+    });
+    await done();
+  });
+
+  it('a failed /mine read changes nothing: the lists load from the database', async () => {
+    const { result, done } = await run();
+    expect(result.current.error).toBe(false);
+    expect(result.current.rows?.received).toEqual([]);
+    expect(result.current.rows?.events[0]?.tickets?.[0]).toMatchObject({ holder: 'me' });
+    await done();
+  });
+
+  it('the wallet keeps received tickets and drops a ticket given away', async () => {
+    db.events.mockResolvedValue(
+      ok([ev({ tickets: [t1, { ...t1, id: 't2', ticket_index: 2, holder_id: 'friend' }] })]),
+    );
+    mockMine.mockResolvedValue(mineWith([{ ...t1, holder: 'me' }]));
+    const { done } = await run();
+    await waitFor(() => {
+      expect(save).toHaveBeenCalled();
+    });
+    const entries = save.mock.calls[0]?.[1] ?? [];
+    expect(entries.find((e) => e.id === 'e1')?.tickets?.map((t) => t.id)).toEqual(['t1']);
+    expect(entries.find((e) => e.id === 'b9')?.tickets?.map((t) => t.id)).toEqual(['r1']);
+    await done();
+  });
 });

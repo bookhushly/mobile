@@ -4,6 +4,7 @@ import {
   HOTEL_BOOKING_COLUMNS,
   apartmentBookingRow,
   eventBookingRow,
+  eventTicket,
   hotelBookingRow,
 } from '@/features/customer/schemas/bookings';
 
@@ -217,5 +218,39 @@ describe('apartmentBookingRow', () => {
     expect(
       apartmentBookingRow.safeParse({ ...apartment, payment_status: 'completed' }).success,
     ).toBe(false);
+  });
+});
+
+describe('eventTicket sharing fields', () => {
+  const T = '0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c';
+  const KEY = '0123456789abcdef0123456789abcdef';
+  const base = { id: T, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null };
+  const ok = (print_url: unknown) => eventTicket.safeParse({ ...base, print_url }).success;
+
+  it('the database read adds only holder_id to the columns', () => {
+    expect(EVENT_BOOKING_COLUMNS).toContain('ticket_index, checked_in_at, holder_id )');
+    expect(EVENT_BOOKING_COLUMNS).not.toContain('print');
+  });
+
+  it('accepts the bare printed url, the keyed one, null and absent', () => {
+    expect(ok(`https://bookhushly.com/t/${T}`)).toBe(true);
+    expect(ok(`https://bookhushly.com/t/${T}?k=${KEY}`)).toBe(true);
+    expect(ok(null)).toBe(true);
+    expect(eventTicket.safeParse(base).success).toBe(true);
+  });
+
+  it.each([
+    'https://evil.example/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c',
+    'https://www.bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c',
+    'http://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c',
+    'https://bookhushly.com.evil.example/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c',
+    'https://bookhushly.com/t/not-a-uuid',
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123',
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789ABCDEF0123456789ABCDEF',
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef&x=1',
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef0',
+    '',
+  ])('rejects %s', (u) => {
+    expect(ok(u)).toBe(false);
   });
 });

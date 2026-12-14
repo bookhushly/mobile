@@ -238,7 +238,18 @@ it('a booking RLS does not return, or bad params, is not on your account', async
 it('offline, the saved copy shows with its tickets and a saved-data banner', async () => {
   const entry: WalletEntry = {
     ...fromEvent(ev({ id: ID }), TODAY),
-    tickets: [{ id: 't1', index: 1, total: 1, type: 'Regular', seat: null, admittedAt: null }],
+    tickets: [
+      {
+        id: 't1',
+        index: 1,
+        total: 1,
+        type: 'Regular',
+        seat: null,
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t1',
+        away: null,
+      },
+    ],
     liveOnly: true,
   };
   loaded({ fromWallet: entry, savedAt: Date.parse('2026-10-13T09:42:00Z') });

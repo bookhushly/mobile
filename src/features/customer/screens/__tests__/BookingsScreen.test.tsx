@@ -246,7 +246,18 @@ it('saved bookings say so, and a saved ticket still shows from the Today card', 
   const b = fromEvent(tonight, TODAY);
   const entry: WalletEntry = {
     ...b,
-    tickets: [{ id: 't1', index: 1, total: 1, type: 'Regular', seat: null, admittedAt: null }],
+    tickets: [
+      {
+        id: 't1',
+        index: 1,
+        total: 1,
+        type: 'Regular',
+        seat: null,
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t1',
+        away: null,
+      },
+    ],
     liveOnly: true,
   };
   mockMy.mockReturnValue({

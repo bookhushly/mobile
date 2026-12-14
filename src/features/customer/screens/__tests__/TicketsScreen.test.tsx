@@ -415,7 +415,18 @@ it('offline: the saved tickets with a note; an unknown live-only flag shows no s
   states = { [T1]: { kind: 'fallback' } };
   const entry: WalletEntry = {
     ...fromEvent(oneTicket(), TODAY),
-    tickets: [{ id: T1, index: 1, total: 1, type: 'VIP', seat: null, admittedAt: null }],
+    tickets: [
+      {
+        id: T1,
+        index: 1,
+        total: 1,
+        type: 'VIP',
+        seat: null,
+        admittedAt: null,
+        printUrl: `https://bookhushly.com/t/${T1}`,
+        away: null,
+      },
+    ],
   };
   loaded({ fromWallet: entry, savedAt: Date.parse('2026-10-13T09:42:00Z') });
   await show();

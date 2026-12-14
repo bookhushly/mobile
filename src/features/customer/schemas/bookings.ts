@@ -5,7 +5,7 @@ import { isIsoDate } from '@/shared/lib/lagosDay';
 // Explicit columns only: no contact details or `users.*` (C2, R19). The one money column is the
 // booking's own `total_amount`, shown on its details screen; it is never saved to the wallet.
 export const EVENT_BOOKING_COLUMNS =
-  'id, status, payment_status, total_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at )';
+  'id, status, payment_status, total_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
 export const HOTEL_BOOKING_COLUMNS =
   'id, check_in_date, check_out_date, adults, children, payment_status, total_amount, booking_status, checked_in, checked_in_at, checked_out_at, check_in_code, created_at, hotel:hotel_id ( id, name, city, state, address, image_urls, check_in_time, check_out_time ), room_type:room_type_id ( id, name )';
 export const APARTMENT_BOOKING_COLUMNS =
@@ -40,11 +40,29 @@ const roomNumber = z
   .nullable()
   .catch(null);
 
+// The printed QR: `https://bookhushly.com/t/<id>`, plus `?k=<32 lowercase hex>` once the ticket has
+// been reissued. The key is a credential (it never reaches a log: scrub.ts redacts `?k=`). Anything
+// else, even a look-alike host, fails the schema and so the whole `/api/bookings/mine` read.
+const HEX = '[0-9a-fA-F]';
+const PRINT_URL = new RegExp(
+  `^https://bookhushly\\.com/t/${HEX}{8}-${HEX}{4}-${HEX}{4}-${HEX}{4}-${HEX}{12}(\\?k=[0-9a-f]{32})?$`,
+);
+export const printUrl = z.string().regex(PRINT_URL);
+
+// One shape for the RLS read and `/api/bookings/mine`; each fills only its own fields. The RLS read
+// has `holder_id` (a ticket someone else accepted); `/mine` has the rest, and `print_url` only
+// for tickets I hold. `seat` is on received tickets, whose booking row isn't mine.
 export const eventTicket = z.object({
   id: z.string(),
   ticket_type: z.string(),
   ticket_index: z.number().int(),
   checked_in_at: z.string().nullable(),
+  holder_id: z.string().nullish(),
+  holder: z.enum(['me', 'other']).optional(),
+  print_url: printUrl.nullish(),
+  shared_to: z.string().nullish(),
+  pending_to: z.string().nullish(),
+  seat: z.string().nullish(),
 });
 export type EventTicketRow = z.infer<typeof eventTicket>;
 
@@ -261,10 +279,39 @@ export const mineApartmentRow = apartmentBookingRow
           },
   }));
 
+// Tickets a friend sent me and I accepted, grouped by booking. No contact fields: the buyer's
+// name only. The listing is the `/mine` event listing.
+const receivedListing = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  image,
+  location: z.string().nullable(),
+  event_date: dateLike,
+  event_time: z.string().nullable(),
+  require_dynamic_ticket: z.boolean().nullable(),
+});
+export const receivedGroup = z.object({
+  booking_id: z.string(),
+  from_name: z.string().nullable(),
+  listing: receivedListing,
+  tickets: z.array(
+    z.object({
+      id: z.string(),
+      ticket_type: z.string(),
+      ticket_index: z.number().int(),
+      checked_in_at: z.string().nullable(),
+      seat: z.string().nullish(),
+      print_url: printUrl.nullish(),
+    }),
+  ),
+});
+export type ReceivedGroup = z.infer<typeof receivedGroup>;
+
 export type MineBookings = {
   events: EventBookingRow[];
   hotels: HotelBookingRow[];
   apartments: ApartmentBookingRow[];
+  received_tickets: ReceivedGroup[];
 };
 
 // The whole body: all three lists are asked for, so all three must be there.
@@ -272,4 +319,6 @@ export const mineBody = z.object({
   events: z.array(mineEventRow),
   hotels: z.array(mineHotelRow),
   apartments: z.array(mineApartmentRow),
+  // A deploy before ticket sharing doesn't send it: none received.
+  received_tickets: z.array(receivedGroup).default([]),
 });

@@ -16,7 +16,18 @@ export type Refusal =
   | 'invalidCode'
   | 'notCustomer'
   | 'emailUnverified'
-  | 'invalid';
+  | 'invalid'
+  // Ticket sharing
+  | 'noAccount'
+  | 'self'
+  | 'alreadyUsed'
+  | 'sharingClosed'
+  | 'pendingExists'
+  | 'tooManyPending'
+  | 'gone'
+  | 'senderChanged'
+  | 'notPending'
+  | 'hasSharedTickets';
 
 export type ActionOutcome<T> =
   | { kind: 'done'; value: T }
@@ -42,6 +53,16 @@ const BY_CODE: ReadonlyMap<string, Refusal> = new Map<string, Refusal>([
   ['invalid_code', 'invalidCode'],
   ['not_customer', 'notCustomer'],
   ['email_unverified', 'emailUnverified'],
+  ['no_account', 'noAccount'],
+  ['self', 'self'],
+  ['not_eligible', 'notEligible'],
+  ['already_used', 'alreadyUsed'],
+  ['sharing_closed', 'sharingClosed'],
+  ['pending_exists', 'pendingExists'],
+  ['too_many_pending', 'tooManyPending'],
+  ['sender_changed', 'senderChanged'],
+  ['not_pending', 'notPending'],
+  ['has_shared_tickets', 'hasSharedTickets'],
 ]);
 
 function byCode(code: string | undefined): Refusal | null {
@@ -127,5 +148,27 @@ export function reviewOutcome<T>(r: Result<T, ApiError>): ActionOutcome<ReviewDo
 
 /** The claim routes (§7a): counts, send code, claim. */
 export function claimOutcome<T>(r: Result<T, ApiError>): ActionOutcome<T> {
+  return outcome(r, CODED);
+}
+
+/** `POST /api/tickets/{id}/share`: coded. A lost answer is `uncertain` (re-read the shares). */
+export function shareOutcome<T>(r: Result<T, ApiError>): ActionOutcome<T> {
+  return outcome(r, CODED);
+}
+
+/**
+ * `POST /api/ticket-shares/{id}/accept|decline`: a share that is gone, taken back or already
+ * decided is one answer for the person: it isn't there any more.
+ */
+export function respondOutcome<T>(r: Result<T, ApiError>): ActionOutcome<T> {
+  const o = outcome(r, { ...CODED, notFound: 'gone', forbidden: 'gone' });
+  if (o.kind === 'refused' && (o.reason === 'notFound' || o.reason === 'notPending')) {
+    return { kind: 'refused', reason: 'gone' };
+  }
+  return o;
+}
+
+/** `DELETE /api/tickets/{id}/share`: `not_pending` means it was already answered. */
+export function cancelShareOutcome<T>(r: Result<T, ApiError>): ActionOutcome<T> {
   return outcome(r, CODED);
 }

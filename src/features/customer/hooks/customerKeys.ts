@@ -26,6 +26,9 @@ export const customerKeys = {
   claimCounts: (u: string) => ['customer', u, 'claimCounts'] as const,
   /** One event booking's live codes (`GET /api/bookings/event/{id}/codes`). Never cached. */
   liveCodes: (u: string, bookingId: string) => ['customer', u, 'liveCodes', bookingId] as const,
+  /** Ticket shares (`GET /api/tickets/shares`), sent by me or to me. */
+  shares: (u: string, direction: 'incoming' | 'outgoing') =>
+    ['customer', u, 'shares', direction] as const,
   /** Car rental requests (`/api/car-rental/requests`), the list and one with its quotes. */
   carRequests: (u: string) => ['customer', u, 'carRequests'] as const,
   carRequest: (u: string, id: string) => ['customer', u, 'carRequest', id] as const,
