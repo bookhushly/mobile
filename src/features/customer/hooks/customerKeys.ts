@@ -8,6 +8,8 @@ export const customerKeys = {
   bookings: (u: string) => ['customer', u, 'bookings'] as const,
   booking: (u: string, kind: BookingKind, id: string) =>
     ['customer', u, 'booking', kind, id] as const,
+  /** Every details query of one kind (a prefix of `booking`). */
+  bookingsOfKind: (u: string, kind: BookingKind) => ['customer', u, 'booking', kind] as const,
   notifications: (u: string) => ['customer', u, 'notifications'] as const,
   /** The bell's count (head request), apart from the list so the bell never loads 60 rows. */
   unreadCount: (u: string) => ['customer', u, 'unreadCount'] as const,

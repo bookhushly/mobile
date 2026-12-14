@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 
@@ -23,6 +23,8 @@ import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/custo
 import { useFocusRefetch } from '@/features/customer/hooks/useFocusRefetch';
 import { mayStillLand, unsettled } from '@/features/customer/hooks/unsettled';
 import { serverFailed } from '@/features/customer/hooks/useBookingActions';
+import type { BookingRows } from '@/features/customer/hooks/useMyBookings';
+import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { shareRequest, type TicketShare } from '@/features/customer/schemas/ticketShares';
 import { api } from '@/shared/api/instance';
 import { ok } from '@/shared/lib/result';
@@ -57,6 +59,34 @@ export function useSharingAvailable(userId: string): boolean {
 
 export type ShareDone = { toEmail: string };
 
+// The details query's data (useBooking): only its row is touched here.
+type Details = { row: EventBookingRow | null };
+
+function withPending(e: EventBookingRow, ticketId: string, to: string | null): EventBookingRow {
+  if (!(e.tickets ?? []).some((t) => t.id === ticketId)) return e;
+  return {
+    ...e,
+    tickets: (e.tickets ?? []).map((t) => (t.id === ticketId ? { ...t, pending_to: to } : t)),
+  };
+}
+
+/**
+ * A send or a cancel the server confirmed. The details row derives `pending_to` from the cached
+ * list, so both are corrected at once (never a stale "Waiting for", nor Manage actions on a ticket
+ * just sent), then everything is re-read: outgoing shares, the list and the details.
+ */
+function followShare(qc: QueryClient, userId: string, ticketId: string, to: string | null): void {
+  qc.setQueryData<BookingRows>(customerKeys.bookings(userId), (d) =>
+    d === undefined ? d : { ...d, events: d.events.map((e) => withPending(e, ticketId, to)) },
+  );
+  qc.setQueriesData<Details>({ queryKey: customerKeys.bookingsOfKind(userId, KIND) }, (d) =>
+    d?.row == null ? d : { ...d, row: withPending(d.row, ticketId, to) },
+  );
+  void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
+  void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
+  void qc.invalidateQueries({ queryKey: customerKeys.bookingsOfKind(userId, KIND) });
+}
+
 export function useShareTicket(
   userId: string,
   ticketId: string,
@@ -87,10 +117,7 @@ export function useShareTicket(
         }
       }
       if (o.kind !== 'uncertain') unsettled.clear(userId, KIND, ticketId);
-      if (o.kind === 'done') {
-        void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
-        void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
-      }
+      if (o.kind === 'done') followShare(qc, userId, ticketId, o.value.toEmail);
       // The switch went off, or a pending send exists already: the list is stale either way.
       if (o.kind === 'refused' && (o.reason === 'pendingExists' || o.reason === 'tooManyPending')) {
         void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
@@ -160,9 +187,11 @@ export function useCancelShare(
             o = still ? { kind: 'notDone' } : { kind: 'done', value: true };
           }
         }
-        if (o.kind !== 'uncertain') {
+        if (o.kind === 'done') followShare(qc, userId, ticketId, null);
+        else if (o.kind !== 'uncertain') {
           void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
           void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
+          void qc.invalidateQueries({ queryKey: customerKeys.bookingsOfKind(userId, KIND) });
         }
         return o;
       }),
