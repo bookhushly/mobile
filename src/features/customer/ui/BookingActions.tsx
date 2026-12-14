@@ -96,7 +96,11 @@ export function BookingActions({ userId, email, target, today, onTransferred }: 
   // Ruling (a): while a lost cancel or transfer is unsettled, Cancel, Transfer and Refund all open
   // the sheet of the action actually sent, so its own Check again (and side effects) settles it.
   const openAction = (a: BookingAction) => {
-    setOpen(latch !== null && a !== 'review' && latch.action !== 'share' ? latch.action : a);
+    setOpen(
+      latch !== null && a !== 'review' && (latch.action === 'cancel' || latch.action === 'transfer')
+        ? latch.action
+        : a,
+    );
   };
   const profile = qc.getQueryData<ProfileRow | null>(customerKeys.profile(userId));
   const ownEmails = [email, profile?.email ?? ''].filter((e) => e !== '');

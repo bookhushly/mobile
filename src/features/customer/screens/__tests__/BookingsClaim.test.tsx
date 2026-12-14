@@ -13,6 +13,8 @@ import { err, ok } from '@/shared/lib/result';
 
 import { ev, makeQueryClient, TODAY, USER, wrapper } from '../../hooks/__tests__/customerTestUtils';
 
+// The incoming ticket requests have their own test (IncomingShares.test.tsx).
+jest.mock('@/features/customer/ui/IncomingShares', () => ({ IncomingShares: () => null }));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('@/shared/api/instance', () => ({ api: {}, clock: { serverNow: () => Date.now() } }));
 jest.mock('@/features/customer/hooks/useMyBookings', () => ({ useMyBookings: jest.fn() }));

@@ -1,5 +1,5 @@
 import { CalendarClock, History, Ticket } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
 import { isPast, requestStage, type Stage } from '@/features/customer/domain/carRental/carStatus';
@@ -22,6 +22,7 @@ import { CarRequestRow } from '@/features/customer/ui/car/CarRequestRow';
 import { LogisticsRequestRow } from '@/features/customer/ui/logistics/LogisticsRequestRow';
 import { ClaimCard, claimCardKind } from '@/features/customer/ui/ClaimCard';
 import { ClaimSheet } from '@/features/customer/ui/ClaimSheet';
+import { IncomingShares } from '@/features/customer/ui/IncomingShares';
 import { mainAction } from '@/features/customer/ui/mainAction';
 import { savedAtLabel } from '@/features/customer/ui/savedAt';
 import { TodayCard } from '@/features/customer/ui/TodayCard';
@@ -68,6 +69,8 @@ type Props = {
   onBrowse: () => void;
   /** Trip planning: the customer's trips (each groups bookings). */
   onOpenTrips: () => void;
+  /** A friend's ticket request a push or notification named: it is at the top, highlighted. */
+  highlightShareId?: string | null;
 };
 
 // Spec §3 Bookings, C3, C16, C17.
@@ -83,6 +86,7 @@ export function BookingsScreen({
   onOpenSecurityRequest,
   onBrowse,
   onOpenTrips,
+  highlightShareId = null,
 }: Props) {
   const my = useMyBookings(userId);
   // Car requests load on their own: a failure there never hides the bookings (or reads as none).
@@ -94,6 +98,11 @@ export function BookingsScreen({
   const sent = useSentNotice(userId);
   const [segment, setSegment] = useState<Segment>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
+  // The requests are the top of the list: arriving from a push brings them into view.
+  const listRef = useRef<FlatList<Row>>(null);
+  useEffect(() => {
+    if (highlightShareId !== null) listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [highlightShareId]);
   // Spec E4: the guest bookings card, dismissible for the session; one sheet for the flow.
   const claim = useClaim(userId);
   const [claimDismissed, setClaimDismissed] = useState(false);
@@ -220,6 +229,7 @@ export function BookingsScreen({
             testID="cars-failed"
           />
         ) : null}
+        <IncomingShares userId={userId} highlightId={highlightShareId} />
         <ListRow
           title="Your trips"
           subtitle="Plan a trip and see what’s booked for it"
@@ -294,6 +304,7 @@ export function BookingsScreen({
       );
     body = (
       <FlatList
+        ref={listRef}
         data={rows}
         style={{ flex: 1 }}
         keyExtractor={(row: Row) => row.key}

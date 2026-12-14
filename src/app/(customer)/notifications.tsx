@@ -19,6 +19,9 @@ export default function NotificationsRoute() {
       onOpenTab={(tab) => {
         router.navigate(tab === 'account' ? '/account' : '/bookings');
       }}
+      onOpenShare={(share) => {
+        router.navigate({ pathname: '/bookings', params: { share } });
+      }}
     />
   );
 }

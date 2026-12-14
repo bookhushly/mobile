@@ -73,7 +73,12 @@ function show(rows: NotificationRow[]) {
 }
 
 async function open() {
-  const h = { onBack: jest.fn(), onOpenBooking: jest.fn(), onOpenTab: jest.fn() };
+  const h = {
+    onBack: jest.fn(),
+    onOpenBooking: jest.fn(),
+    onOpenTab: jest.fn(),
+    onOpenShare: jest.fn(),
+  };
   await render(
     <QueryClientProvider client={qc}>
       <NotificationsScreen userId="u1" {...h} />

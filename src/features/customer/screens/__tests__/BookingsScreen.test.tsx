@@ -20,6 +20,8 @@ import { refreshColors } from '@/shared/ui';
 import { ap, ev, ho, TODAY } from '../../hooks/__tests__/customerTestUtils';
 
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
+// The incoming ticket requests have their own test (IncomingShares.test.tsx).
+jest.mock('@/features/customer/ui/IncomingShares', () => ({ IncomingShares: () => null }));
 jest.mock('@/features/customer/hooks/useMyBookings', () => ({ useMyBookings: jest.fn() }));
 jest.mock('@/features/customer/hooks/useUnreadCount', () => ({ useUnreadCount: jest.fn() }));
 jest.mock('@/features/customer/hooks/useCarRequests', () => ({ useCarRequests: jest.fn() }));

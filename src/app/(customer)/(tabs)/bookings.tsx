@@ -1,8 +1,9 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { BookingsScreen } from '@/features/customer/screens/BookingsScreen';
 import { SignedOutTab } from '@/features/customer/ui/SignedOutTab';
+import { isUuid } from '@/shared/push/pushTarget';
 
 export default function BookingsRoute() {
   const state = useAuth((s) => s.state);
@@ -25,8 +26,11 @@ function SignedOutRoute() {
 }
 
 function SignedInBookings({ userId, email }: { userId: string; email: string }) {
+  // `share`: the ticket request a push or notification opened. Untrusted: a UUID or nothing.
+  const { share } = useLocalSearchParams<{ share?: string }>();
   return (
     <BookingsScreen
+      highlightShareId={typeof share === 'string' && isUuid(share) ? share : null}
       userId={userId}
       email={email}
       onOpenBooking={(kind, id) => {

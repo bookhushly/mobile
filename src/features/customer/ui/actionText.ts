@@ -163,3 +163,23 @@ export function cancelShareNotice<T>(o: Failed<T>): Notice {
     CANCEL_SEND_NOT_DONE,
   );
 }
+
+export const RESPOND_NOT_DONE = 'Couldn’t update this request — try again.';
+export const RESPOND_UNSURE = 'We couldn’t confirm your answer. Check again.';
+
+export function respondNotice<T>(o: Failed<T>): Notice {
+  return notice(
+    o,
+    RESPOND_UNSURE,
+    (r) => {
+      if (r === 'sharingClosed') return warning(SHARING_CLOSED);
+      if (r === 'alreadyUsed') return danger('This ticket has already been used.');
+      if (r === 'senderChanged') {
+        return warning('The sender changed this ticket. Ask them to send it again.');
+      }
+      if (r === 'gone') return warning('This request is no longer available.');
+      return danger('This request can’t be answered right now.');
+    },
+    RESPOND_NOT_DONE,
+  );
+}

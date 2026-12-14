@@ -1,9 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useMemo } from 'react';
 
-import { cancelShare, listShares, shareTicket } from '@/features/customer/api/ticketSharesApi';
+import {
+  cancelShare,
+  listShares,
+  respondShare,
+  shareTicket,
+} from '@/features/customer/api/ticketSharesApi';
 import {
   cancelShareOutcome,
+  respondOutcome,
   shareOutcome,
   type ActionOutcome,
 } from '@/features/customer/domain/actionOutcome';
@@ -13,6 +20,7 @@ import {
   type ActionState,
 } from '@/features/customer/hooks/actionState';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
+import { useFocusRefetch } from '@/features/customer/hooks/useFocusRefetch';
 import { mayStillLand, unsettled } from '@/features/customer/hooks/unsettled';
 import { serverFailed } from '@/features/customer/hooks/useBookingActions';
 import { shareRequest, type TicketShare } from '@/features/customer/schemas/ticketShares';
@@ -161,4 +169,120 @@ export function useCancelShare(
     [run, qc, userId, ticketId],
   );
   return { state, cancel, reset };
+}
+
+/** Incoming requests are polled this often while the Bookings tab is mounted. */
+const INCOMING_POLL_MS = 60_000;
+const INCOMING_STALE_MS = 30_000;
+
+/**
+ * Tickets friends sent me that still wait for an answer. Empty while loading, failed, or while
+ * the server's sharing switch is off (404): the section then simply isn't there.
+ */
+export function useIncomingShares(userId: string): TicketShare[] {
+  const focused = useIsFocused();
+  const q = useQuery<TicketShare[]>({
+    queryKey: customerKeys.shares(userId, 'incoming'),
+    enabled: userId !== '',
+    staleTime: INCOMING_STALE_MS,
+    refetchInterval: (query) =>
+      query.state.error instanceof CustomerLoadError ? false : INCOMING_POLL_MS,
+    retry: (n, e) => !(e instanceof CustomerLoadError && e.kind === 'notFound') && n < 2,
+    queryFn: async ({ signal }): Promise<TicketShare[]> => {
+      const r = await listShares(api, 'incoming', signal);
+      if (!r.ok) throw new CustomerLoadError(r.error);
+      return r.value;
+    },
+  });
+  useFocusRefetch(focused, q);
+  const data = q.data;
+  return useMemo(() => (data ?? []).filter((s) => s.status === 'pending'), [data]);
+}
+
+export type RespondDone = 'accepted' | 'declined';
+
+// Accept and decline are single-flight POSTs, never re-sent. A lost answer is latched under the
+// share's id and settled by re-reading my incoming shares, never by answering again.
+export function useRespondShare(
+  userId: string,
+  shareId: string,
+): {
+  state: ActionState<RespondDone>;
+  accept: () => Promise<ActionResult<RespondDone> | null>;
+  decline: () => Promise<ActionResult<RespondDone> | null>;
+  /** After `uncertain`: re-read my incoming shares. Never re-posts. */
+  recheck: () => Promise<ActionResult<RespondDone> | null>;
+  reset: () => void;
+} {
+  const qc = useQueryClient();
+  const { state, run, reset } = useAction<RespondDone>();
+
+  const settle = useCallback(
+    async (first: ActionOutcome<RespondDone>): Promise<ActionResult<RespondDone>> => {
+      let o: ActionResult<RespondDone> = first;
+      if (o.kind === 'uncertain') {
+        const sent = unsettled.get(userId, KIND, shareId);
+        const r = await listShares(api, 'incoming');
+        if (r.ok) {
+          const mine = r.value.find((s) => s.id === shareId);
+          if (mine?.status === 'accepted') o = { kind: 'done', value: 'accepted' };
+          else if (mine?.status === 'declined') o = { kind: 'done', value: 'declined' };
+          else if (mine !== undefined && mine.status !== 'pending') {
+            o = { kind: 'refused', reason: 'gone' };
+          } else if (mine !== undefined && sent !== null && !mayStillLand(sent, Date.now())) {
+            // Still waiting, and the answer can no longer land: it wasn't recorded.
+            o = { kind: 'notDone' };
+          }
+        }
+      }
+      if (o.kind !== 'uncertain') unsettled.clear(userId, KIND, shareId);
+      return o;
+    },
+    [userId, shareId],
+  );
+
+  // After the result is on screen: the refetch drops the request from the list, and the row must
+  // already be showing its answer by then.
+  const settledKind = state.kind;
+  useEffect(() => {
+    if (settledKind === 'done') {
+      void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
+    }
+    if (settledKind === 'done' || settledKind === 'refused') {
+      void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'incoming') });
+    }
+  }, [qc, userId, settledKind]);
+
+  const recheck = useCallback(
+    () => run({ kind: 'checking' }, () => settle({ kind: 'uncertain' })),
+    [run, settle],
+  );
+  const answer = useCallback(
+    (accept: boolean) => {
+      // An earlier answer was lost: re-read only, whichever button is pressed now.
+      if (unsettled.get(userId, KIND, shareId) !== null) return recheck();
+      return run({ kind: 'sending' }, async (show) => {
+        unsettled.set(userId, KIND, shareId, {
+          action: 'respond',
+          sentAt: Date.now(),
+          email: null,
+          answered: false,
+        });
+        const r = await respondShare(api, shareId, accept);
+        const u = unsettled.get(userId, KIND, shareId);
+        if (u !== null && serverFailed(r)) {
+          unsettled.set(userId, KIND, shareId, { ...u, answered: true });
+        }
+        const o: ActionOutcome<RespondDone> = respondOutcome(
+          r.ok ? ok<RespondDone>(r.value.status) : r,
+        );
+        if (o.kind === 'uncertain') show({ kind: 'checking' });
+        return settle(o);
+      });
+    },
+    [run, settle, recheck, userId, shareId],
+  );
+  const accept = useCallback(() => answer(true), [answer]);
+  const decline = useCallback(() => answer(false), [answer]);
+  return { state, accept, decline, recheck, reset };
 }

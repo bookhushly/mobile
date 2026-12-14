@@ -11,12 +11,17 @@ export type PushTarget =
       offerId: string | null;
     }
   | { kind: 'vendorRequest'; id: string }
+  /** A friend sent me a ticket: Bookings, on that request. */
+  | { kind: 'ticketShare'; shareId: string }
   | { kind: 'inbox' }
   | null;
 
 export const CLAIM_TYPE = 'push_token_claim';
+/** Web notification type for a ticket a friend sent me (accepted and declined go to the sender). */
+export const SHARE_RECEIVED = 'ticket_share_received';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const isUuid = (v: string): boolean => UUID.test(v);
 type BookingKind = 'event' | 'hotel' | 'apartment';
 type RequestType = 'car_rental' | 'logistics' | 'security';
 const isBookingKind = (v: string | null): v is BookingKind =>
@@ -47,6 +52,11 @@ export function pushTarget(data: unknown, mode: string): PushTarget {
   const isRequest = isRequestType(requestType) && requestId !== null;
   if (mode === 'vendor') return isRequest ? { kind: 'vendorRequest', id: requestId } : null;
   if (mode !== 'customer') return null;
+  // `booking_id` of a received share is the sender's booking, never one of mine: only the request.
+  if (field(data, 'type') === SHARE_RECEIVED) {
+    const shareId = uuid(data, 'ticket_share_id');
+    return shareId === null ? { kind: 'inbox' } : { kind: 'ticketShare', shareId };
+  }
   const bookingKind = field(data, 'booking_type');
   const bookingId = uuid(data, 'booking_id');
   if (isBookingKind(bookingKind) && bookingId !== null)
