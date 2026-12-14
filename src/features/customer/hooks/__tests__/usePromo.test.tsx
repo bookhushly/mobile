@@ -174,3 +174,37 @@ describe('promoFor', () => {
     });
   });
 });
+
+const APPLIED: PromoState = {
+  phase: 'applied',
+  promo: { codeId: 'c1', code: 'SAVE10', discount: 1000, forAmount: 10000 },
+};
+
+it.each<ApiError>([
+  { kind: 'network' },
+  { kind: 'timeout' },
+  { kind: 'unavailable', status: 503 },
+  { kind: 'rateLimited', retryAfterSec: 5 },
+])(
+  'a transient %p on a recheck keeps the applied code; the server prices it at payment',
+  async (error) => {
+    mockValidate.mockResolvedValueOnce(valid);
+    const { result } = await hook();
+    await act(() => result.current.apply('SAVE10', 10000));
+    mockValidate.mockResolvedValueOnce(fail(error));
+    await act(() => result.current.apply('SAVE10', 10000));
+    expect(result.current.state).toEqual(APPLIED);
+  },
+);
+
+it('a refusal on a recheck removes the applied code', async () => {
+  mockValidate.mockResolvedValueOnce(valid);
+  const { result } = await hook();
+  await act(() => result.current.apply('SAVE10', 10000));
+  mockValidate.mockResolvedValueOnce({
+    ok: true,
+    value: { valid: false, error: 'This promo code has expired' },
+  });
+  await act(() => result.current.apply('SAVE10', 10000));
+  expect(result.current.state).toEqual({ phase: 'invalid', words: 'This promo code has expired' });
+});
