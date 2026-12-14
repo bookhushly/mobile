@@ -53,7 +53,13 @@ beforeEach(() => {
   qc = makeQueryClient();
   listMock.mockResolvedValue(ok([share()]));
 });
-afterEach(() => {
+afterEach(async () => {
+  // Answers re-read the list after the assertions: let that land inside act before unmounting.
+  const settled = qc;
+  await waitFor(() => {
+    expect(settled.isFetching()).toBe(0);
+  });
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
   qc.clear();
 });
 

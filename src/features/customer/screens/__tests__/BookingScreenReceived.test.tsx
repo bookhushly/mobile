@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 
+import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import { BookingScreen } from '@/features/customer/screens/BookingScreen';
 
@@ -24,7 +25,7 @@ jest.mock('@/shared/supabase/client', () => ({ supabase: { auth: {} } }));
 
 const ID = '0b6f1f4e-2c1a-4f6e-9a39-6f0e7d2b9c11';
 
-function open(received: { fromName: string } | null) {
+async function open(received: { fromName: string } | null) {
   jest.mocked(useBooking).mockReturnValue({
     row: ev({
       id: ID,
@@ -38,7 +39,8 @@ function open(received: { fromName: string } | null) {
     error: false,
     refetch: jest.fn(() => Promise.resolve()),
   });
-  return render(
+  const qc = makeQueryClient();
+  await render(
     <BookingScreen
       userId="u1"
       email="me@example.com"
@@ -50,8 +52,14 @@ function open(received: { fromName: string } | null) {
       onPay={jest.fn()}
       onBookAgain={jest.fn()}
     />,
-    { wrapper: wrapper(makeQueryClient()) },
+    { wrapper: wrapper(qc) },
   );
+  // Sharing is on: wait for that answer, so "no Send" is never read before it lands.
+  await waitFor(() => {
+    expect(qc.getQueryState(customerKeys.shares('u1', 'outgoing'))?.status).toBe('success');
+  });
+  // TanStack hands the answer to the section on a timer: let it re-render inside act.
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 }
 
 it('a received booking shows who sent it, its tickets, and no Manage section', async () => {
@@ -71,6 +79,8 @@ it('an own booking still has its Manage section and no "Sent by" line', async ()
   await open(null);
   expect(screen.getByText('manage section')).toBeTruthy();
   expect(screen.queryByText(/^Sent by /)).toBeNull();
+  // Positive control: the same ticket on my own booking does offer Send.
+  expect(screen.getByRole('button', { name: 'Send Ticket 1 · VIP to a friend' })).toBeTruthy();
 });
 
 it('a sender without a name reads "Sent by a friend" (lowercase mid-sentence)', async () => {

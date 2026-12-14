@@ -165,8 +165,23 @@ describe('TicketList sharing rows', () => {
   });
 });
 
+// The last section's client: each test ends only once its reads have settled (below).
+let lastQc: ReturnType<typeof makeQueryClient> | null = null;
+afterEach(async () => {
+  const qc = lastQc;
+  lastQc = null;
+  if (qc === null) return;
+  // A send or cancel re-reads the shares after the assertions: let those land inside act,
+  // TanStack's notify timer and the action's last state included, before the section unmounts.
+  await waitFor(() => {
+    expect(qc.isFetching()).toBe(0);
+  });
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+});
+
 function section(row = ev(), received = false) {
   const qc = makeQueryClient();
+  lastQc = qc;
   return render(
     <TicketShareSection
       userId={USER}

@@ -281,8 +281,11 @@ export function useIncomingShares(userId: string): {
     queryKey: customerKeys.shares(userId, 'incoming'),
     enabled: userId !== '',
     staleTime: INCOMING_STALE_MS,
+    // Only the switch being off (404) stops the poll; a transient failure is asked again.
     refetchInterval: (query) =>
-      query.state.error instanceof CustomerLoadError ? false : INCOMING_POLL_MS,
+      query.state.error instanceof CustomerLoadError && query.state.error.kind === 'notFound'
+        ? false
+        : INCOMING_POLL_MS,
     retry: (n, e) => !(e instanceof CustomerLoadError && e.kind === 'notFound') && n < 2,
     queryFn: async ({ signal }): Promise<TicketShare[]> => {
       const r = await listShares(api, 'incoming', signal);

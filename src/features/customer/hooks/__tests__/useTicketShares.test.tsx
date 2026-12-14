@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { customerDb } from '@/features/customer/api/customerDb';
@@ -13,6 +14,7 @@ import { unsettled } from '@/features/customer/hooks/unsettled';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import {
   useCancelShare,
+  useIncomingShares,
   useRespondShare,
   useShareTicket,
 } from '@/features/customer/hooks/useTicketShares';
@@ -68,6 +70,25 @@ function share(p: Partial<TicketShare> = {}): TicketShare {
   };
 }
 
+// Every client a test made: each test ends once their reads have settled, inside act.
+let clients: QueryClient[] = [];
+function client(): QueryClient {
+  const qc = makeQueryClient();
+  // The hooks' own retries (a failed list is asked twice more) without the 1 s / 2 s waits.
+  qc.setDefaultOptions({ queries: { ...qc.getDefaultOptions().queries, retryDelay: 0 } });
+  clients.push(qc);
+  return qc;
+}
+afterEach(async () => {
+  const made = clients;
+  clients = [];
+  await waitFor(() => {
+    expect(made.every((qc) => qc.isFetching() === 0)).toBe(true);
+  });
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+  for (const qc of made) qc.clear();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   unsettled.clearAll();
@@ -79,7 +100,7 @@ beforeEach(() => {
 
 // The details screen and the list were cached with what /mine said then.
 function seeded(pendingTo: string | null) {
-  const qc = makeQueryClient();
+  const qc = client();
   const cachedRow: EventBookingRow = ev({
     tickets: [{ ...T1, holder_id: USER, holder: 'me', pending_to: pendingTo }],
   });
@@ -156,7 +177,7 @@ describe('lost answers (D)', () => {
   });
 
   async function hookOf<T>(use: () => T) {
-    const qc = makeQueryClient();
+    const qc = client();
     const h = await renderHook(use, { wrapper: wrapper(qc) });
     return h.result;
   }
@@ -335,4 +356,45 @@ describe('lost answers (D)', () => {
       expect(r.current.state).toEqual({ kind: 'refused', reason: 'notPending' });
     });
   });
+});
+
+describe('useIncomingShares polling (F2)', () => {
+  async function intervalAfter(failure: {
+    ok: false;
+    error: { kind: 'notFound' } | { kind: 'unavailable'; status: number } | { kind: 'network' };
+  }) {
+    listMock.mockResolvedValue(failure);
+    const qc = client();
+    const { result } = await renderHook(() => useIncomingShares(USER), { wrapper: wrapper(qc) });
+    const query = qc.getQueryCache().find({ queryKey: customerKeys.shares(USER, 'incoming') });
+    await waitFor(
+      () => {
+        expect(query?.state.status).toBe('error');
+      },
+      { timeout: 5000 },
+    );
+    // The hook's own options, as its observer holds them.
+    const every = query?.observers[0]?.options.refetchInterval;
+    const value = typeof every === 'function' && query !== undefined ? every(query) : every;
+    return { value, result };
+  }
+
+  it('stops when the sharing switch is off (404)', async () => {
+    const { value, result } = await intervalAfter({ ok: false, error: { kind: 'notFound' } });
+    expect(value).toBe(false);
+    expect(result.current.failed).toBe(false);
+  });
+
+  it.each([
+    ['a 503', { kind: 'unavailable' as const, status: 503 }],
+    ['a network error', { kind: 'network' as const }],
+  ])(
+    'keeps polling after %s (transient)',
+    async (_n, error) => {
+      const { value, result } = await intervalAfter({ ok: false, error });
+      expect(value).toBe(60_000);
+      expect(result.current.failed).toBe(true);
+    },
+    10_000,
+  );
 });

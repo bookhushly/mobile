@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Linking } from 'react-native';
 
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { checkoutStore, type CheckoutEntry } from '@/features/customer/offline/checkoutStore';
+import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
@@ -96,10 +97,18 @@ const h = {
   onBookAgain: jest.fn(),
 };
 async function show(kind: 'event' | 'hotel' | 'apartment') {
+  const qc = makeQueryClient();
   await render(
     <BookingScreen userId="u1" email="me@example.com" booking={{ kind, id: ID }} {...h} />,
-    { wrapper: wrapper(makeQueryClient()) },
+    { wrapper: wrapper(qc) },
   );
+  // The tickets section asks whether sharing is on: let that answer land inside act, so no
+  // assertion about Send runs before it.
+  await waitFor(() => {
+    expect(qc.getQueryState(customerKeys.shares('u1', 'outgoing'))?.status).not.toBe('pending');
+  });
+  // TanStack hands the answer to the section on a timer: let it re-render inside act.
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 }
 
 let openURL: jest.SpyInstance;
@@ -129,6 +138,8 @@ it('event: date, venue to Maps, packages, tickets and Show tickets', async () =>
   expect(screen.getByLabelText('Payment, ₦45,000, Paid')).toBeTruthy();
   expect(screen.getByLabelText('Ticket 1 · VIP, Seat A12, Valid')).toBeTruthy();
   expect(screen.getByLabelText('Ticket 2 · VIP, Admitted on Tue 20 Oct at 7:42 pm')).toBeTruthy();
+  // Sharing is off on the server (404, settled above): no send on the unused ticket.
+  expect(screen.queryByRole('button', { name: /to a friend/ })).toBeNull();
   // Spec E9: the Manage booking section replaces the 4a "use bookhushly.com" note.
   expect(screen.getByText('manage event me@example.com')).toBeTruthy();
   expect(screen.queryByText('To change or cancel, use bookhushly.com')).toBeNull();

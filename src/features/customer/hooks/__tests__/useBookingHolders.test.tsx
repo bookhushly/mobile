@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { customerDb } from '@/features/customer/api/customerDb';
 import { bookingActions } from '@/features/customer/domain/bookingActions';
@@ -55,6 +55,11 @@ async function load(): Promise<EventBookingRow> {
   await waitFor(() => {
     expect(result.current.row).not.toBeUndefined();
   });
+  // Settled: no read still running, and TanStack's notify timer flushed inside act.
+  await waitFor(() => {
+    expect(qc.isFetching()).toBe(0);
+  });
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   const row = result.current.row;
   if (row == null) throw new Error('no row');
   return row;
@@ -126,6 +131,10 @@ it('takes shared_to, pending_to and print_url from the cached /mine rows', async
   await waitFor(() => {
     expect(result.current.row?.tickets?.[0]?.pending_to).toBe('p@x.com');
   });
+  await waitFor(() => {
+    expect(qc.isFetching()).toBe(0);
+  });
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   const views = ticketsOf(result.current.row as EventBookingRow);
   expect(views[0]?.away).toEqual({ to: 'p@x.com', state: 'pending' });
   expect(views[0]?.printUrl).toContain('?k=');
@@ -178,6 +187,7 @@ async function withCache(cached: 'me' | 'other', dbHolder: string) {
   await waitFor(() => {
     expect(qc.isFetching()).toBe(0);
   });
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   return result.current.row as EventBookingRow;
 }
 
