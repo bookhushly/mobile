@@ -87,7 +87,7 @@ export function ShareTicketSheet(p: Props) {
     body = (
       <Stack gap="s4">
         <Text variant="titleLg" accessibilityRole="header" accessibilityLiveRegion="polite">
-          Not sent
+          Not taken
         </Text>
         <Banner tone="neutral" message={SEND_NOT_TAKEN} testID="share-notice" />
       </Stack>

@@ -102,13 +102,16 @@ describe('ShareTicketSheet', () => {
 
   it('Send again goes back to the review of the same address', async () => {
     const onReset = jest.fn();
-    await render(
-      sheet(
-        { kind: 'done', value: { toEmail: 'friend@example.com', ended: 'notTaken' } },
-        { onReset },
-      ),
-    );
+    const done: ActionState<ShareDone> = {
+      kind: 'done',
+      value: { toEmail: 'friend@example.com', ended: 'notTaken' },
+    };
+    const view = await render(sheet(done, { onReset }));
     await fireEvent.press(screen.getByRole('button', { name: 'Send again' }));
     expect(onReset).toHaveBeenCalledTimes(1);
+    // The parent resets the action to idle; the sheet then shows the review for that address.
+    await view.rerender(sheet({ kind: 'idle' }, { onReset }));
+    expect(screen.getByText('Send this ticket to friend@example.com?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
   });
 });
