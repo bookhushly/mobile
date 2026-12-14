@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { MyBooking } from '@/features/customer/domain/myBookings';
+import { printUrl } from '@/features/customer/schemas/bookings';
 import { ownTickets, staticTicketUrl, type TicketView } from '@/features/customer/domain/tickets';
 import { daysBetween, isIsoDate, lagosToday } from '@/shared/lib/lagosDay';
 import { registerAlwaysWipe } from '@/shared/lib/signOutGuard';
@@ -60,8 +61,9 @@ const walletEntry = z.object({
           seat: nullableString,
           admittedAt: nullableString,
           // The key of a reissued ticket is in it: this store is encrypted, and it is never logged.
-          // A wallet written before printed urls existed has none: the bare link, as it was.
-          printUrl: z.string().optional(),
+          // A wallet written before printed urls existed has none, and a corrupted one is not
+          // trusted: the bare link, as it was.
+          printUrl: printUrl.optional().catch(undefined),
         })
         .transform((t): TicketView => ({
           ...t,

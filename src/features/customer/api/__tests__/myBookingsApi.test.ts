@@ -325,12 +325,41 @@ describe('received tickets and sharing fields', () => {
     expect(JSON.stringify(r.value.received_tickets)).not.toMatch(/buyer@x|\+234|b@x\.com/);
   });
 
-  it('a print_url on another host is a validation failure', async () => {
+  it('a bad print_url falls back to the bare link for that ticket only', async () => {
     const bad = {
       ...group,
-      tickets: [{ ...(group.tickets[0] ?? {}), print_url: `https://evil.example/t/${T}` }],
+      tickets: [
+        { ...(group.tickets[0] ?? {}), print_url: `https://evil.example/t/${T}` },
+        { ...(group.tickets[0] ?? {}), id: 'r2', ticket_index: 2 },
+      ],
     };
-    const { client } = fakeRequester({ body: { ...mine, received_tickets: [bad] } });
-    expect(await fetchMyBookings(client)).toEqual({ ok: false, error: { kind: 'validation' } });
+    const e = mine.events[0];
+    const buyer = { id: T, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null };
+    const body = {
+      ...mine,
+      events: [{ ...e, tickets: [{ ...buyer, holder: 'me', print_url: 'nope' }] }],
+      received_tickets: [bad],
+    };
+    const { client } = fakeRequester({ body });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(r.value.events[0]?.tickets?.[0]).toMatchObject({ holder: 'me', print_url: null });
+    expect(r.value.received_tickets[0]?.tickets.map((t) => t.print_url)).toEqual([null, url]);
+  });
+
+  it.each([
+    ['a null event_date', { ...group, listing: { ...group.listing, event_date: null } }],
+    ['a null listing', { ...group, listing: null }],
+    ['no tickets list', { ...group, tickets: null }],
+  ])('a received group with %s is dropped on its own; the rest survives', async (_, broken) => {
+    const other = { ...group, booking_id: 'b10' };
+    const { client } = fakeRequester({
+      body: { ...mine, received_tickets: [broken, other] },
+    });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(r.value.events).toHaveLength(1);
+    expect(r.value.hotels).toHaveLength(1);
+    expect(r.value.received_tickets.map((g) => g.booking_id)).toEqual(['b10']);
   });
 });

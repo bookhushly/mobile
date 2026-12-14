@@ -125,15 +125,21 @@ export function useBooking<K extends BookingKind>(
       if (!r.ok) throw new CustomerLoadError(r.error);
       let rows = qc.getQueryData<BookingRows>(customerKeys.bookings(userId));
       if (r.value !== null) return { row: deriveRow(r.value, userId, rows), received: null };
-      // Not mine by RLS: maybe a friend's ticket. The list's data first, else one `/mine` read.
-      if (rows?.received === undefined && kind === 'event') {
+      // Not mine by RLS: maybe a friend's ticket. In the list's received tickets, it is one;
+      // otherwise (unknown, or a list that may be older than the send) one `/mine` read decides.
+      let f = rows === undefined ? undefined : fromReceivedIn(rows, id);
+      if (f === undefined && kind === 'event') {
         const m = await fetchMyBookings(api, signal, MINE_BOUND);
         // A failed read is not "not yours" (C17); a deploy without the route has no received.
         if (!m.ok) throw new CustomerLoadError(m.error);
-        if (!isFallback(m.value))
-          rows = { events: [], hotels: [], apartments: [], received: m.value.received_tickets };
+        rows = {
+          events: [],
+          hotels: [],
+          apartments: [],
+          received: isFallback(m.value) ? [] : m.value.received_tickets,
+        };
+        f = fromReceivedIn(rows, id);
       }
-      const f = rows === undefined ? undefined : fromReceivedIn(rows, id);
       return f === undefined
         ? { row: null, received: null }
         : { row: f.row, received: { fromName: f.fromName } };

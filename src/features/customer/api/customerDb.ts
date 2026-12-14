@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { BOOKINGS_LIMIT } from '@/features/customer/domain/myBookings';
 import {
   APARTMENT_BOOKING_COLUMNS,
   apartmentBookingRow,
@@ -77,7 +78,6 @@ export type CustomerDb = {
   saveProfile(userId: string, p: ProfileInput): Promise<Result<number, ApiError>>;
 };
 
-const BOOKINGS_LIMIT = 50;
 const NOTIFICATIONS_LIMIT = 60;
 
 const eventRows = z.array(eventBookingRow);

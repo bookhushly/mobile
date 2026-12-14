@@ -42,12 +42,14 @@ const roomNumber = z
 
 // The printed QR: `https://bookhushly.com/t/<id>`, plus `?k=<32 lowercase hex>` once the ticket has
 // been reissued. The key is a credential (it never reaches a log: scrub.ts redacts `?k=`). Anything
-// else, even a look-alike host, fails the schema and so the whole `/api/bookings/mine` read.
+// else, even a look-alike host, is never kept: that ticket alone falls back to the bare link.
 const HEX = '[0-9a-fA-F]';
 const PRINT_URL = new RegExp(
   `^https://bookhushly\\.com/t/${HEX}{8}-${HEX}{4}-${HEX}{4}-${HEX}{4}-${HEX}{12}(\\?k=[0-9a-f]{32})?$`,
 );
 export const printUrl = z.string().regex(PRINT_URL);
+/** One bad `print_url` costs that ticket its key (the bare link), never the whole body. */
+const printUrlField = printUrl.nullish().catch(null);
 
 // One shape for the RLS read and `/api/bookings/mine`; each fills only its own fields. The RLS read
 // has `holder_id` (a ticket someone else accepted); `/mine` has the rest, and `print_url` only
@@ -59,7 +61,7 @@ export const eventTicket = z.object({
   checked_in_at: z.string().nullable(),
   holder_id: z.string().nullish(),
   holder: z.enum(['me', 'other']).optional(),
-  print_url: printUrl.nullish(),
+  print_url: printUrlField,
   shared_to: z.string().nullish(),
   pending_to: z.string().nullish(),
   seat: z.string().nullish(),
@@ -301,7 +303,7 @@ export const receivedGroup = z.object({
       ticket_index: z.number().int(),
       checked_in_at: z.string().nullable(),
       seat: z.string().nullish(),
-      print_url: printUrl.nullish(),
+      print_url: printUrlField,
     }),
   ),
 });
@@ -319,6 +321,10 @@ export const mineBody = z.object({
   events: z.array(mineEventRow),
   hotels: z.array(mineHotelRow),
   apartments: z.array(mineApartmentRow),
-  // A deploy before ticket sharing doesn't send it: none received.
-  received_tickets: z.array(receivedGroup).default([]),
+  // A deploy before ticket sharing doesn't send it: none received. A malformed group (a hidden
+  // listing, no date) is dropped on its own; the rest of the body survives.
+  received_tickets: z
+    .array(receivedGroup.nullable().catch(null))
+    .default([])
+    .transform((gs) => gs.filter((g): g is ReceivedGroup => g !== null)),
 });

@@ -374,7 +374,8 @@ it('wallet drops tickets held by someone else', async () => {
 it('keeps the printed url, and reads an older wallet without one', async () => {
   const s = store();
   const w = createWallet({ store: s });
-  const keyed = 'https://bookhushly.com/t/t1?k=0123456789abcdef0123456789abcdef';
+  const keyed =
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef';
   const first = ticketed.tickets?.[0];
   if (first === undefined) throw new Error('fixture');
   await w.save('u1', [{ ...ticketed, tickets: [{ ...first, printUrl: keyed }] }], NOW);
@@ -389,4 +390,19 @@ it('keeps the printed url, and reads an older wallet without one', async () => {
   expect((await w.load('u1'))?.entries[0]?.tickets?.[0]?.printUrl).toBe(
     'https://bookhushly.com/t/t1',
   );
+});
+
+it('reads a corrupted printed url as the bare link for that ticket', async () => {
+  const s = store();
+  const w = createWallet({ store: s });
+  const keyed =
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef';
+  const first = ticketed.tickets?.[0];
+  if (first === undefined) throw new Error('fixture');
+  await w.save('u1', [{ ...ticketed, tickets: [{ ...first, printUrl: keyed }] }], NOW);
+  const [key] = [...s.m.keys()];
+  s.m.set(key ?? '', (s.m.get(key ?? '') ?? '').replace(keyed, 'https://evil.example/t/t1'));
+  const loaded = await w.load('u1');
+  expect(loaded?.entries).toHaveLength(1);
+  expect(loaded?.entries[0]?.tickets?.[0]?.printUrl).toBe('https://bookhushly.com/t/t1');
 });

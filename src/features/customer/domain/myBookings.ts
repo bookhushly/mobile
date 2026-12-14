@@ -44,6 +44,9 @@ export type MyBooking = {
 };
 
 /** P21: with in-app payment on, the details offer Pay now; otherwise the website. */
+/** The newest bookings of each kind the database read returns. */
+export const BOOKINGS_LIMIT = 50;
+
 const payNext = () =>
   CHECKOUT_PAYMENTS_ENABLED ? 'Finish paying to confirm' : 'Finish paying on bookhushly.com';
 const PROCESSING_NEXT = 'Payment received — your tickets are on the way';

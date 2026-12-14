@@ -226,6 +226,7 @@ describe('eventTicket sharing fields', () => {
   const KEY = '0123456789abcdef0123456789abcdef';
   const base = { id: T, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null };
   const ok = (print_url: unknown) => eventTicket.safeParse({ ...base, print_url }).success;
+  const kept = (print_url: unknown) => eventTicket.parse({ ...base, print_url }).print_url;
 
   it('the database read adds only holder_id to the columns', () => {
     expect(EVENT_BOOKING_COLUMNS).toContain('ticket_index, checked_in_at, holder_id )');
@@ -250,7 +251,9 @@ describe('eventTicket sharing fields', () => {
     'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef&x=1',
     'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef0',
     '',
-  ])('rejects %s', (u) => {
-    expect(ok(u)).toBe(false);
+    42,
+  ])('reads %s as no printed url (the bare link), never failing the ticket', (u) => {
+    expect(ok(u)).toBe(true);
+    expect(kept(u)).toBeNull();
   });
 });

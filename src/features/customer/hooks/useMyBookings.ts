@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import { useMemo } from 'react';
 
@@ -7,6 +7,7 @@ import { isFallback } from '@/features/customer/api/fallback';
 import { fetchMyBookings } from '@/features/customer/api/myBookingsApi';
 import { showCheckInCode } from '@/features/customer/domain/checkInCode';
 import {
+  BOOKINGS_LIMIT,
   fromApartment,
   fromEvent,
   fromHotel,
@@ -20,6 +21,7 @@ import {
   canShowTickets,
   liveOnly,
   ownTickets,
+  staticTicketUrl,
   ticketsOf,
 } from '@/features/customer/domain/tickets';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
@@ -42,7 +44,10 @@ export type BookingRows = {
   events: EventBookingRow[];
   hotels: HotelBookingRow[];
   apartments: ApartmentBookingRow[];
-  /** Tickets friends sent me (`/api/bookings/mine`; the database read can't see them). */
+  /**
+   * Tickets friends sent me (`/api/bookings/mine`; the database read can't see them). Undefined
+   * when unknown (`/mine` failed with nothing read before): never read that as "none".
+   */
   received?: ReceivedGroup[];
 };
 export type BookingLists = { today: MyBooking[]; upcoming: MyBooking[]; past: MyBooking[] };
@@ -150,7 +155,11 @@ async function loadMine(signal?: AbortSignal): Promise<MineBookings | null> {
   }
 }
 
-async function loadAll(userId: string, signal?: AbortSignal): Promise<BookingRows> {
+async function loadAll(
+  userId: string,
+  signal: AbortSignal | undefined,
+  previous: BookingRows | undefined,
+): Promise<BookingRows> {
   // Before any await: a sign-out (and its wipe) during the load must stop this save.
   const gen = wallet.generation();
   const [events, hotels, apartments, mine] = await Promise.all([
@@ -163,17 +172,59 @@ async function loadAll(userId: string, signal?: AbortSignal): Promise<BookingRow
   if (!events.ok) throw new CustomerLoadError(events.error);
   if (!hotels.ok) throw new CustomerLoadError(hotels.error);
   if (!apartments.ok) throw new CustomerLoadError(apartments.error);
+  // Without `/mine` (a transient failure), what it said before is carried forward: the received
+  // tickets, and the printed urls and sends of the tickets the database still says are mine (its
+  // `holder_id` decides). Nothing read before: received is unknown, never "none".
+  const received = mine !== null ? mine.received_tickets : previous?.received;
   const rows: BookingRows = {
-    events: mergeMine(events.value, mine, userId),
+    events:
+      mine !== null
+        ? mergeMine(events.value, mine, userId)
+        : mergeMine(events.value, previous ?? null, userId, true),
     hotels: hotels.value,
     apartments: apartments.value,
-    received: mine?.received_tickets ?? [],
+    ...(received === undefined ? {} : { received }),
   };
-  // Fire-and-forget: a wallet that can't be written only costs the offline copy.
-  // Without /mine the rows lack received tickets and printed keys: saving them would replace a
-  // fuller wallet with a worse one, so the previous wallet stays.
-  if (mine !== null) void saveWallet(userId, rows, gen);
+  // Fire-and-forget: a wallet that can't be written only costs the offline copy. Always saved,
+  // so a ticket given away never keeps its QR offline; without `/mine` the saved copy's received
+  // tickets and printed urls are kept (`keepSaved`).
+  const complete = events.value.length < BOOKINGS_LIMIT;
+  void saveWallet(userId, rows, gen, mine === null ? { complete } : null);
   return rows;
+}
+
+/**
+ * The fresh entries, plus what only `/mine` can say, taken from the wallet saved before (when
+ * `/mine` failed): printed urls (the reissue key) of tickets still mine, and, when the received
+ * tickets are unknown, the saved event entries the database read doesn't have. Those are only
+ * kept when that read is complete (under its limit): then a missing event is not my booking, so
+ * it is a received one and never a booking whose ticket I gave away.
+ */
+export function keepSaved(
+  fresh: readonly WalletEntry[],
+  saved: readonly WalletEntry[] | null,
+  opts: { receivedKnown: boolean; complete: boolean },
+): WalletEntry[] {
+  if (saved === null) return [...fresh];
+  const urls = new Map<string, string>();
+  for (const e of saved)
+    for (const t of e.tickets ?? [])
+      if (t.printUrl !== staticTicketUrl(t.id)) urls.set(t.id, t.printUrl);
+  const merged = fresh.map((e) =>
+    e.tickets === undefined
+      ? e
+      : {
+          ...e,
+          tickets: e.tickets.map((t) =>
+            t.printUrl === staticTicketUrl(t.id)
+              ? { ...t, printUrl: urls.get(t.id) ?? t.printUrl }
+              : t,
+          ),
+        },
+  );
+  if (opts.receivedKnown || !opts.complete) return merged;
+  const have = new Set(fresh.filter((e) => e.kind === 'event').map((e) => e.id));
+  return [...merged, ...saved.filter((e) => e.kind === 'event' && !have.has(e.id))];
 }
 
 // The wallet write (encrypt + disk) waits until the JS thread is idle, so it never competes with
@@ -192,14 +243,28 @@ function whenIdle(): Promise<void> {
 }
 
 // Only for the account still signed in: a load that lands after sign-out (and its wipe) must
-// not write this account's bookings back to disk.
-async function saveWallet(userId: string, rows: BookingRows, gen: number): Promise<void> {
+// not write this account's bookings back to disk. `partial`: `/mine` failed, so the saved copy
+// fills in what it alone knew.
+async function saveWallet(
+  userId: string,
+  rows: BookingRows,
+  gen: number,
+  partial: { complete: boolean } | null,
+): Promise<void> {
   try {
     await whenIdle();
     const { data } = await supabase.auth.getSession();
     if (data.session?.user.id !== userId) return;
     const now = clock.serverNow();
-    await wallet.save(userId, walletEntries(rows, lagosToday(now)), now, gen);
+    const fresh = walletEntries(rows, lagosToday(now));
+    const entries =
+      partial === null
+        ? fresh
+        : keepSaved(fresh, (await wallet.load(userId).catch(() => null))?.entries ?? null, {
+            receivedKnown: rows.received !== undefined,
+            complete: partial.complete,
+          });
+    await wallet.save(userId, entries, now, gen);
   } catch {
     // see above
   }
@@ -217,12 +282,14 @@ export function useMyBookings(userId: string): {
   refetch: () => Promise<unknown>;
 } {
   const isFocused = useIsFocused();
+  const qc = useQueryClient();
   // Signed out (browsing): no account, so no read, no spinner, and a refetch that does nothing.
   const signedOut = userId === '';
   // C17: on focus, on foreground (TanStack's focusManager) and on pull; no interval.
   const q = useQuery({
     queryKey: customerKeys.bookings(userId),
-    queryFn: ({ signal }) => loadAll(userId, signal),
+    queryFn: ({ signal }) =>
+      loadAll(userId, signal, qc.getQueryData<BookingRows>(customerKeys.bookings(userId))),
     refetchOnWindowFocus: true,
     enabled: !signedOut,
   });
