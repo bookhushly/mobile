@@ -47,7 +47,7 @@ it('choose sets true and stores it', () => {
 
 it('clear sets false and deletes the key', async () => {
   await mockKv.set('bh.browse', '1');
-  store().clear();
+  await store().clear();
   expect(store().browsing).toBe(false);
   expect(mockKv.dump()).toEqual({});
 });
@@ -57,15 +57,48 @@ it('a failed write or delete is not an unhandled rejection', async () => {
   jest.spyOn(mockKv, 'delete').mockRejectedValue(new Error('disk'));
   store().choose();
   expect(store().browsing).toBe(true);
-  store().clear();
+  await store().clear();
   expect(store().browsing).toBe(false);
-  await Promise.resolve();
 });
 
 it('a slow read never undoes a clear made while it was running', async () => {
   await mockKv.set('bh.browse', '1');
   const loading = store().load();
-  store().clear();
+  const clearing = store().clear();
   await loading;
+  await clearing;
+  expect(store().browsing).toBe(false);
+});
+
+it('clear flips the state only after the stored choice is gone, so a kill mid-clear cannot bring browsing back', async () => {
+  await mockKv.set('bh.browse', '1');
+  store().choose();
+  let finish: () => void = () => undefined;
+  jest.spyOn(mockKv, 'delete').mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const clearing = store().clear();
+  // The delete has not resolved: browse mode is still on.
+  expect(store().browsing).toBe(true);
+  finish();
+  await clearing;
+  expect(store().browsing).toBe(false);
+});
+
+it('a cold start after clear reads off', async () => {
+  store().choose();
+  await store().clear();
+  useBrowseChoice.setState({ browsing: null });
+  await store().load();
+  expect(store().browsing).toBe(false);
+});
+
+it('clear still turns browsing off when the delete fails', async () => {
+  store().choose();
+  jest.spyOn(mockKv, 'delete').mockRejectedValue(new Error('disk'));
+  await store().clear();
   expect(store().browsing).toBe(false);
 });
