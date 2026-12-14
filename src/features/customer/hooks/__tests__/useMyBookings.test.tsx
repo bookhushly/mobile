@@ -105,6 +105,7 @@ async function run() {
   });
   return {
     result: hook.result,
+    qc,
     done: async () => {
       await hook.unmount();
       qc.clear();
@@ -675,6 +676,89 @@ describe('/api/bookings/mine on top of the database read', () => {
     });
     expect(result.current.bookings?.upcoming.map((b) => b.id)).toContain('b9');
     await done();
+  });
+
+  describe('how long a failed /mine may be carried forward', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const failed503 = { ok: false as const, error: { kind: 'unavailable' as const, status: 503 } };
+    async function loadedThenFailed(afterMs: number) {
+      db.events.mockResolvedValue(ok([ev({ tickets: [{ ...t1, holder_id: USER }] })]));
+      mockMine.mockResolvedValue(
+        mineWith([
+          { ...t1, holder: 'me', print_url: KEYED, pending_to: 'p@x.com', shared_to: 's@x.com' },
+        ]),
+      );
+      const h = await run();
+      mockNow += afterMs;
+      mockMine.mockResolvedValue(failed503);
+      await act(async () => {
+        await h.result.current.refetch();
+      });
+      await waitFor(() => {
+        expect(mockMine).toHaveBeenCalledTimes(2);
+      });
+      return h;
+    }
+
+    it('within 24 hours of the last good /mine, it is carried', async () => {
+      const { result, done } = await loadedThenFailed(DAY - 1000);
+      expect(result.current.rows?.received).toHaveLength(1);
+      expect(result.current.rows?.events[0]?.tickets?.[0]).toMatchObject({
+        print_url: KEYED,
+        pending_to: 'p@x.com',
+        shared_to: 's@x.com',
+      });
+      await done();
+    });
+
+    it('after 24 hours, received is unknown and sends are dropped', async () => {
+      const { result, done } = await loadedThenFailed(DAY + 1000);
+      await waitFor(() => {
+        expect(result.current.rows?.received).toBeUndefined();
+      });
+      expect(result.current.rows?.events[0]?.tickets?.[0]).toMatchObject({
+        holder: 'me',
+        pending_to: null,
+        shared_to: null,
+      });
+      await done();
+    });
+
+    it('a carried send the outgoing list shows declined is dropped', async () => {
+      db.events.mockResolvedValue(ok([ev({ tickets: [{ ...t1, holder_id: USER }] })]));
+      mockMine.mockResolvedValue(mineWith([{ ...t1, holder: 'me', pending_to: 'p@x.com' }]));
+      const h = await run();
+      h.qc.setQueryData(customerKeys.shares(USER, 'outgoing'), [
+        { id: 's1', ticketId: 't1', status: 'declined', toEmail: 'p@x.com' },
+      ]);
+      mockMine.mockResolvedValue(failed503);
+      await act(async () => {
+        await h.result.current.refetch();
+      });
+      await waitFor(() => {
+        expect(mockMine).toHaveBeenCalledTimes(2);
+      });
+      expect(h.result.current.rows?.events[0]?.tickets?.[0]?.pending_to).toBeNull();
+      await h.done();
+    });
+
+    it('a carried send the outgoing list still shows pending is kept', async () => {
+      db.events.mockResolvedValue(ok([ev({ tickets: [{ ...t1, holder_id: USER }] })]));
+      mockMine.mockResolvedValue(mineWith([{ ...t1, holder: 'me', pending_to: 'p@x.com' }]));
+      const h = await run();
+      h.qc.setQueryData(customerKeys.shares(USER, 'outgoing'), [
+        { id: 's1', ticketId: 't1', status: 'pending', toEmail: 'p@x.com' },
+      ]);
+      mockMine.mockResolvedValue(failed503);
+      await act(async () => {
+        await h.result.current.refetch();
+      });
+      await waitFor(() => {
+        expect(mockMine).toHaveBeenCalledTimes(2);
+      });
+      expect(h.result.current.rows?.events[0]?.tickets?.[0]?.pending_to).toBe('p@x.com');
+      await h.done();
+    });
   });
 
   it('a failed /mine refetch: the database holder still decides (a given-away ticket)', async () => {

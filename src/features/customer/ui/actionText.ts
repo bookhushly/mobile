@@ -150,6 +150,9 @@ export function sendReviewTitle(email: string): string {
   return `Send this ticket to ${email}?`;
 }
 
+/** A send found ended without the friend taking it (declined, cancelled or expired). */
+export const SEND_NOT_TAKEN = 'This send wasn’t taken, so the ticket is still yours.';
+
 /** After a send: the ticket is still mine until they accept. */
 export function sentWaitingTitle(email: string): string {
   return `Sent — waiting for ${email === '' ? 'your friend' : email} to accept`;

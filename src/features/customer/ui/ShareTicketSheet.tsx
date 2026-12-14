@@ -5,10 +5,12 @@ import type { ShareDone } from '@/features/customer/hooks/useTicketShares';
 import { ActionDone } from '@/features/customer/ui/ActionDone';
 import { checkEmail } from '@/features/customer/ui/actionInput';
 import {
+  SEND_NOT_TAKEN,
   SEND_TO_FRIEND,
   SHARE_UNSURE,
   SHARING_CLOSED,
   sendReviewTitle,
+  sentLine,
   sentWaitingTitle,
   shareNotice,
   type Notice,
@@ -80,10 +82,37 @@ export function ShareTicketSheet(p: Props) {
 
   let body: ReactNode;
   let footer: ReactNode;
-  if (state.kind === 'done') {
+  if (state.kind === 'done' && state.value.ended === 'notTaken') {
+    // The send ended without the friend taking it (declined, cancelled, expired): never "waiting".
     body = (
+      <Stack gap="s4">
+        <Text variant="titleLg" accessibilityRole="header" accessibilityLiveRegion="polite">
+          Not sent
+        </Text>
+        <Banner tone="neutral" message={SEND_NOT_TAKEN} testID="share-notice" />
+      </Stack>
+    );
+    footer = (
+      <Stack gap="s3">
+        <Button
+          label="Send again"
+          onPress={() => {
+            const to = state.value.toEmail;
+            p.onReset();
+            setEmail(to === '' ? null : to);
+          }}
+        />
+        <Button variant="secondary" label="Done" onPress={close} />
+      </Stack>
+    );
+  } else if (state.kind === 'done') {
+    const accepted = state.value.ended === 'accepted';
+    const to = state.value.toEmail || (sentTo ?? '');
+    body = accepted ? (
+      <ActionDone title={sentLine(to)} message="They accepted it, so the ticket is now theirs." />
+    ) : (
       <ActionDone
-        title={sentWaitingTitle(state.value.toEmail || (sentTo ?? ''))}
+        title={sentWaitingTitle(to)}
         message="The ticket stays yours until they accept. You can cancel the send until then."
       />
     );

@@ -82,4 +82,33 @@ describe('ShareTicketSheet', () => {
     await render(sheet({ kind: 'done', value: { toEmail: '' } }));
     expect(screen.getByText('Sent — waiting for your friend to accept')).toBeTruthy();
   });
+
+  it('a send that was accepted reads as sent, never as waiting', async () => {
+    await render(
+      sheet({ kind: 'done', value: { toEmail: 'friend@example.com', ended: 'accepted' } }),
+    );
+    expect(screen.getByText('Sent to friend@example.com')).toBeTruthy();
+    expect(screen.queryByText(/waiting/i)).toBeNull();
+  });
+
+  it('a send that was not taken says the ticket is still theirs and offers Send again', async () => {
+    await render(
+      sheet({ kind: 'done', value: { toEmail: 'friend@example.com', ended: 'notTaken' } }),
+    );
+    expect(screen.getByText(/still yours/)).toBeTruthy();
+    expect(screen.queryByText(/waiting/i)).toBeNull();
+    expect(screen.getByText('Send again')).toBeTruthy();
+  });
+
+  it('Send again goes back to the review of the same address', async () => {
+    const onReset = jest.fn();
+    await render(
+      sheet(
+        { kind: 'done', value: { toEmail: 'friend@example.com', ended: 'notTaken' } },
+        { onReset },
+      ),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Send again' }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
 });

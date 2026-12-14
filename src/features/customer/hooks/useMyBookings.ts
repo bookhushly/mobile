@@ -36,6 +36,7 @@ import type {
   MineBookings,
   ReceivedGroup,
 } from '@/features/customer/schemas/bookings';
+import type { TicketShare } from '@/features/customer/schemas/ticketShares';
 import { api, clock } from '@/shared/api/instance';
 import { daysBetween, lagosToday, type IsoDate } from '@/shared/lib/lagosDay';
 import { supabase } from '@/shared/supabase/client';
@@ -49,7 +50,12 @@ export type BookingRows = {
    * when unknown (`/mine` failed with nothing read before): never read that as "none".
    */
   received?: ReceivedGroup[];
+  /** When `/mine` last answered (server clock, ms): what is carried forward is only trusted for a day. */
+  mineAt?: number;
 };
+/** A failed `/mine` is covered by its last answer for this long; past it, that answer is unknown. */
+export const CARRY_MS = 24 * 60 * 60 * 1000;
+
 export type BookingLists = { today: MyBooking[]; upcoming: MyBooking[]; past: MyBooking[] };
 
 export function mapBookings(rows: BookingRows, today: IsoDate): MyBooking[] {
@@ -92,6 +98,20 @@ export function mergeMine(
           pending_to: dbHolder && (stale || holder === 'other') ? null : (m?.pending_to ?? null),
         };
       }) ?? null,
+  }));
+}
+
+// A carried "waiting for" is only kept while my outgoing list (when I have it) still has that
+// ticket's send pending: a declined, cancelled or accepted one is not waiting any more.
+function stillPending(
+  events: EventBookingRow[],
+  outgoing: readonly TicketShare[] | undefined,
+): EventBookingRow[] {
+  if (outgoing === undefined) return events;
+  const waiting = new Set(outgoing.filter((s) => s.status === 'pending').map((s) => s.ticketId));
+  return events.map((e) => ({
+    ...e,
+    tickets: e.tickets?.map((t) => (waiting.has(t.id) ? t : { ...t, pending_to: null })) ?? null,
   }));
 }
 
@@ -159,6 +179,7 @@ async function loadAll(
   userId: string,
   signal: AbortSignal | undefined,
   previous: BookingRows | undefined,
+  outgoing: readonly TicketShare[] | undefined,
 ): Promise<BookingRows> {
   // Before any await: a sign-out (and its wipe) during the load must stop this save.
   const gen = wallet.generation();
@@ -172,18 +193,26 @@ async function loadAll(
   if (!events.ok) throw new CustomerLoadError(events.error);
   if (!hotels.ok) throw new CustomerLoadError(hotels.error);
   if (!apartments.ok) throw new CustomerLoadError(apartments.error);
-  // Without `/mine` (a transient failure), what it said before is carried forward: the received
-  // tickets, and the printed urls and sends of the tickets the database still says are mine (its
-  // `holder_id` decides). Nothing read before: received is unknown, never "none".
-  const received = mine !== null ? mine.received_tickets : previous?.received;
+  // Without `/mine` (a transient failure), what it said before is carried forward for up to a
+  // day: the received tickets, and the printed urls and sends of the tickets the database still
+  // says are mine (its `holder_id` decides). Past that, or with nothing read before, received is
+  // unknown (never "none") and no send is vouched for. A carried send also has to still be
+  // pending on my outgoing list, when that is known.
+  const now = clock.serverNow();
+  const carry =
+    mine === null && previous?.mineAt !== undefined && now - previous.mineAt <= CARRY_MS
+      ? previous
+      : undefined;
+  const received = mine !== null ? mine.received_tickets : carry?.received;
   const rows: BookingRows = {
     events:
       mine !== null
         ? mergeMine(events.value, mine, userId)
-        : mergeMine(events.value, previous ?? null, userId, true),
+        : stillPending(mergeMine(events.value, carry ?? null, userId, true), outgoing),
     hotels: hotels.value,
     apartments: apartments.value,
     ...(received === undefined ? {} : { received }),
+    ...(mine !== null ? { mineAt: now } : carry === undefined ? {} : { mineAt: carry.mineAt }),
   };
   // Fire-and-forget: a wallet that can't be written only costs the offline copy. Always saved,
   // so a ticket given away never keeps its QR offline; without `/mine` the saved copy's received
@@ -289,7 +318,12 @@ export function useMyBookings(userId: string): {
   const q = useQuery({
     queryKey: customerKeys.bookings(userId),
     queryFn: ({ signal }) =>
-      loadAll(userId, signal, qc.getQueryData<BookingRows>(customerKeys.bookings(userId))),
+      loadAll(
+        userId,
+        signal,
+        qc.getQueryData<BookingRows>(customerKeys.bookings(userId)),
+        qc.getQueryData<TicketShare[]>(customerKeys.shares(userId, 'outgoing')),
+      ),
     refetchOnWindowFocus: true,
     enabled: !signedOut,
   });

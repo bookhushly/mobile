@@ -57,7 +57,11 @@ export function useSharingAvailable(userId: string): boolean {
   return q.data !== undefined;
 }
 
-export type ShareDone = { toEmail: string };
+/**
+ * `ended`: a lost send found already answered (the re-read), so it is not "waiting": `accepted`
+ * (the friend has it) or `notTaken` (declined, cancelled or expired: the ticket is still mine).
+ */
+export type ShareDone = { toEmail: string; ended?: 'accepted' | 'notTaken' };
 
 /** The server clock estimate is good to about a second (the `Date` header): a small margin. */
 const CLOCK_GRACE_MS = 5_000;
@@ -124,7 +128,14 @@ export function useShareTicket(
               : mine.find((s) => createdMs(s) >= (sent.serverSentAt ?? 0) - CLOCK_GRACE_MS);
           const landed = pending ?? since;
           if (landed !== undefined) {
-            o = { kind: 'done', value: { toEmail: landed.toEmail ?? sent?.email ?? '' } };
+            const toEmail = landed.toEmail ?? sent?.email ?? '';
+            o = {
+              kind: 'done',
+              value:
+                landed.status === 'pending'
+                  ? { toEmail }
+                  : { toEmail, ended: landed.status === 'accepted' ? 'accepted' : 'notTaken' },
+            };
           } else if (sent !== null && !mayStillLand(sent, Date.now())) {
             // Nothing pending, and the answer can no longer land: it wasn't sent.
             o = { kind: 'notDone' };
@@ -132,7 +143,10 @@ export function useShareTicket(
         }
       }
       if (o.kind !== 'uncertain') unsettled.clear(userId, KIND, ticketId);
-      if (o.kind === 'done') followShare(qc, userId, ticketId, o.value.toEmail);
+      // Only a send still waiting is "Waiting for": an ended one patches nothing, just re-reads.
+      if (o.kind === 'done') {
+        followShare(qc, userId, ticketId, o.value.ended === undefined ? o.value.toEmail : null);
+      }
       // The switch went off, or a pending send exists already: the list is stale either way.
       if (o.kind === 'refused' && (o.reason === 'pendingExists' || o.reason === 'tooManyPending')) {
         void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });

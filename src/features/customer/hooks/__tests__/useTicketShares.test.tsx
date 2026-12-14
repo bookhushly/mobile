@@ -205,9 +205,14 @@ describe('lost answers (D)', () => {
       expect(r.current.state.kind).toBe('notDone');
     });
 
-    it.each(['accepted', 'declined', 'cancelled', 'expired'] as const)(
-      'a lost send already %s before Check again is done',
-      async (status) => {
+    it.each([
+      ['accepted', 'accepted'],
+      ['declined', 'notTaken'],
+      ['cancelled', 'notTaken'],
+      ['expired', 'notTaken'],
+    ] as const)(
+      'a lost send already %s before Check again is done as %s',
+      async (status, ended) => {
         shareMock.mockResolvedValue(LOST);
         listMock.mockResolvedValue(ok([]));
         const r = await hookOf(() => useShareTicket(USER, 't1'));
@@ -223,7 +228,51 @@ describe('lost answers (D)', () => {
         await act(async () => {
           await r.current.recheck();
         });
-        expect(r.current.state).toEqual({ kind: 'done', value: { toEmail: 'p@x.com' } });
+        expect(r.current.state).toEqual({ kind: 'done', value: { toEmail: 'p@x.com', ended } });
+      },
+    );
+
+    // The cached list and the details derive "Waiting for": only a send still waiting may set it.
+    async function cachedAfterLostSend(status: TicketShare['status']) {
+      const qc = seeded(null);
+      shareMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(ok([]));
+      const { result } = await renderHook(() => useShareTicket(USER, 't1'), {
+        wrapper: wrapper(qc),
+      });
+      await act(async () => {
+        await result.current.send('p@x.com');
+      });
+      listMock.mockResolvedValue(
+        ok([
+          share({ status, createdAt: serverIso(SENT + 500), decidedAt: serverIso(SENT + 9000) }),
+        ]),
+      );
+      now = SENT + 60_000;
+      await act(async () => {
+        await result.current.recheck();
+      });
+      const list = qc.getQueryData<{ events: EventBookingRow[] }>(customerKeys.bookings(USER));
+      const details = qc.getQueryData<{ row: EventBookingRow | null }>(
+        customerKeys.booking(USER, 'event', 'e1'),
+      );
+      return {
+        list: list?.events[0]?.tickets?.[0]?.pending_to,
+        details: details?.row?.tickets?.[0]?.pending_to,
+      };
+    }
+
+    it('a lost send still pending patches "waiting for" into the list and details', async () => {
+      expect(await cachedAfterLostSend('pending')).toEqual({
+        list: 'p@x.com',
+        details: 'p@x.com',
+      });
+    });
+
+    it.each(['accepted', 'declined'] as const)(
+      'a lost send already %s patches no "waiting for"',
+      async (status) => {
+        expect(await cachedAfterLostSend(status)).toEqual({ list: null, details: null });
       },
     );
 
