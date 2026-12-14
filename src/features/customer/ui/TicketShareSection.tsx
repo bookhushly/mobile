@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { canSendTicket, ticketsOf, type TicketView } from '@/features/customer/domain/tickets';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
@@ -19,7 +19,7 @@ import { eventWhen } from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { clock } from '@/shared/api/instance';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import { Banner, Stack } from '@/shared/ui';
+import { Banner, Button, Stack } from '@/shared/ui';
 
 type Props = {
   userId: string;
@@ -70,30 +70,36 @@ function SendSheet({
 }
 
 /**
- * One ticket's "Cancel send": mounted when the person taps it, it sends the DELETE once (the
- * hook is per ticket, like the send sheet's) and shows why when it didn't happen.
+ * One pending ticket's "Cancel send". It owns the hook (like the send sheet), so the DELETE goes
+ * out from each tap, is single-flight while it runs, and can be tried again after a failure.
  */
-function CancelSend({
-  userId,
-  ticketId,
-  onDone,
-}: {
-  userId: string;
-  ticketId: string;
-  /** The section's state setter (stable): called with null once the send is cancelled. */
-  onDone: (open: null) => void;
-}) {
-  const { state, cancel } = useCancelShare(userId, ticketId);
-  useEffect(() => {
-    // A one-shot action on mount, single-flight in the hook (a double mount is ignored).
-    void cancel().then((o) => {
-      if (o?.kind === 'done') onDone(null);
-    });
-  }, [cancel, onDone]);
-  if (state.kind === 'idle' || state.kind === 'sending' || state.kind === 'checking') return null;
-  if (state.kind === 'done') return null;
-  const n = cancelShareNotice(state);
-  return <Banner tone={n.tone} message={n.message} testID="cancel-send-notice" />;
+function CancelSend({ userId, ticket }: { userId: string; ticket: TicketView }) {
+  const { state, cancel } = useCancelShare(userId, ticket.id);
+  const working = state.kind === 'sending' || state.kind === 'checking';
+  const failed =
+    state.kind === 'idle' ||
+    state.kind === 'sending' ||
+    state.kind === 'checking' ||
+    state.kind === 'done'
+      ? null
+      : cancelShareNotice(state);
+  return (
+    <Stack gap="s2">
+      <Button
+        variant="secondary"
+        label="Cancel send"
+        accessibilityLabel={`Cancel send of Ticket ${String(ticket.index)} · ${ticket.type}`}
+        loading={working}
+        disabled={working}
+        onPress={() => {
+          void cancel();
+        }}
+      />
+      {failed === null ? null : (
+        <Banner tone={failed.tone} message={failed.message} testID="cancel-send-notice" />
+      )}
+    </Stack>
+  );
 }
 
 // C12 event tickets with "Send to a friend": the list, the one open sheet, and a cancel notice.
@@ -102,7 +108,6 @@ export function TicketShareSection({ userId, email, row, today }: Props) {
   const outgoing = useOutgoingShares(userId);
   const available = useSharingAvailable(userId);
   const [sending, setSending] = useState<TicketView | null>(null);
-  const [cancelling, setCancelling] = useState<string | null>(null);
 
   const tickets = ticketsOf(row, outgoing.data ?? []);
   const startsAt = row.listing?.event_time ?? row.listing?.event_date ?? null;
@@ -117,13 +122,8 @@ export function TicketShareSection({ userId, email, row, today }: Props) {
         today={today}
         canSend={(ticket) => canSendTicket({ ticket, available, received: false, startsAt, nowMs })}
         onSend={setSending}
-        onCancelSend={(t) => {
-          setCancelling(t.id);
-        }}
+        cancelAction={(t) => <CancelSend userId={userId} ticket={t} />}
       />
-      {cancelling !== null ? (
-        <CancelSend key={cancelling} userId={userId} ticketId={cancelling} onDone={setCancelling} />
-      ) : null}
       {sending !== null ? (
         <SendSheet
           key={sending.id}

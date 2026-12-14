@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { admittedLine, type TicketView } from '@/features/customer/domain/tickets';
@@ -16,7 +17,8 @@ type Props = {
   /** True when this ticket can be sent to a friend now (sharing on, mine, unused, before the cutoff). */
   canSend?: (t: TicketView) => boolean;
   onSend?: (t: TicketView) => void;
-  onCancelSend?: (t: TicketView) => void;
+  /** The control that takes a pending send back (it owns its own request state). */
+  cancelAction?: (t: TicketView) => ReactNode;
 };
 
 function awayLine(t: TicketView): string | null {
@@ -26,7 +28,7 @@ function awayLine(t: TicketView): string | null {
 
 // C6: one row per ticket, "Valid" or "Admitted at 7:42 pm" (the viewer's wording), with the seat.
 // A ticket on its way to a friend says so and can be taken back; a given-away one reads "Sent".
-export function TicketList({ tickets, today, canSend, onSend, onCancelSend }: Props) {
+export function TicketList({ tickets, today, canSend, onSend, cancelAction }: Props) {
   if (tickets.length === 0) return null;
   return (
     <View>
@@ -37,7 +39,7 @@ export function TicketList({ tickets, today, canSend, onSend, onCancelSend }: Pr
         const seat = t.seat === null ? undefined : `Seat ${t.seat}`;
         const away = awayLine(t);
         const send = t.away === null && canSend?.(t) === true && onSend !== undefined;
-        const cancel = t.away?.state === 'pending' && onCancelSend !== undefined;
+        const cancel = t.away?.state === 'pending' && cancelAction !== undefined;
         return (
           <ListRow
             key={t.id}
@@ -70,16 +72,7 @@ export function TicketList({ tickets, today, canSend, onSend, onCancelSend }: Pr
                       }}
                     />
                   ) : null}
-                  {cancel ? (
-                    <Button
-                      variant="secondary"
-                      label="Cancel send"
-                      accessibilityLabel="Cancel send"
-                      onPress={() => {
-                        onCancelSend(t);
-                      }}
-                    />
-                  ) : null}
+                  {cancel ? cancelAction(t) : null}
                 </Stack>
               ) : undefined
             }

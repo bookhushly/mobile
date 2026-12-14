@@ -6,6 +6,7 @@ import { unsettled } from '@/features/customer/hooks/unsettled';
 import type { TicketShare } from '@/features/customer/schemas/ticketShares';
 import { TicketList } from '@/features/customer/ui/TicketList';
 import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
+import { Button } from '@/shared/ui';
 import { err, ok } from '@/shared/lib/result';
 
 import { ev, makeQueryClient, TODAY, USER, wrapper } from '../../hooks/__tests__/customerTestUtils';
@@ -63,18 +64,18 @@ function pendingShare(): TicketShare {
 }
 
 describe('TicketList sharing rows', () => {
+  const onCancelSend = jest.fn();
   it('pending row shows Waiting for and Cancel send', async () => {
-    const onCancelSend = jest.fn();
     await render(
       <TicketList
         tickets={[view({ away: { to: 'friend@example.com', state: 'pending' } })]}
         today={TODAY}
         canSend={() => false}
-        onCancelSend={onCancelSend}
+        cancelAction={() => <Button label="Cancel send" onPress={onCancelSend} />}
       />,
     );
     expect(screen.getByText('Waiting for friend@example.com to accept')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel send' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Cancel send/ }));
     expect(onCancelSend).toHaveBeenCalledTimes(1);
   });
 
@@ -101,7 +102,7 @@ describe('TicketList sharing rows', () => {
         ]}
         today={TODAY}
         canSend={() => false}
-        onCancelSend={jest.fn()}
+        cancelAction={() => null}
       />,
     );
     expect(screen.getByText('Sent to a friend')).toBeTruthy();
@@ -206,10 +207,36 @@ describe('TicketShareSection', () => {
     cancelMock.mockResolvedValue(ok({ ok: true }));
     await section();
     listMock.mockResolvedValue(ok([]));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel send' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Cancel send/ }));
     await waitFor(() => {
       expect(cancelMock).toHaveBeenCalledWith(expect.anything(), 't1');
     });
     expect(await screen.findByRole('button', SEND)).toBeTruthy();
+  });
+
+  it('a failed cancel says try again and the next tap sends the DELETE again', async () => {
+    listMock.mockResolvedValue(ok([pendingShare()]));
+    cancelMock.mockResolvedValueOnce(err({ kind: 'unavailable', status: 503 }));
+    await section();
+    await fireEvent.press(await screen.findByRole('button', { name: /^Cancel send/ }));
+    expect(await screen.findByText('Couldn’t cancel the send — try again.')).toBeTruthy();
+    expect(cancelMock).toHaveBeenCalledTimes(1);
+    cancelMock.mockResolvedValueOnce(ok({ ok: true }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Cancel send/ }));
+    await waitFor(() => {
+      expect(cancelMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('a successful cancel refreshes the shares and the row can be sent again', async () => {
+    listMock.mockResolvedValue(ok([pendingShare()]));
+    cancelMock.mockResolvedValue(ok({ ok: true }));
+    await section();
+    const before = listMock.mock.calls.length;
+    listMock.mockResolvedValue(ok([]));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Cancel send/ }));
+    expect(await screen.findByRole('button', SEND)).toBeTruthy();
+    expect(listMock.mock.calls.length).toBeGreaterThan(before);
+    expect(screen.queryByRole('button', { name: /^Cancel send/ })).toBeNull();
   });
 });
