@@ -44,6 +44,7 @@ const REJECTED: Record<string, string> = {
   bad_timestamp: 'the phone’s time was wrong',
   booking_qr: 'booking code, not a ticket',
   forbidden: 'not assigned to this event',
+  reissued: 'the printed ticket was replaced',
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');

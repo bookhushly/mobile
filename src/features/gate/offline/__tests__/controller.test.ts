@@ -121,7 +121,7 @@ describe('offline controller', () => {
     await flush();
     await flush();
     connectivity.networkLost();
-    const o = await ctl.decide(TICKET);
+    const o = await ctl.decide(TICKET, null);
     expect(o).toMatchObject({ kind: 'admitted', offline: true });
     post.mockClear();
     connectivity.reached();
@@ -175,7 +175,7 @@ describe('offline controller', () => {
     const { ctl, status } = await setup({
       db: () => Promise.reject(new DatabaseTooNewError(3, 2)),
     });
-    await expect(ctl.decide(TICKET)).resolves.toEqual({
+    await expect(ctl.decide(TICKET, null)).resolves.toEqual({
       kind: 'couldntCheck',
       cause: 'appOutdated',
     });
@@ -207,8 +207,8 @@ describe('offline controller', () => {
       db: () =>
         ++calls === 1 ? Promise.reject(new Error('open failed')) : Promise.resolve(real.stores),
     });
-    await expect(ctl.decide(TICKET)).rejects.toThrow('open failed');
-    await expect(ctl.decide(TICKET)).resolves.toBeDefined();
+    await expect(ctl.decide(TICKET, null)).rejects.toThrow('open failed');
+    await expect(ctl.decide(TICKET, null)).resolves.toBeDefined();
     ctl.stop();
   });
 

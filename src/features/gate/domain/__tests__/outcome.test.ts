@@ -97,6 +97,7 @@ describe('classify', () => {
     [fx.forbidden, 'notAssigned', false],
     [fx.expiredCode, 'expired', true],
     [fx.staticNotAllowed, 'staticNotAllowed', true],
+    [fx.reissued, 'reissued', false],
   ])('refusal %#', (f, reason, fixable) => {
     expect(classify(fail(f), ctx)).toEqual({ kind: 'refused', reason, fixable });
   });

@@ -45,6 +45,9 @@ const GUEST = {
   checkedInAt: null,
   scannedBy: null,
   byMe: null,
+  printVersion: 1,
+  printKeyHash: null,
+
   holderName: 'Ada Obi',
   phoneMasked: null,
 };

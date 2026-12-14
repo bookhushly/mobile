@@ -29,6 +29,7 @@ const REASON: Record<RefusalReason, string> = {
   staticNotAllowed: 'Printed QR not accepted — ask for the live ticket',
   notAssigned: "You aren't assigned to this event — call the organiser",
   notInList: 'Not in offline list',
+  reissued: 'This printed ticket was replaced — ask for the current ticket',
   other: "This ticket can't be admitted",
 };
 

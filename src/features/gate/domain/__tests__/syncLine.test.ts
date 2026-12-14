@@ -18,6 +18,10 @@ describe('attentionLine', () => {
       { state: 'rejected', result: { code: 'bad_timestamp' } },
       /^Not accepted — the phone’s time was wrong$/,
     ],
+    [
+      { state: 'rejected', result: { code: 'reissued' } },
+      /^Not accepted — the printed ticket was replaced$/,
+    ],
     [{ state: 'blocked', result: null }, /^Not sent — you were removed from this event$/],
     [{ state: 'error', result: null }, /^Not sent — the server refused the request$/],
   ] as const)('%j', (item, re) => {

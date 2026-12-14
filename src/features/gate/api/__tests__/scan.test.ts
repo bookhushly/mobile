@@ -20,7 +20,7 @@ it('posts the code with a 6 s timeout and no retry flag', async () => {
   const { client, calls } = fake();
   const code = parseTicketCode('3f2b8c4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f');
   if (!code) throw new Error('fixture');
-  await submitScan(client, EVENT, code.value);
+  await submitScan(client, EVENT, code.value, null);
   expect(calls[0]?.path).toBe(`/api/events/${EVENT}/scan`);
   expect(calls[0]?.opts).toEqual(
     expect.objectContaining({
@@ -31,6 +31,19 @@ it('posts the code with a 6 s timeout and no retry flag', async () => {
   );
   expect(SCAN_TIMEOUT_MS).toBe(6_000);
   expect(calls[0]?.opts).not.toHaveProperty('idempotent');
+});
+
+it('sends the printed key when there is one', async () => {
+  const { client, calls } = fake();
+  const key = '0123456789abcdef0123456789abcdef';
+  const code = parseTicketCode(
+    `https://bookhushly.com/t/3f2b8c4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f?k=${key}`,
+  );
+  if (!code) throw new Error('fixture');
+  await submitScan(client, EVENT, code.value, code.printKey);
+  expect(calls[0]?.opts).toEqual(
+    expect.objectContaining({ body: { ticket_id: code.value, print_key: key } }),
+  );
 });
 
 it('gets the summary', async () => {

@@ -103,6 +103,57 @@ describe('scan queue', () => {
     expect(h.q.enqueue(code(1))).toBe('queued');
   });
 
+  describe('printed keys', () => {
+    const KEY_A = 'a'.repeat(32);
+    const KEY_B = 'b'.repeat(32);
+    it('an old print refused as reissued, then the current print in the cooldown, is checked', async () => {
+      const h = harness();
+      expect(h.q.enqueue(code(1), { printKey: KEY_A })).toBe('queued');
+      await h.answer(fail(fx.reissued));
+      expect(h.results[0]?.outcome).toMatchObject({ kind: 'refused', reason: 'reissued' });
+      expect(h.q.enqueue(code(1), { printKey: KEY_B })).toBe('queued');
+      expect(h.submit).toHaveBeenLastCalledWith(code(1), KEY_B);
+      await h.answer(ADMIT);
+      expect(h.results[1]?.outcome.kind).toBe('admitted');
+    });
+    it('the current print is not held back while the old one is in flight', () => {
+      const h = harness();
+      h.q.enqueue(code(1), { printKey: KEY_A });
+      expect(h.q.enqueue(code(1), { printKey: KEY_B })).toBe('queued');
+      expect(h.submit).toHaveBeenCalledTimes(2);
+    });
+    it('a bare code is one print: with or without an explicit null key', async () => {
+      const h = harness();
+      h.q.enqueue(code(1));
+      expect(h.q.enqueue(code(1), { printKey: null })).toBe('inFlight');
+      await h.answer(fail(fx.notFound));
+      expect(h.q.enqueue(code(1), { printKey: null })).toBe('cooldown');
+    });
+    it('a keyed print is not the bare print in flight', () => {
+      const h = harness();
+      h.q.enqueue(code(1));
+      expect(h.q.enqueue(code(1), { printKey: KEY_A })).toBe('queued');
+      expect(h.submit).toHaveBeenLastCalledWith(code(1), KEY_A);
+    });
+    it('the same print in the cooldown is still absorbed', async () => {
+      const h = harness();
+      h.q.enqueue(code(1), { printKey: KEY_B });
+      await h.answer(fail(fx.reissued));
+      expect(h.q.enqueue(code(1), { printKey: KEY_B })).toBe('cooldown');
+      expect(h.submit).toHaveBeenCalledTimes(1);
+    });
+    it('touch slides the cooldown of the print on screen only', async () => {
+      const h = harness();
+      h.q.enqueue(code(1), { printKey: KEY_A });
+      await h.answer(fail(fx.reissued));
+      h.advance(1500);
+      h.q.touch(code(1), KEY_A);
+      h.advance(1500);
+      expect(h.q.enqueue(code(1), { printKey: KEY_A })).toBe('cooldown');
+      expect(h.q.enqueue(code(1), { printKey: KEY_B })).toBe('queued');
+    });
+  });
+
   it('replays a settled code as already used on this phone without a request', async () => {
     const h = harness();
     h.q.enqueue(code(1));
@@ -191,7 +242,7 @@ describe('scan queue', () => {
     h.q.enqueue(code(1));
     await h.answer(fail(fx.notFound));
     h.advance(1900);
-    h.q.touch(code(1));
+    h.q.touch(code(1), null);
     h.advance(1900);
     expect(h.q.enqueue(code(1))).toBe('cooldown');
     expect(h.submit).toHaveBeenCalledTimes(1);
@@ -344,8 +395,17 @@ describe('offline fallback (Phase 2a)', () => {
     const h = harness({ fallback, maxRetries: 0 });
     h.q.enqueue(code(1));
     await h.answer(NETWORK);
-    expect(fallback).toHaveBeenCalledWith(code(1));
+    expect(fallback).toHaveBeenCalledWith(code(1), null);
     expect(h.results).toEqual([{ code: code(1), outcome: OFFLINE_ADMIT }]);
+  });
+
+  it('the printed key reaches the server and the local decision', async () => {
+    const fallback = jest.fn(() => Promise.resolve(OFFLINE_ADMIT));
+    const h = harness({ fallback, maxRetries: 0 });
+    h.q.enqueue(code(1), { printKey: 'b'.repeat(32) });
+    await h.answer(NETWORK);
+    expect(h.submit).toHaveBeenCalledWith(code(1), 'b'.repeat(32));
+    expect(fallback).toHaveBeenCalledWith(code(1), 'b'.repeat(32));
   });
 
   it('a rate limit is not a reason to decide locally', async () => {

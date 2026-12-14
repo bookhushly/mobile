@@ -11,6 +11,10 @@ export type RosterTicket = {
   checkedInAt: string | null;
   scannedBy: string | null;
   byMe: boolean | null;
+  /** The ticket's reissue count; orders roster updates, never compared with a scan. */
+  printVersion: number;
+  /** SHA-256 of the current printed key; null while the original printed QR is still valid. */
+  printKeyHash: string | null;
 };
 
 export type OfflineFacts = {
@@ -23,6 +27,8 @@ export type OfflineFacts = {
   nowMs: number;
   /** Server ms the roster was last brought up to date. */
   listUpdatedAt: number;
+  /** SHA-256 of the key in the scanned printed code (null: the code carried none). */
+  printKeyHash: string | null;
 };
 
 export type OfflineDecision =
@@ -81,6 +87,11 @@ export function decideOffline(code: TicketCode, f: OfflineFacts): OfflineDecisio
         ? { kind: 'refused', reason: 'oldFormat', fixable: false }
         : { kind: 'refused', reason: 'notInList', fixable: false, listUpdatedAt: f.listUpdatedAt },
     );
+  }
+  // A printed QR replaced when the ticket was passed on (spec "Printed QRs are reissued on accept").
+  // Live codes sign only the ticket id, so the key never applies to them. Exact match only.
+  if (!code.startsWith('BH') && t.printKeyHash !== null && f.printKeyHash !== t.printKeyHash) {
+    return outcome({ kind: 'refused', reason: 'reissued', fixable: false });
   }
   // Only confirmed admits on the server (admit_ticket); completed/pending/cancelled do not.
   if (t.bookingStatus !== 'confirmed') {

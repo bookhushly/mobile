@@ -19,6 +19,8 @@ const row = (id: string): RosterRow => ({
   holderName: null,
   phoneMasked: null,
   seat: null,
+  printVersion: 1,
+  printKeyHash: null,
 });
 const input = (ticketId: string, over: Partial<AdmissionInput> = {}): AdmissionInput => ({
   eventId: EV,
