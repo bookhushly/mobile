@@ -9,7 +9,12 @@ import {
   type BookingKind,
 } from '@/features/customer/domain/myBookings';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
-import { MINE_BOUND, walletEntryToday, type BookingRows } from '@/features/customer/hooks/useMyBookings';
+import {
+  MINE_BOUND,
+  mergeMine,
+  walletEntryToday,
+  type BookingRows,
+} from '@/features/customer/hooks/useMyBookings';
 import { fetchStamp, useLoadFailed } from '@/features/customer/hooks/loadState';
 import { useSavedWallet, useTodayAt } from '@/features/customer/hooks/useSavedWallet';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
@@ -69,6 +74,24 @@ type Found<K extends BookingKind> = {
   received: { fromName: string } | null;
 };
 
+// The database read has `holder_id` only. The list's merge (`mergeMine`) turns it into who holds
+// each ticket, taking `shared_to` / `pending_to` / `print_url` from the cached `/mine` rows.
+type Derive = {
+  [K in BookingKind]: (
+    row: BookingRowOf[K],
+    userId: string,
+    cached: BookingRows | undefined,
+  ) => BookingRowOf[K];
+};
+const derive: Derive = {
+  event: (row, userId, cached) => {
+    const known = cached?.events.filter((e) => e.id === row.id) ?? [];
+    return mergeMine([row], known.length > 0 ? { events: known } : null, userId)[0] ?? row;
+  },
+  hotel: (row) => row,
+  apartment: (row) => row,
+};
+
 const noRefetch = (): Promise<unknown> => Promise.resolve();
 
 export function useBooking<K extends BookingKind>(
@@ -93,15 +116,16 @@ export function useBooking<K extends BookingKind>(
   const fetchOne: Fetchers[K] = fetchers[kind];
   const fromList: Listed[K] = listed[kind];
   const fromReceivedIn: ReceivedIn[K] = receivedIn[kind];
+  const deriveRow: Derive[K] = derive[kind];
   // Wrapped: TanStack's placeholder typing can't resolve a bare generic row type.
   const q = useQuery<Found<K>, Error, Found<K>>({
     queryKey: customerKeys.booking(userId, kind, id),
     queryFn: async ({ signal }): Promise<Found<K>> => {
       const r = await fetchOne(userId, id);
       if (!r.ok) throw new CustomerLoadError(r.error);
-      if (r.value !== null) return { row: r.value, received: null };
-      // Not mine by RLS: maybe a friend's ticket. The list's data first, else one `/mine` read.
       let rows = qc.getQueryData<BookingRows>(customerKeys.bookings(userId));
+      if (r.value !== null) return { row: deriveRow(r.value, userId, rows), received: null };
+      // Not mine by RLS: maybe a friend's ticket. The list's data first, else one `/mine` read.
       if (rows?.received === undefined && kind === 'event') {
         const m = await fetchMyBookings(api, signal, MINE_BOUND);
         // A failed read is not "not yours" (C17); a deploy without the route has no received.

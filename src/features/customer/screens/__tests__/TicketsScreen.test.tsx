@@ -523,7 +523,15 @@ it('does not show a ticket that was given away', async () => {
     row: oneTicket({
       tickets: [
         { id: T1, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null },
-        { id: T2, ticket_type: 'VIP', ticket_index: 2, checked_in_at: null, shared_to: 'f@x.com' },
+        {
+          id: T2,
+          ticket_type: 'VIP',
+          ticket_index: 2,
+          checked_in_at: null,
+          // As `useBooking` hands it over: the database's `holder_id`, worked out to `holder`.
+          holder_id: 'friend',
+          holder: 'other',
+        },
       ],
     }),
   });

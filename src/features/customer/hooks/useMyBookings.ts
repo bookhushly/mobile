@@ -61,7 +61,7 @@ export function mapBookings(rows: BookingRows, today: IsoDate): MyBooking[] {
 // Without `/mine`, a ticket whose holder isn't me is still known to be given away.
 export function mergeMine(
   events: readonly EventBookingRow[],
-  mine: MineBookings | null,
+  mine: Pick<MineBookings, 'events'> | null,
   userId: string,
 ): EventBookingRow[] {
   const byId = new Map<string, NonNullable<EventBookingRow['tickets']>[number]>();
