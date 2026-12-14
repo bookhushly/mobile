@@ -26,7 +26,7 @@ import { serverFailed } from '@/features/customer/hooks/useBookingActions';
 import type { BookingRows } from '@/features/customer/hooks/useMyBookings';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { shareRequest, type TicketShare } from '@/features/customer/schemas/ticketShares';
-import { api } from '@/shared/api/instance';
+import { api, clock } from '@/shared/api/instance';
 import { ok } from '@/shared/lib/result';
 
 // Sending a ticket is an irreversible POST: single flight, never re-sent by the app. A lost
@@ -58,6 +58,13 @@ export function useSharingAvailable(userId: string): boolean {
 }
 
 export type ShareDone = { toEmail: string };
+
+/** The server clock estimate is good to about a second (the `Date` header): a small margin. */
+const CLOCK_GRACE_MS = 5_000;
+const createdMs = (s: TicketShare): number => {
+  const t = Date.parse(s.createdAt);
+  return Number.isFinite(t) ? t : -Infinity;
+};
 
 // The details query's data (useBooking): only its row is touched here.
 type Details = { row: EventBookingRow | null };
@@ -107,9 +114,17 @@ export function useShareTicket(
         const sent = unsettled.get(userId, KIND, ticketId);
         const r = await listShares(api, 'outgoing');
         if (r.ok) {
-          const pending = r.value.find((s) => s.ticketId === ticketId && s.status === 'pending');
-          if (pending !== undefined) {
-            o = { kind: 'done', value: { toEmail: pending.toEmail ?? sent?.email ?? '' } };
+          const mine = r.value.filter((s) => s.ticketId === ticketId);
+          const pending = mine.find((s) => s.status === 'pending');
+          // This send, whatever happened to it since (accepted or declined before "Check again"):
+          // any share of this ticket created at or after it went out.
+          const since =
+            sent?.serverSentAt === undefined
+              ? undefined
+              : mine.find((s) => createdMs(s) >= (sent.serverSentAt ?? 0) - CLOCK_GRACE_MS);
+          const landed = pending ?? since;
+          if (landed !== undefined) {
+            o = { kind: 'done', value: { toEmail: landed.toEmail ?? sent?.email ?? '' } };
           } else if (sent !== null && !mayStillLand(sent, Date.now())) {
             // Nothing pending, and the answer can no longer land: it wasn't sent.
             o = { kind: 'notDone' };
@@ -142,6 +157,7 @@ export function useShareTicket(
         unsettled.set(userId, KIND, ticketId, {
           action: 'share',
           sentAt: Date.now(),
+          serverSentAt: clock.serverNow(),
           email: body.data.email,
           answered: false,
         });
@@ -162,42 +178,88 @@ export function useShareTicket(
   return { state, send, recheck, reset };
 }
 
+// Cancelling a send is an irreversible DELETE, never re-sent by the app: a second DELETE after the
+// first landed answers `not_pending`, which would read as "already answered". A lost answer is
+// latched (under its own id, apart from the send's) and settled by re-reading my outgoing shares.
 export function useCancelShare(
   userId: string,
   ticketId: string,
 ): {
   state: ActionState<true>;
   cancel: () => Promise<ActionResult<true> | null>;
+  /** After `uncertain`: re-read my outgoing shares. Never re-sends the DELETE. */
+  recheck: () => Promise<ActionResult<true> | null>;
   reset: () => void;
 } {
   const qc = useQueryClient();
   const { state, run, reset } = useAction<true>();
-  const cancel = useCallback(
-    () =>
-      run({ kind: 'sending' }, async () => {
-        const r = await cancelShare(api, ticketId);
-        let o: ActionResult<true> = cancelShareOutcome(r.ok ? ok(true as const) : r);
-        // `not_pending`: it was answered meanwhile. Either way the list is what is true now.
-        if (o.kind === 'uncertain') {
-          const again = await listShares(api, 'outgoing');
-          if (again.ok) {
-            const still = again.value.some(
-              (s) => s.ticketId === ticketId && s.status === 'pending',
-            );
-            o = still ? { kind: 'notDone' } : { kind: 'done', value: true };
+  const latchId = `cancel:${ticketId}`;
+
+  const settle = useCallback(
+    async (first: ActionOutcome<true>): Promise<ActionResult<true>> => {
+      let o: ActionResult<true> = first;
+      const lost = o.kind === 'uncertain';
+      // `not_pending` may be my own earlier cancel that landed: the list decides.
+      const answered = o.kind === 'refused' && o.reason === 'notPending';
+      if (lost || answered) {
+        const sent = unsettled.get(userId, KIND, latchId);
+        const r = await listShares(api, 'outgoing');
+        if (r.ok) {
+          const mine = r.value
+            .filter((s) => s.ticketId === ticketId)
+            .sort((a, b) => createdMs(b) - createdMs(a));
+          const latest = mine[0];
+          if (mine.some((s) => s.status === 'pending')) {
+            // Still waiting: not cancelled, once the DELETE can no longer land.
+            if (lost && (sent === null || !mayStillLand(sent, Date.now()))) o = { kind: 'notDone' };
+          } else if (latest === undefined || latest.status === 'cancelled') {
+            o = { kind: 'done', value: true };
+          } else if (latest.status === 'expired') {
+            o = { kind: 'refused', reason: 'sharingClosed' };
+          } else {
+            // Accepted or declined meanwhile.
+            o = { kind: 'refused', reason: 'notPending' };
           }
         }
-        if (o.kind === 'done') followShare(qc, userId, ticketId, null);
-        else if (o.kind !== 'uncertain') {
-          void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
-          void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
-          void qc.invalidateQueries({ queryKey: customerKeys.bookingsOfKind(userId, KIND) });
-        }
-        return o;
-      }),
-    [run, qc, userId, ticketId],
+      }
+      if (o.kind !== 'uncertain') unsettled.clear(userId, KIND, latchId);
+      if (o.kind === 'done') followShare(qc, userId, ticketId, null);
+      else if (o.kind !== 'uncertain') {
+        // Whatever the answer, the list on screen is out of date: re-read it (no "pull to refresh").
+        void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
+        void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
+        void qc.invalidateQueries({ queryKey: customerKeys.bookingsOfKind(userId, KIND) });
+      }
+      return o;
+    },
+    [qc, userId, ticketId, latchId],
   );
-  return { state, cancel, reset };
+
+  const recheck = useCallback(
+    () => run({ kind: 'checking' }, () => settle({ kind: 'uncertain' })),
+    [run, settle],
+  );
+  const cancel = useCallback(() => {
+    // An earlier cancel's answer was lost: re-read only.
+    if (unsettled.get(userId, KIND, latchId) !== null) return recheck();
+    return run({ kind: 'sending' }, async (show) => {
+      unsettled.set(userId, KIND, latchId, {
+        action: 'cancelShare',
+        sentAt: Date.now(),
+        email: null,
+        answered: false,
+      });
+      const r = await cancelShare(api, ticketId);
+      const u = unsettled.get(userId, KIND, latchId);
+      if (u !== null && serverFailed(r)) {
+        unsettled.set(userId, KIND, latchId, { ...u, answered: true });
+      }
+      const o: ActionOutcome<true> = cancelShareOutcome(r.ok ? ok(true as const) : r);
+      if (o.kind === 'uncertain') show({ kind: 'checking' });
+      return settle(o);
+    });
+  }, [run, settle, recheck, userId, ticketId, latchId]);
+  return { state, cancel, recheck, reset };
 }
 
 /** Incoming requests are polled this often while the Bookings tab is mounted. */

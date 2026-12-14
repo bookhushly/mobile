@@ -4,22 +4,29 @@ import { customerDb } from '@/features/customer/api/customerDb';
 import {
   cancelShare,
   listShares,
+  respondShare,
   shareTicket,
 } from '@/features/customer/api/ticketSharesApi';
 import { ticketsOf } from '@/features/customer/domain/tickets';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { unsettled } from '@/features/customer/hooks/unsettled';
 import { useBooking } from '@/features/customer/hooks/useBooking';
-import { useCancelShare, useShareTicket } from '@/features/customer/hooks/useTicketShares';
+import {
+  useCancelShare,
+  useRespondShare,
+  useShareTicket,
+} from '@/features/customer/hooks/useTicketShares';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import type { TicketShare } from '@/features/customer/schemas/ticketShares';
 import { ok } from '@/shared/lib/result';
 
 import { ev, makeQueryClient, USER, wrapper } from './customerTestUtils';
 
+// The server clock runs 10 s behind the phone's: a share's created_at is in server time.
+const SKEW_MS = 10_000;
 jest.mock('@/shared/api/instance', () => ({
   api: {},
-  clock: { serverNow: () => Date.parse('2026-10-13T11:00:00Z') },
+  clock: { serverNow: () => Date.now() - 10_000 },
 }));
 jest.mock('@/features/customer/api/ticketSharesApi', () => ({
   shareTicket: jest.fn(),
@@ -40,6 +47,8 @@ jest.mock('@/features/customer/api/customerDb', () => ({
 const shareMock = jest.mocked(shareTicket);
 const cancelMock = jest.mocked(cancelShare);
 const listMock = jest.mocked(listShares);
+const respondMock = jest.mocked(respondShare);
+const LOST = { ok: false as const, error: { kind: 'network' as const } };
 
 const T1 = { id: 't1', ticket_type: 'VIP', ticket_index: 1, checked_in_at: null };
 
@@ -129,6 +138,201 @@ describe('the details screen follows a send or a cancel (B)', () => {
     expect(result.current.s.state.kind).toBe('done');
     await waitFor(() => {
       expect(awayOnDetails(result.current.b.row)).toEqual({ to: 'p@x.com', state: 'pending' });
+    });
+  });
+});
+
+describe('lost answers (D)', () => {
+  // Phone clock: the POST goes out at SENT; the latch window is 45 s.
+  const SENT = Date.parse('2026-10-13T11:00:00Z');
+  let now = SENT;
+  const serverIso = (phoneMs: number) => new Date(phoneMs - SKEW_MS).toISOString();
+  beforeEach(() => {
+    now = SENT;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  async function hookOf<T>(use: () => T) {
+    const qc = makeQueryClient();
+    const h = await renderHook(use, { wrapper: wrapper(qc) });
+    return h.result;
+  }
+
+  describe('useShareTicket', () => {
+    it('a lost send with nothing on the list yet stays unsure while it may still land', async () => {
+      shareMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(ok([]));
+      const r = await hookOf(() => useShareTicket(USER, 't1'));
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(r.current.state.kind).toBe('uncertain');
+      // Pressing Send again only re-reads: never a second POST.
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(shareMock).toHaveBeenCalledTimes(1);
+      expect(r.current.state.kind).toBe('uncertain');
+      // Past the window, still nothing: it wasn't sent.
+      now = SENT + 46_000;
+      await act(async () => {
+        await r.current.recheck();
+      });
+      expect(r.current.state.kind).toBe('notDone');
+    });
+
+    it.each(['accepted', 'declined', 'cancelled', 'expired'] as const)(
+      'a lost send already %s before Check again is done',
+      async (status) => {
+        shareMock.mockResolvedValue(LOST);
+        listMock.mockResolvedValue(ok([]));
+        const r = await hookOf(() => useShareTicket(USER, 't1'));
+        await act(async () => {
+          await r.current.send('p@x.com');
+        });
+        listMock.mockResolvedValue(
+          ok([
+            share({ status, createdAt: serverIso(SENT + 500), decidedAt: serverIso(SENT + 9000) }),
+          ]),
+        );
+        now = SENT + 60_000;
+        await act(async () => {
+          await r.current.recheck();
+        });
+        expect(r.current.state).toEqual({ kind: 'done', value: { toEmail: 'p@x.com' } });
+      },
+    );
+
+    it('an older share of the same ticket is not this send', async () => {
+      shareMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(
+        ok([share({ status: 'cancelled', createdAt: serverIso(SENT - 120_000) })]),
+      );
+      const r = await hookOf(() => useShareTicket(USER, 't1'));
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(r.current.state.kind).toBe('uncertain');
+      now = SENT + 60_000;
+      await act(async () => {
+        await r.current.recheck();
+      });
+      expect(r.current.state.kind).toBe('notDone');
+    });
+  });
+
+  describe('useRespondShare', () => {
+    it('a lost accept that landed is done', async () => {
+      respondMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(ok([share({ status: 'accepted' })]));
+      const r = await hookOf(() => useRespondShare(USER, 's1'));
+      await act(async () => {
+        await r.current.accept();
+      });
+      expect(r.current.state).toEqual({ kind: 'done', value: 'accepted' });
+    });
+
+    it('a lost answer still pending stays unsure, re-reads only, then is not done', async () => {
+      respondMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(ok([share()]));
+      const r = await hookOf(() => useRespondShare(USER, 's1'));
+      await act(async () => {
+        await r.current.decline();
+      });
+      expect(r.current.state.kind).toBe('uncertain');
+      await act(async () => {
+        await r.current.accept();
+      });
+      expect(respondMock).toHaveBeenCalledTimes(1);
+      expect(r.current.state.kind).toBe('uncertain');
+      now = SENT + 46_000;
+      await act(async () => {
+        await r.current.recheck();
+      });
+      expect(r.current.state.kind).toBe('notDone');
+    });
+
+    it('a failed re-read is never a refusal', async () => {
+      respondMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue({ ok: false, error: { kind: 'unavailable', status: 503 } });
+      const r = await hookOf(() => useRespondShare(USER, 's1'));
+      await act(async () => {
+        await r.current.accept();
+      });
+      expect(r.current.state.kind).toBe('uncertain');
+    });
+  });
+
+  describe('useCancelShare', () => {
+    it('a lost DELETE still pending never says "Couldn’t cancel" while it may land', async () => {
+      cancelMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(ok([share()]));
+      const r = await hookOf(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state.kind).toBe('uncertain');
+      // Pressing again re-reads only: never a second DELETE.
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(cancelMock).toHaveBeenCalledTimes(1);
+      expect(r.current.state.kind).toBe('uncertain');
+      now = SENT + 46_000;
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(cancelMock).toHaveBeenCalledTimes(1);
+      expect(r.current.state.kind).toBe('notDone');
+    });
+
+    it('a lost DELETE that landed is done', async () => {
+      cancelMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(ok([share({ status: 'cancelled' })]));
+      const r = await hookOf(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state).toEqual({ kind: 'done', value: true });
+    });
+
+    it('a lost DELETE whose send was answered meanwhile says so', async () => {
+      cancelMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(ok([share({ status: 'accepted' })]));
+      const r = await hookOf(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state).toEqual({ kind: 'refused', reason: 'notPending' });
+    });
+
+    it('not_pending after my own cancel landed is done, not "already answered"', async () => {
+      cancelMock.mockResolvedValue({
+        ok: false,
+        error: { kind: 'conflict', code: 'not_pending' },
+      });
+      listMock.mockResolvedValue(ok([share({ status: 'cancelled' })]));
+      const r = await hookOf(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state).toEqual({ kind: 'done', value: true });
+    });
+
+    it('not_pending on an accepted send stays "already answered"', async () => {
+      cancelMock.mockResolvedValue({
+        ok: false,
+        error: { kind: 'conflict', code: 'not_pending' },
+      });
+      listMock.mockResolvedValue(ok([share({ status: 'accepted' })]));
+      const r = await hookOf(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state).toEqual({ kind: 'refused', reason: 'notPending' });
     });
   });
 });

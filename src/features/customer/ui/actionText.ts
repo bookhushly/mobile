@@ -165,7 +165,14 @@ export function cancelShareNotice<T>(o: Failed<T>): Notice {
   return notice(
     o,
     CANCEL_SEND_UNSURE,
-    () => warning('This send has already been answered. Pull to refresh.'),
+    // The hook re-reads the list on every refusal: nothing to pull.
+    (r) => {
+      if (r === 'notPending') return warning('This send was already answered.');
+      if (r === 'forbidden') return danger('This ticket isn’t on your account.');
+      if (r === 'notFound') return warning('This send is no longer waiting to be accepted.');
+      if (r === 'sharingClosed') return warning(SHARING_CLOSED);
+      return danger('This send can’t be cancelled right now.');
+    },
     CANCEL_SEND_NOT_DONE,
   );
 }
