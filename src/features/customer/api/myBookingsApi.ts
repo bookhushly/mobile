@@ -11,10 +11,12 @@ type Requester = Pick<ApiClient, 'request'>;
 export function fetchMyBookings(
   c: Requester,
   signal?: AbortSignal,
+  bound?: { timeoutMs: number; maxRetries: number },
 ): Promise<Result<MineBookings | Fallback, ApiError>> {
   return withFallback(
     c.request('/api/bookings/mine', {
       schema: mineBody,
+      ...(bound ?? {}),
       ...(signal === undefined ? {} : { signal }),
     }),
     true,

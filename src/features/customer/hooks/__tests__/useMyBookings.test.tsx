@@ -85,7 +85,7 @@ beforeEach(() => {
   save = jest.spyOn(wallet, 'save').mockResolvedValue(undefined);
   load = jest.spyOn(wallet, 'load').mockResolvedValue(null);
   mockGen = 4;
-  mockMine.mockResolvedValue({ ok: false, error: { kind: 'network' } });
+  mockMine.mockResolvedValue(ok({ events: [], hotels: [], apartments: [], received_tickets: [] }));
   jest.spyOn(wallet, 'generation').mockImplementation(() => mockGen);
   db = {
     events: jest.spyOn(customerDb, 'events').mockResolvedValue(ok([ev()])),
@@ -525,7 +525,61 @@ describe('/api/bookings/mine on top of the database read', () => {
     await done();
   });
 
-  it('a failed /mine read changes nothing: the lists load from the database', async () => {
+  it('calls /mine with a short timeout, no retries and the query signal', async () => {
+    const { done } = await run();
+    const [client, signal, bound] = mockMine.mock.calls[0] ?? [];
+    expect(client).toBeDefined();
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(bound).toEqual({ timeoutMs: 8000, maxRetries: 0 });
+    await done();
+  });
+
+  it('a failed /mine read keeps the saved wallet: the fuller copy is not overwritten', async () => {
+    // The wallet on disk holds a keyed printed url and a received ticket; this load can't see them.
+    const KEYED = 'https://bookhushly.com/t/t1?k=0123456789abcdef0123456789abcdef';
+    load.mockResolvedValue({
+      userId: USER,
+      savedAt: NOON,
+      entries: [
+        {
+          ...entry({ kind: 'event', id: 'e1' }),
+          tickets: [
+            {
+              id: 't1',
+              index: 1,
+              total: 1,
+              type: 'Regular',
+              seat: null,
+              admittedAt: null,
+              printUrl: KEYED,
+              away: null,
+            },
+          ],
+        },
+        entry({ kind: 'event', id: 'b9' }),
+      ],
+    });
+    for (const failure of [
+      { ok: false as const, error: { kind: 'network' as const } },
+      { ok: false as const, error: { kind: 'unavailable' as const, status: 503 } },
+      { ok: false as const, error: { kind: 'rateLimited' as const } },
+      { ok: false as const, error: { kind: 'validation' as const } },
+    ]) {
+      save.mockClear();
+      mockMine.mockResolvedValue(failure);
+      const { result, done } = await run();
+      // The lists still load from the database...
+      expect(result.current.error).toBe(false);
+      expect(result.current.rows?.received).toEqual([]);
+      await new Promise((r) => setTimeout(r, 20));
+      // ...but nothing is written, so the stored wallet is exactly as it was.
+      expect(save).not.toHaveBeenCalled();
+      await done();
+    }
+  });
+
+  it('a failed /mine read still loads the lists from the database', async () => {
+    mockMine.mockResolvedValue({ ok: false, error: { kind: 'network' } });
     const { result, done } = await run();
     expect(result.current.error).toBe(false);
     expect(result.current.rows?.received).toEqual([]);

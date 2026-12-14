@@ -132,23 +132,26 @@ export function walletLists(entries: readonly WalletEntry[], today: IsoDate): Bo
 // `/api/bookings/mine` is the only read that sees received tickets, printed urls and pending
 // sends. It adds to the database read, never replaces it: any failure (or a deploy without the
 // route) is `null`, and the lists load as before.
-async function loadMine(): Promise<MineBookings | null> {
+/** It only adds to the lists, so it never holds them up: a short timeout and no retries. */
+export const MINE_BOUND = { timeoutMs: 8000, maxRetries: 0 } as const;
+
+async function loadMine(signal?: AbortSignal): Promise<MineBookings | null> {
   try {
-    const r = await fetchMyBookings(api);
+    const r = await fetchMyBookings(api, signal, MINE_BOUND);
     return r.ok && !isFallback(r.value) ? r.value : null;
   } catch {
     return null;
   }
 }
 
-async function loadAll(userId: string): Promise<BookingRows> {
+async function loadAll(userId: string, signal?: AbortSignal): Promise<BookingRows> {
   // Before any await: a sign-out (and its wipe) during the load must stop this save.
   const gen = wallet.generation();
   const [events, hotels, apartments, mine] = await Promise.all([
     customerDb.events(userId),
     customerDb.hotels(userId),
     customerDb.apartments(userId),
-    loadMine(),
+    loadMine(signal),
   ]);
   // Any failed table fails the load: a partial list would read as "you have no hotel bookings".
   if (!events.ok) throw new CustomerLoadError(events.error);
@@ -161,7 +164,9 @@ async function loadAll(userId: string): Promise<BookingRows> {
     received: mine?.received_tickets ?? [],
   };
   // Fire-and-forget: a wallet that can't be written only costs the offline copy.
-  void saveWallet(userId, rows, gen);
+  // Without /mine the rows lack received tickets and printed keys: saving them would replace a
+  // fuller wallet with a worse one, so the previous wallet stays.
+  if (mine !== null) void saveWallet(userId, rows, gen);
   return rows;
 }
 
@@ -211,7 +216,7 @@ export function useMyBookings(userId: string): {
   // C17: on focus, on foreground (TanStack's focusManager) and on pull; no interval.
   const q = useQuery({
     queryKey: customerKeys.bookings(userId),
-    queryFn: () => loadAll(userId),
+    queryFn: ({ signal }) => loadAll(userId, signal),
     refetchOnWindowFocus: true,
     enabled: !signedOut,
   });
