@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import {
   cancelShare,
@@ -236,22 +236,18 @@ export function useRespondShare(
         }
       }
       if (o.kind !== 'uncertain') unsettled.clear(userId, KIND, shareId);
+      // From here, not a component effect: it must happen even if the row has unmounted. The row
+      // is kept from the moment it starts answering, so the refetch can't take it away first.
+      if (o.kind === 'done') {
+        void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
+      }
+      if (o.kind === 'done' || o.kind === 'refused') {
+        void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'incoming') });
+      }
       return o;
     },
-    [userId, shareId],
+    [qc, userId, shareId],
   );
-
-  // After the result is on screen: the refetch drops the request from the list, and the row must
-  // already be showing its answer by then.
-  const settledKind = state.kind;
-  useEffect(() => {
-    if (settledKind === 'done') {
-      void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
-    }
-    if (settledKind === 'done' || settledKind === 'refused') {
-      void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'incoming') });
-    }
-  }, [qc, userId, settledKind]);
 
   const recheck = useCallback(
     () => run({ kind: 'checking' }, () => settle({ kind: 'uncertain' })),

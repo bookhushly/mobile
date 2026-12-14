@@ -70,12 +70,14 @@ function IncomingShareRow({
 }) {
   const r = useRespondShare(userId, share.id);
   const { state } = r;
-  const settled = state.kind === 'done' || state.kind === 'refused';
+  // Kept from the moment an answer starts, so a poll that no longer lists the request (the accept
+  // landed) can't remove the row before it shows its result.
+  const answering = state.kind !== 'idle';
   useEffect(() => {
-    if (settled) onAnswered();
-    // Once per settling; the parent's callback changes identity every render.
+    if (answering) onAnswered();
+    // Once per start; the parent's callback changes identity every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled]);
+  }, [answering]);
   const busy = state.kind === 'sending' || state.kind === 'checking';
   const unsure = state.kind === 'uncertain' || state.kind === 'checking';
   const closed = state.kind === 'refused' && state.reason === 'sharingClosed';

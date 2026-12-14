@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 
 import { listShares, respondShare } from '@/features/customer/api/ticketSharesApi';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { unsettled } from '@/features/customer/hooks/unsettled';
 import type { TicketShare } from '@/features/customer/schemas/ticketShares';
+import { useRespondShare } from '@/features/customer/hooks/useTicketShares';
 import { IncomingShares } from '@/features/customer/ui/IncomingShares';
 import { err, ok } from '@/shared/lib/result';
 
@@ -133,5 +134,49 @@ describe('IncomingShares', () => {
     expect(
       screen.getByTestId(`incoming-share-${SHARE_ID}`).props.accessibilityLabel,
     ).toBeUndefined();
+  });
+});
+
+describe('IncomingShares: an unconfirmed answer', () => {
+  it('keeps the row when a poll no longer lists it, then reaches Added to your tickets', async () => {
+    respondMock.mockResolvedValue(err({ kind: 'timeout' }));
+    await show();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Accept' }));
+    // Still pending on the first re-read: asks to check again.
+    await screen.findByRole('button', { name: 'Check again' });
+    // The accept had landed: a poll now lists nothing pending.
+    listMock.mockResolvedValue(ok([share({ status: 'accepted' })]));
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: customerKeys.shares(USER, 'incoming') });
+    });
+    expect(screen.getByText('Ada sent you a ticket for Afrobeats night')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('Added to your tickets')).toBeTruthy();
+    expect(respondMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useRespondShare: unmounted', () => {
+  it('invalidates bookings and shares when an accept lands after the row is gone', async () => {
+    let resolve: (v: Awaited<ReturnType<typeof respondShare>>) => void = () => undefined;
+    respondMock.mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    const spy = jest.spyOn(qc, 'invalidateQueries');
+    const h = await renderHook(() => useRespondShare(USER, SHARE_ID), { wrapper: wrapper(qc) });
+    let pending: Promise<unknown> = Promise.resolve();
+    await act(() => {
+      pending = h.result.current.accept();
+    });
+    await h.unmount();
+    await act(async () => {
+      resolve(ok({ status: 'accepted', ticketId: 't1', bookingId: 'e1' }));
+      await pending;
+    });
+    const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+    expect(keys).toContain(JSON.stringify(customerKeys.bookings(USER)));
+    expect(keys).toContain(JSON.stringify(customerKeys.shares(USER, 'incoming')));
   });
 });
