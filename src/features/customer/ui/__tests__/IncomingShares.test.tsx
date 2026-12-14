@@ -138,21 +138,50 @@ describe('IncomingShares', () => {
 });
 
 describe('IncomingShares: an unconfirmed answer', () => {
-  it('keeps the row when a poll no longer lists it, then reaches Added to your tickets', async () => {
-    respondMock.mockResolvedValue(err({ kind: 'timeout' }));
-    await show();
-    await fireEvent.press(await screen.findByRole('button', { name: 'Accept' }));
-    // Still pending on the first re-read: asks to check again.
-    await screen.findByRole('button', { name: 'Check again' });
-    // The accept had landed: a poll now lists nothing pending.
+  /** A poll that now reads the share as accepted: waits until the list really lost it. */
+  async function pollAccepted() {
     listMock.mockResolvedValue(ok([share({ status: 'accepted' })]));
+    const before = listMock.mock.calls.length;
     await act(async () => {
       await qc.invalidateQueries({ queryKey: customerKeys.shares(USER, 'incoming') });
     });
+    await waitFor(() => {
+      expect(listMock.mock.calls.length).toBeGreaterThan(before);
+      expect(qc.getQueryData<TicketShare[]>(customerKeys.shares(USER, 'incoming'))).toEqual([
+        expect.objectContaining({ status: 'accepted' }),
+      ]);
+    });
+  }
+
+  it('keeps an unconfirmed row when a poll no longer lists it, then reaches Added to your tickets', async () => {
+    respondMock.mockResolvedValue(err({ kind: 'timeout' }));
+    await show();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Accept' }));
+    await screen.findByRole('button', { name: 'Check again' });
+    await pollAccepted();
     expect(screen.getByText('Ada sent you a ticket for Afrobeats night')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText('Added to your tickets')).toBeTruthy();
     expect(respondMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a row whose accept is still sending when a poll no longer lists it', async () => {
+    let resolve: (v: Awaited<ReturnType<typeof respondShare>>) => void = () => undefined;
+    respondMock.mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    await show();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Accept' }));
+    await pollAccepted();
+    expect(screen.getByText('Ada sent you a ticket for Afrobeats night')).toBeTruthy();
+    await act(async () => {
+      resolve(ok({ status: 'accepted', ticketId: 't1', bookingId: 'e1' }));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Added to your tickets')).toBeTruthy();
   });
 });
 
