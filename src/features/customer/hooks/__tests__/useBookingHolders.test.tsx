@@ -125,3 +125,70 @@ it('takes shared_to, pending_to and print_url from the cached /mine rows', async
   expect(views[0]?.printUrl).toContain('?k=');
   expect(views[1]?.away).toEqual({ to: 'f@x.com', state: 'sent' });
 });
+
+// The list was cached earlier; the fresh database read says who holds each ticket now.
+async function withCache(cached: 'me' | 'other', dbHolder: string) {
+  const fresh = ev({
+    id: 'e1',
+    tickets: [
+      { id: 'a', ticket_type: 'VIP', ticket_index: 1, checked_in_at: null, holder_id: dbHolder },
+    ],
+  });
+  event().mockResolvedValue(ok(fresh));
+  const qc = makeQueryClient();
+  qc.setQueryData(customerKeys.bookings(USER), {
+    events: [
+      ev({
+        id: 'e1',
+        tickets: [
+          {
+            id: 'a',
+            ticket_type: 'VIP',
+            ticket_index: 1,
+            checked_in_at: null,
+            holder: cached,
+            holder_id: cached === 'me' ? USER : 'someone-else',
+            pending_to: cached === 'me' ? 'p@x.com' : null,
+            shared_to: cached === 'other' ? 'f@x.com' : null,
+          },
+        ],
+      }),
+    ],
+    hotels: [],
+    apartments: [],
+    received: [],
+  });
+  const { result } = await renderHook(() => useBooking(USER, 'event', 'e1'), {
+    wrapper: wrapper(qc),
+  });
+  await waitFor(() => {
+    expect(event()).toHaveBeenCalled();
+  });
+  // Settled on the fresh read, not the cached placeholder.
+  await waitFor(() => {
+    expect(result.current.row?.tickets?.[0]?.holder_id).toBe(dbHolder);
+    expect(result.current.today).toBeTruthy();
+  });
+  await waitFor(() => {
+    expect(qc.isFetching()).toBe(0);
+  });
+  return result.current.row as EventBookingRow;
+}
+
+it('the database holder wins over a stale cached pending send', async () => {
+  const row = await withCache('me', 'someone-else');
+  const views = ticketsOf(row);
+  expect(views[0]?.away?.state).toBe('sent');
+  expect(ownTickets(views)).toEqual([]);
+  const out = bookingActions(row, 'event', TODAY, NOON);
+  expect(out).not.toContain('transfer');
+  expect(out).not.toContain('cancel');
+  expect(out).not.toContain('refund');
+});
+
+it('the database holder wins over a stale cached sent ticket', async () => {
+  const row = await withCache('other', USER);
+  const views = ticketsOf(row);
+  expect(views[0]?.away).toBeNull();
+  expect(ownTickets(views)).toHaveLength(1);
+});

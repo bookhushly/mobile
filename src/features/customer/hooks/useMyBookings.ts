@@ -59,10 +59,14 @@ export function mapBookings(rows: BookingRows, today: IsoDate): MyBooking[] {
 // The database read (RLS) only has `holder_id`; `/api/bookings/mine` says who holds each ticket,
 // the printed url (with its reissue key) and where a send is pending. Merge them by ticket id.
 // Without `/mine`, a ticket whose holder isn't me is still known to be given away.
+// `dbHolder`: the rows are fresh and `mine` is an older copy (a cached list), so the database's
+// `holder_id` decides who holds each ticket and `mine` only adds the printed url and the address
+// that belongs to that holder (a stale pending send never survives an accept).
 export function mergeMine(
   events: readonly EventBookingRow[],
   mine: Pick<MineBookings, 'events'> | null,
   userId: string,
+  dbHolder = false,
 ): EventBookingRow[] {
   const byId = new Map<string, NonNullable<EventBookingRow['tickets']>[number]>();
   for (const e of mine?.events ?? []) for (const t of e.tickets ?? []) byId.set(t.id, t);
@@ -71,14 +75,16 @@ export function mergeMine(
     tickets:
       e.tickets?.map((t) => {
         const m = byId.get(t.id);
-        const holder =
-          m?.holder ?? (t.holder_id == null || t.holder_id === userId ? 'me' : 'other');
+        const fromDb = t.holder_id == null || t.holder_id === userId ? 'me' : 'other';
+        const holder = dbHolder ? fromDb : (m?.holder ?? fromDb);
+        // A cached copy's address belongs to its holder: drop the one the database has outdated.
+        const stale = dbHolder && holder !== m?.holder;
         return {
           ...t,
           holder,
-          print_url: m?.print_url ?? null,
-          shared_to: m?.shared_to ?? null,
-          pending_to: m?.pending_to ?? null,
+          print_url: stale && holder === 'other' ? null : (m?.print_url ?? null),
+          shared_to: stale && holder === 'me' ? null : (m?.shared_to ?? null),
+          pending_to: dbHolder && (stale || holder === 'other') ? null : (m?.pending_to ?? null),
         };
       }) ?? null,
   }));

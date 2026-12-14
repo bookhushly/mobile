@@ -86,7 +86,7 @@ type Derive = {
 const derive: Derive = {
   event: (row, userId, cached) => {
     const known = cached?.events.filter((e) => e.id === row.id) ?? [];
-    return mergeMine([row], known.length > 0 ? { events: known } : null, userId)[0] ?? row;
+    return mergeMine([row], known.length > 0 ? { events: known } : null, userId, true)[0] ?? row;
   },
   hotel: (row) => row,
   apartment: (row) => row,
