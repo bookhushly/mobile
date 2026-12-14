@@ -20,6 +20,8 @@ type Props = {
   refundRequested: boolean;
   reviewed: boolean;
   onOpen: (action: BookingAction) => void;
+  /** Why changes are gone (tickets sent to friends): a static line where they were. */
+  lockNote?: string | null;
 };
 
 const ROW: Record<BookingAction, { label: string; icon: LucideIcon; tone: ColorRole }> = {
@@ -35,9 +37,15 @@ const DONE: Partial<Record<BookingAction, string>> = {
 };
 
 // Spec E9: one place to act — only the available actions, Cancel last in the danger tone.
-export function ManageBooking({ actions, refundRequested, reviewed, onOpen }: Props) {
+export function ManageBooking({
+  actions,
+  refundRequested,
+  reviewed,
+  onOpen,
+  lockNote = null,
+}: Props) {
   const d = useDensity();
-  if (actions.length === 0) return null;
+  if (actions.length === 0 && lockNote === null) return null;
   const line = {
     minHeight: d.rowMin,
     flexDirection: 'row' as const,
@@ -50,6 +58,11 @@ export function ManageBooking({ actions, refundRequested, reviewed, onOpen }: Pr
   return (
     <View testID="manage-booking">
       <SectionHeader label="Manage booking" />
+      {lockNote === null ? null : (
+        <Text variant="body" tone="textSecondary" testID="manage-locked">
+          {lockNote}
+        </Text>
+      )}
       {actions.map((a) => {
         const done =
           (a === 'refund' && refundRequested) || (a === 'review' && reviewed) ? DONE[a] : null;

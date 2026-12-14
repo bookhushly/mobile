@@ -2,6 +2,7 @@ import {
   clockLabel,
   fromApartment,
   fromEvent,
+  fromReceived,
   fromHotel,
   kindWord,
   splitBookings,
@@ -365,6 +366,59 @@ describe('fromEvent', () => {
       const b = fromEvent(ev({ listing: null, booking_date: TODAY }), TODAY);
       expect(b.end).toBe(TODAY);
     });
+  });
+});
+
+describe('fromReceived', () => {
+  const T = '0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c';
+  const group = {
+    booking_id: 'b9',
+    from_name: 'Ada',
+    listing: {
+      id: 'l1',
+      title: 'Afrobeats night',
+      image: 'https://cdn.example/a.jpg',
+      location: 'Eko Hotel, Lagos',
+      event_date: '2026-10-18T00:00:00',
+      event_time: '2026-10-18T18:00:00+00:00',
+      require_dynamic_ticket: true,
+    },
+    tickets: [
+      {
+        id: T,
+        ticket_type: 'VIP',
+        ticket_index: 1,
+        checked_in_at: null,
+        seat: 'B7',
+        print_url: `https://bookhushly.com/t/${T}`,
+      },
+    ],
+  };
+
+  it('is an event booking that says who it came from', () => {
+    const b = fromReceived(group, TODAY);
+    expect(b).toMatchObject({
+      kind: 'event',
+      id: 'b9',
+      title: 'Afrobeats night',
+      start: '2026-10-18',
+      status: 'Confirmed',
+      paid: true,
+      received: { fromName: 'Ada' },
+    });
+  });
+
+  it('an ordinary event is not received', () => {
+    expect(fromEvent(ev(), TODAY).received).toBeNull();
+  });
+
+  it('carries no contact fields', () => {
+    const b = fromReceived(
+      { ...group, email: 'buyer@x.com', customer_phone: '+234' } as typeof group,
+      TODAY,
+    );
+    expect(Object.keys(b)).not.toEqual(expect.arrayContaining(['email', 'phone']));
+    expect(JSON.stringify(b)).not.toMatch(/buyer@x|\+234/);
   });
 });
 

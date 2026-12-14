@@ -15,6 +15,35 @@ describe('pushTarget (web lib/push/dispatch.js data)', () => {
       kind: 'inbox',
     });
   });
+  it('a ticket_share_received push opens Bookings on that request', () => {
+    expect(
+      pushTarget(
+        {
+          type: 'ticket_share_received',
+          ticket_share_id: UUID,
+          booking_type: 'event',
+          booking_id: UUID,
+        },
+        'customer',
+      ),
+    ).toEqual({ kind: 'ticketShare', shareId: UUID });
+  });
+  it('ticket_share_accepted and _declined open the booking', () => {
+    for (const type of ['ticket_share_accepted', 'ticket_share_declined']) {
+      expect(
+        pushTarget(
+          { type, ticket_share_id: UUID, booking_type: 'event', booking_id: UUID },
+          'customer',
+        ),
+      ).toEqual({ kind: 'booking', bookingKind: 'event', id: UUID });
+    }
+  });
+  it('ignores a ticket_share push whose id is not a UUID', () => {
+    expect(
+      pushTarget({ type: 'ticket_share_received', ticket_share_id: 'nope' }, 'customer'),
+    ).toEqual({ kind: 'inbox' });
+    expect(pushTarget({ type: 'ticket_share_received' }, 'customer')).toEqual({ kind: 'inbox' });
+  });
   it('a customer’s request push opens the request, or the one quote it names', () => {
     expect(
       pushTarget({ type: 'new_offer', requestType: 'car_rental', requestId: UUID }, 'customer'),

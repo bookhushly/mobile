@@ -2,6 +2,7 @@ import {
   bookingActions,
   cancelMoneyLine,
   reviewTarget,
+  sharesLock,
 } from '@/features/customer/domain/bookingActions';
 import type {
   ApartmentBookingRow,
@@ -430,5 +431,44 @@ describe('reviewTarget', () => {
     expect(reviewTarget(ho({ hotel: null }), 'hotel')).toBeNull();
     expect(reviewTarget(ap({ apartment: null }), 'apartment')).toBeNull();
     expect(reviewTarget(ho(), 'event')).toBeNull();
+  });
+});
+
+describe('tickets given away', () => {
+  const T = { ticket_type: 'Regular', checked_in_at: null };
+  const kept = { id: 'a', ticket_index: 1, holder: 'me' as const, ...T };
+
+  it.each([
+    ['sent', { shared_to: 'friend@example.com' }],
+    ['pending', { pending_to: 'friend@example.com' }],
+    ['held by someone else', { holder: 'other' as const }],
+  ])('hides transfer, cancel and refund when one ticket is %s', (_n, away) => {
+    const row = ev({ tickets: [kept, { id: 'b', ticket_index: 2, ...T, ...away }] });
+    const out = bookingActions(row, 'event', TODAY, NOW);
+    expect(out).not.toContain('transfer');
+    expect(out).not.toContain('cancel');
+    expect(out).not.toContain('refund');
+  });
+
+  it('keeps them when every ticket is still mine', () => {
+    const out = bookingActions(ev({ tickets: [kept] }), 'event', TODAY, NOW);
+    expect(out).toEqual(['transfer', 'refund', 'cancel']);
+  });
+
+  it('says why: pending wins over sent; nothing when every ticket is mine', () => {
+    const pending = { id: 'b', ticket_index: 2, ...T, pending_to: 'f@x.com' };
+    const sent = { id: 'c', ticket_index: 3, ...T, shared_to: 'g@x.com' };
+    expect(sharesLock(ev({ tickets: [kept, pending, sent] }), TODAY, NOW)).toBe('pending');
+    expect(sharesLock(ev({ tickets: [kept, sent] }), TODAY, NOW)).toBe('sent');
+    expect(sharesLock(ev({ tickets: [kept] }), TODAY, NOW)).toBeNull();
+  });
+
+  it('no lock line when sharing took nothing away (a past event)', () => {
+    const sent = { id: 'c', ticket_index: 3, ...T, shared_to: 'g@x.com' };
+    const past = ev({
+      tickets: [kept, sent],
+      listing: { ...listing(), event_date: '2026-10-01T00:00:00', event_time: null },
+    });
+    expect(sharesLock(past, TODAY, NOW)).toBeNull();
   });
 });

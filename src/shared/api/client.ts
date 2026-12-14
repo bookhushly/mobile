@@ -33,6 +33,8 @@ export type RequestOptions<T> = {
   idempotent?: boolean;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Overrides the client's automatic retries for this call (`0`: none). */
+  maxRetries?: number;
   /** `false`: a public route. No token is read or sent, and a 401 is never refreshed. */
   auth?: false;
   /** Extra per-request headers (e.g. `Idempotency-Key`). Never override the headers the client sets itself. */
@@ -214,7 +216,10 @@ export function createApiClient(deps: Deps) {
         failure = errorFromResponse(res.status, body, res.headers);
       }
       const autoRetry =
-        isRetryable(failure) && failure.kind !== 'rateLimited' && canRetry && attempt < maxRetries;
+        isRetryable(failure) &&
+        failure.kind !== 'rateLimited' &&
+        canRetry &&
+        attempt < (opts.maxRetries ?? maxRetries);
       if (!autoRetry) return err(failure);
       attempt += 1;
       await sleep(400 * attempt + Math.floor(random() * 200));

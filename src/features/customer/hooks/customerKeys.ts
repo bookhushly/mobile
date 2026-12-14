@@ -8,6 +8,8 @@ export const customerKeys = {
   bookings: (u: string) => ['customer', u, 'bookings'] as const,
   booking: (u: string, kind: BookingKind, id: string) =>
     ['customer', u, 'booking', kind, id] as const,
+  /** Every details query of one kind (a prefix of `booking`). */
+  bookingsOfKind: (u: string, kind: BookingKind) => ['customer', u, 'booking', kind] as const,
   notifications: (u: string) => ['customer', u, 'notifications'] as const,
   /** The bell's count (head request), apart from the list so the bell never loads 60 rows. */
   unreadCount: (u: string) => ['customer', u, 'unreadCount'] as const,
@@ -26,6 +28,9 @@ export const customerKeys = {
   claimCounts: (u: string) => ['customer', u, 'claimCounts'] as const,
   /** One event booking's live codes (`GET /api/bookings/event/{id}/codes`). Never cached. */
   liveCodes: (u: string, bookingId: string) => ['customer', u, 'liveCodes', bookingId] as const,
+  /** Ticket shares (`GET /api/tickets/shares`), sent by me or to me. */
+  shares: (u: string, direction: 'incoming' | 'outgoing') =>
+    ['customer', u, 'shares', direction] as const,
   /** Car rental requests (`/api/car-rental/requests`), the list and one with its quotes. */
   carRequests: (u: string) => ['customer', u, 'carRequests'] as const,
   carRequest: (u: string, id: string) => ['customer', u, 'carRequest', id] as const,

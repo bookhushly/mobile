@@ -66,6 +66,37 @@ describe('notificationTarget', () => {
     ).toEqual({ kind: 'tab', tab: 'bookings' });
   });
 
+  it('a ticket_share_received notification opens that request', () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    expect(
+      notificationTarget(
+        n({
+          type: 'ticket_share_received',
+          data: { ticket_share_id: id, booking_type: 'event', booking_id: 'zz' },
+        }),
+        bookings,
+      ),
+    ).toEqual({ kind: 'ticketShare', shareId: id });
+  });
+
+  it('ignores a ticket_share_received id that is not a UUID', () => {
+    expect(
+      notificationTarget(
+        n({ type: 'ticket_share_received', data: { ticket_share_id: 'x' } }),
+        bookings,
+      ),
+    ).toBeNull();
+  });
+
+  it('ticket_share_accepted opens the booking', () => {
+    expect(
+      notificationTarget(
+        n({ type: 'ticket_share_accepted', data: { booking_type: 'event', booking_id: 'e1' } }),
+        bookings,
+      ),
+    ).toEqual({ kind: 'booking', bookingKind: 'event', id: 'e1' });
+  });
+
   it('ignores a non-string bookingId', () => {
     expect(notificationTarget(n({ data: { bookingId: 7 } }), bookings)).toBeNull();
   });

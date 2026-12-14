@@ -53,7 +53,7 @@ async function reread(
 // A 5xx answer: the server was reached and failed the action (final review I2, contract K1).
 // 502 and 504 come from the edge (a function killed or timed out): its write may still land, so
 // they count as lost, not answered (re-review).
-function serverFailed<T>(r: Result<T, ApiError>): boolean {
+export function serverFailed<T>(r: Result<T, ApiError>): boolean {
   if (r.ok) return false;
   const e = r.error;
   const status = e.kind === 'unavailable' || e.kind === 'unknown' ? e.status : undefined;

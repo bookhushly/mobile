@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import type { MyBooking } from '@/features/customer/domain/myBookings';
+import { printUrl } from '@/features/customer/schemas/bookings';
+import { ownTickets, staticTicketUrl, type TicketView } from '@/features/customer/domain/tickets';
 import { daysBetween, isIsoDate, lagosToday } from '@/shared/lib/lagosDay';
 import { registerAlwaysWipe } from '@/shared/lib/signOutGuard';
 import { plainKv } from '@/shared/platform/storage';
@@ -8,14 +10,9 @@ import { secureKv } from '@/shared/platform/secureStore';
 import { createEncryptedStore } from '@/shared/supabase/encryptedStore';
 
 export type WalletEntry = MyBooking & {
-  tickets?: {
-    id: string;
-    index: number;
-    total: number;
-    type: string;
-    seat: string | null;
-    admittedAt: string | null;
-  }[];
+  // `save` drops the tickets given away. `away` is never stored (it holds an email), so a loaded
+  // ticket always has `away: null`.
+  tickets?: TicketView[];
   liveOnly?: boolean; // events
   checkInCode?: string | null; // hotels, only when showCheckInCode() is true
 };
@@ -55,14 +52,24 @@ const walletEntry = z.object({
   createdAt: nullableString,
   tickets: z
     .array(
-      z.object({
-        id: z.string(),
-        index: z.number(),
-        total: z.number(),
-        type: z.string(),
-        seat: nullableString,
-        admittedAt: nullableString,
-      }),
+      z
+        .object({
+          id: z.string(),
+          index: z.number(),
+          total: z.number(),
+          type: z.string(),
+          seat: nullableString,
+          admittedAt: nullableString,
+          // The key of a reissued ticket is in it: this store is encrypted, and it is never logged.
+          // A wallet written before printed urls existed has none, and a corrupted one is not
+          // trusted: the bare link, as it was.
+          printUrl: printUrl.optional().catch(undefined),
+        })
+        .transform((t): TicketView => ({
+          ...t,
+          printUrl: t.printUrl ?? staticTicketUrl(t.id),
+          away: null,
+        })),
     )
     .optional(),
   liveOnly: z.boolean().optional(),
@@ -114,8 +121,14 @@ export function createWallet(deps: { store: Store }) {
       const kept: WalletEntry[] = [];
       for (const e of candidates) {
         if (kept.length >= WALLET_MAX) break;
+        // A ticket now held by someone else must not keep a printed QR here (spec review focus 3).
         const capped =
-          e.tickets === undefined ? e : { ...e, tickets: e.tickets.slice(0, WALLET_MAX_TICKETS) };
+          e.tickets === undefined
+            ? e
+            : {
+                ...e,
+                tickets: ownTickets(e.tickets).slice(0, WALLET_MAX_TICKETS),
+              };
         const p = walletEntry.safeParse(capped);
         if (p.success) kept.push(p.data);
       }

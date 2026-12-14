@@ -64,6 +64,43 @@ async function confirmCancel() {
   );
 }
 
+describe('Manage booking: tickets sent to friends', () => {
+  const T = { ticket_type: 'Regular', checked_in_at: null };
+  const mine = { id: 'a', ticket_index: 1, holder: 'me' as const, ...T };
+  const PENDING =
+    'Some tickets are with friends or waiting to be accepted, so this booking can’t be changed. Cancel the send to change it.';
+  const SENT = 'Some tickets on this booking belong to friends now, so it can’t be changed.';
+
+  it('a ticket waiting to be accepted: the line says to cancel the send', async () => {
+    const r = await showActions({
+      kind: 'event',
+      row: ev({ tickets: [mine, { id: 'b', ticket_index: 2, ...T, pending_to: 'f@x.com' }] }),
+    });
+    expect(screen.getByText(PENDING)).toBeTruthy();
+    expect(screen.queryByText(SENT)).toBeNull();
+    expect(rowNames()).toEqual([]);
+    await r.unmount();
+  });
+
+  it('only accepted ones: the line says they belong to friends now', async () => {
+    const r = await showActions({
+      kind: 'event',
+      row: ev({ tickets: [mine, { id: 'b', ticket_index: 2, ...T, shared_to: 'f@x.com' }] }),
+    });
+    expect(screen.getByText(SENT)).toBeTruthy();
+    expect(screen.queryByText(PENDING)).toBeNull();
+    await r.unmount();
+  });
+
+  it('every ticket mine: no line, the actions are there', async () => {
+    const r = await showActions({ kind: 'event', row: ev({ tickets: [mine] }) });
+    expect(screen.queryByText(PENDING)).toBeNull();
+    expect(screen.queryByText(SENT)).toBeNull();
+    expect(rowNames()).toEqual(['Transfer tickets', 'Ask for a refund', 'Cancel booking']);
+    await r.unmount();
+  });
+});
+
 describe('Manage booking', () => {
   it('lists only the allowed actions, Cancel last', async () => {
     const r = await showActions({ kind: 'event', row: ev() });

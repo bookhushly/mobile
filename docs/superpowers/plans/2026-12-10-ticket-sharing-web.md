@@ -15,7 +15,7 @@
 
 ## Global constraints
 
-- **Cutoff.** The sharing cutoff is `listings.event_date - interval '2 hours'`. Sending, accepting and declining are refused after it with `sharing_closed`. A pending share past the cutoff counts as `expired`: the status is worked out when read, and stored lazily on the next write. **No cron job.**
+- **Cutoff.** The sharing cutoff is the event's start minus 2 hours, computed once in a SQL helper `ticket_sharing_cutoff(listing_id) returns timestamptz`. The start is `event_date` at `event_time` in `Africa/Lagos` when `event_time` is set, and `event_date` otherwise (check the column types first: `event_time` is `time` in one migration and `timestamptz` in the prod baseline). The mobile app computes the same start to hide Send; using `event_date` alone would close sharing at 22:00 the evening before for a date-only column. Sending, accepting and declining are refused after it with `sharing_closed`. A pending share past the cutoff counts as `expired`: the status is worked out when read, and stored lazily on the next write. **No cron job.**
 - **Recipient.** The recipient must have `users.role = 'customer'`, no row in any of `hotel_staff`, `event_scanners`, `vendor_scanners` or `vendors` (the same rule as `lib/bookings/claim.js` `claimEligibility`), and `auth.users.email_confirmed_at is not null`. Every ineligible case returns the same **404 `no_account`** as a missing account. The recipient can't be the sender (400 `self`).
 - **Sender.** The sender is the original buyer only: `event_tickets.holder_id is null and event_bookings.customer_id = caller`. A ticket someone received can't be sent on (403 `forbidden`).
 - **Eligible ticket.** The booking must be `status = 'confirmed'` and `payment_status = 'completed'`, the ticket's `checked_in_at` must be null, and it must be before the cutoff.
@@ -94,7 +94,7 @@
 
 - [ ] **Step 3: Write the migration.**
   - Every function is `security definer set search_path = public` and locks the ticket row with `select … for update`.
-  - The cutoff is checked against `listings.event_date - interval '2 hours'`, compared with `now()`.
+  - The cutoff is `ticket_sharing_cutoff(listing_id)`, compared with `now()`. Test `cutoff_uses_event_time`: an event dated today at 19:00 Lagos is still open at 16:59 and closed at 17:00.
   - `share_recipient` reads `auth.users.email_confirmed_at` through `lower(trim(email))` on both sides.
   - `respond_ticket_share` with `p_accept` checks, in order:
     1. the share exists and the caller is its recipient;

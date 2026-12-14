@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 import type { BookingKind } from '@/features/customer/domain/myBookings';
 import {
   notificationBookingId,
+  notificationShareId,
   notificationTarget,
 } from '@/features/customer/domain/notificationTarget';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
@@ -39,10 +40,18 @@ type Props = {
   onBack: () => void;
   onOpenBooking: (kind: BookingKind, id: string) => void;
   onOpenTab: (tab: 'bookings' | 'account') => void;
+  /** A friend's ticket request: Bookings, on that request. */
+  onOpenShare: (shareId: string) => void;
 };
 
 // Spec C13; Mobbin §5.
-export function NotificationsScreen({ userId, onBack, onOpenBooking, onOpenTab }: Props) {
+export function NotificationsScreen({
+  userId,
+  onBack,
+  onOpenBooking,
+  onOpenTab,
+  onOpenShare,
+}: Props) {
   const notes = useNotifications(userId);
   const my = useMyBookings(userId);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,9 +93,10 @@ export function NotificationsScreen({ userId, onBack, onOpenBooking, onOpenTab }
       notes.open(n);
     });
     const lists = my.bookings;
+
     // Bookings not loaded yet (cold open, or failed with nothing saved): a booking notification
     // can't be matched, so go to the Bookings tab rather than guess from the link (ruling).
-    if (lists === null && notificationBookingId(n) !== null) {
+    if (lists === null && notificationBookingId(n) !== null && notificationShareId(n) === null) {
       onOpenTab('bookings');
       return;
     }
@@ -94,6 +104,7 @@ export function NotificationsScreen({ userId, onBack, onOpenBooking, onOpenTab }
     const target = notificationTarget(n, mine);
     if (target === null) return;
     if (target.kind === 'booking') onOpenBooking(target.bookingKind, target.id);
+    else if (target.kind === 'ticketShare') onOpenShare(target.shareId);
     else onOpenTab(target.tab);
   };
   const markAll = () => {

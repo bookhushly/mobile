@@ -106,12 +106,14 @@ function EventBooking(p: One) {
     <EventDetails
       row={row}
       userId={userId}
+      email={p.email}
       pay={h}
       today={b.today}
       onBack={h.onBack}
       onRefresh={b.refetch}
       onShowTickets={h.onShowTickets}
-      manage={manage(p, { kind: 'event', row }, b.today)}
+      received={b.received ?? null}
+      manage={b.received ? undefined : manage(p, { kind: 'event', row }, b.today)}
     />
   ));
 }

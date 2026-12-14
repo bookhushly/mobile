@@ -2,6 +2,7 @@ import type {
   ApartmentBookingRow,
   EventBookingRow,
   HotelBookingRow,
+  ReceivedGroup,
 } from '@/features/customer/schemas/bookings';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
 import {
@@ -38,9 +39,14 @@ export type MyBooking = {
   createdAt: string | null;
   /** The listing, hotel or apartment booked, when RLS shows it ("Book again", P21). Not kept offline. */
   listingId?: string | null;
+  /** Event tickets a friend sent me; null for my own bookings. Not kept offline. */
+  received?: { fromName: string } | null;
 };
 
 /** P21: with in-app payment on, the details offer Pay now; otherwise the website. */
+/** The newest bookings of each kind the database read returns. */
+export const BOOKINGS_LIMIT = 50;
+
 const payNext = () =>
   CHECKOUT_PAYMENTS_ENABLED ? 'Finish paying to confirm' : 'Finish paying on bookhushly.com';
 const PROCESSING_NEXT = 'Payment received — your tickets are on the way';
@@ -181,6 +187,51 @@ export function fromEvent(row: EventBookingRow, today: IsoDate): MyBooking {
     imageUrl: firstUrl(l?.media_urls),
     createdAt: row.created_at,
     listingId: l?.id ?? null,
+    received: null,
+  };
+}
+
+/**
+ * One `received_tickets` group as the event booking it is read as: paid and confirmed, minus
+ * everything about the payment. Nothing of the buyer is in it.
+ */
+export function receivedAsEvent(g: ReceivedGroup): EventBookingRow {
+  const l = g.listing;
+  return {
+    id: g.booking_id,
+    status: 'confirmed',
+    payment_status: 'completed',
+    total_amount: null,
+    booking_date: l.event_date.slice(0, 10),
+    booking_time: null,
+    guests: null,
+    ticket_details: null,
+    seat_assignments: null,
+    created_at: null,
+    listing: {
+      id: l.id,
+      title: l.title,
+      location: l.location,
+      media_urls: l.image === null ? null : [l.image],
+      event_date: l.event_date,
+      event_end_date: null,
+      event_time: l.event_time,
+      require_dynamic_ticket: l.require_dynamic_ticket,
+    },
+    tickets: g.tickets,
+  };
+}
+
+/** Who sent it: the buyer's name only; empty when the server has none (the UI words it). */
+export function receivedFromName(g: ReceivedGroup): string {
+  return g.from_name?.trim() ?? '';
+}
+
+/** One `received_tickets` group as a booking; the buyer shows as their name only. */
+export function fromReceived(g: ReceivedGroup, today: IsoDate): MyBooking {
+  return {
+    ...fromEvent(receivedAsEvent(g), today),
+    received: { fromName: receivedFromName(g) },
   };
 }
 

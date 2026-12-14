@@ -157,6 +157,15 @@ describe('api client', () => {
     expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 
+  it('a per-call maxRetries of 0 turns the automatic retries off for that call', async () => {
+    const { client, fetchFn } = make([res(503, {}), res(503, {}), res(503, {})], {
+      maxRetries: 2,
+    });
+    const r = await client.request('/api/x', { schema, maxRetries: 0 });
+    expect(r).toEqual({ ok: false, error: { kind: 'unavailable', status: 503, body: {} } });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it('never auto-retries 429 and surfaces Retry-After', async () => {
     const { client, fetchFn } = make([res(429, {}, { 'retry-after': '30' })]);
     const r = await client.request('/api/x', { schema });

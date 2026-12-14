@@ -415,7 +415,18 @@ it('offline: the saved tickets with a note; an unknown live-only flag shows no s
   states = { [T1]: { kind: 'fallback' } };
   const entry: WalletEntry = {
     ...fromEvent(oneTicket(), TODAY),
-    tickets: [{ id: T1, index: 1, total: 1, type: 'VIP', seat: null, admittedAt: null }],
+    tickets: [
+      {
+        id: T1,
+        index: 1,
+        total: 1,
+        type: 'VIP',
+        seat: null,
+        admittedAt: null,
+        printUrl: `https://bookhushly.com/t/${T1}`,
+        away: null,
+      },
+    ],
   };
   loaded({ fromWallet: entry, savedAt: Date.parse('2026-10-13T09:42:00Z') });
   await show();
@@ -505,4 +516,26 @@ describe('one poll per booking (spec E2)', () => {
     await show();
     expect(mockCodes).toHaveBeenLastCalledWith(null, true);
   });
+});
+
+it('does not show a ticket that was given away', async () => {
+  loaded({
+    row: oneTicket({
+      tickets: [
+        { id: T1, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null },
+        {
+          id: T2,
+          ticket_type: 'VIP',
+          ticket_index: 2,
+          checked_in_at: null,
+          // As `useBooking` hands it over: the database's `holder_id`, worked out to `holder`.
+          holder_id: 'friend',
+          holder: 'other',
+        },
+      ],
+    }),
+  });
+  // Asking for the second page lands on the only ticket left: the given-away one has no page.
+  await show('1');
+  expect(polling()).toEqual([T1]);
 });

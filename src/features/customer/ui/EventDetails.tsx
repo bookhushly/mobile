@@ -3,18 +3,21 @@ import type { ReactNode } from 'react';
 
 import { eventWhen, packagesLine } from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
-import { canShowTickets, ticketsOf } from '@/features/customer/domain/tickets';
+import { canShowTickets } from '@/features/customer/domain/tickets';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
+import { sentByLine } from '@/features/customer/ui/actionText';
 import { DetailRows } from '@/features/customer/ui/DetailRows';
 import { openMaps } from '@/features/customer/ui/links';
-import { TicketList } from '@/features/customer/ui/TicketList';
+import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import { Banner, Button } from '@/shared/ui';
+import { Banner, Button, Text } from '@/shared/ui';
 
 type Props = {
   /** The signed-in customer (the pending-payment banner, P21). */
   userId: string;
+  /** The session email (a ticket is never sent to it). */
+  email: string;
   /** Pay now / Book again on a pending booking (P21). */
   pay: PayHandlers;
   row: EventBookingRow;
@@ -24,18 +27,22 @@ type Props = {
   /** The Manage booking section (spec E9). */
   manage?: ReactNode;
   onShowTickets: (bookingId: string) => void;
+  /** Set when a friend sent me these tickets: who from; no payment, no sending on. */
+  received?: { fromName: string } | null;
 };
 
 // C12 event: date and time, venue (→ Maps), packages, payment, tickets, Show tickets.
 export function EventDetails({
   row,
   userId,
+  email,
   pay,
   today,
   onBack,
   onRefresh,
   manage,
   onShowTickets,
+  received = null,
 }: Props) {
   const b = fromEvent(row, today);
   const tickets = canShowTickets(row);
@@ -65,6 +72,9 @@ export function EventDetails({
         ) : undefined
       }
     >
+      {received === null ? null : (
+        <Text variant="bodyStrong">{sentByLine(received.fromName)}</Text>
+      )}
       <DetailRows
         rows={[
           { label: 'Date', value: eventWhen(b.start, b.end, b.time) },
@@ -77,11 +87,23 @@ export function EventDetails({
                   openMaps(place);
                 },
               },
-          { label: 'Packages', value: packagesLine(row.ticket_details) ?? '' },
-          { label: 'Payment', value: b.paid ? 'Paid' : 'Not paid', amount: row.total_amount },
+          received === null
+            ? { label: 'Packages', value: packagesLine(row.ticket_details) ?? '' }
+            : null,
+          received === null
+            ? { label: 'Payment', value: b.paid ? 'Paid' : 'Not paid', amount: row.total_amount }
+            : null,
         ]}
       />
-      {tickets === 'show' ? <TicketList tickets={ticketsOf(row)} today={today} /> : null}
+      {tickets === 'show' ? (
+        <TicketShareSection
+          userId={userId}
+          email={email}
+          row={row}
+          today={today}
+          received={received !== null}
+        />
+      ) : null}
     </BookingFrame>
   );
 }

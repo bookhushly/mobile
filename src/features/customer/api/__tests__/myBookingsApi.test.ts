@@ -109,6 +109,7 @@ it('maps /mine rows into the RLS row shapes', async () => {
   expect(r).toEqual({
     ok: true,
     value: {
+      received_tickets: [],
       events: [
         {
           id: 'e1',
@@ -235,4 +236,130 @@ it.each([
 it('isFallback tells the fallback from rows', () => {
   expect(isFallback({ fallback: true })).toBe(true);
   expect(isFallback({ events: [], hotels: [], apartments: [] })).toBe(false);
+});
+
+describe('received tickets and sharing fields', () => {
+  const T = '0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c';
+  const KEY = '0123456789abcdef0123456789abcdef';
+  const url = `https://bookhushly.com/t/${T}?k=${KEY}`;
+  const group = {
+    booking_id: 'b9',
+    from_name: 'Ada',
+    listing: mine.events[0]?.listing,
+    tickets: [
+      {
+        id: T,
+        ticket_type: 'VIP',
+        ticket_index: 1,
+        checked_in_at: null,
+        seat: 'B7',
+        print_url: url,
+      },
+    ],
+  };
+
+  it('an older deploy without received_tickets reads as none', async () => {
+    const { client } = fakeRequester({ body: mine });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(r.value.received_tickets).toEqual([]);
+  });
+
+  it('reads holder, print_url, shared_to and pending_to on the buyer tickets', async () => {
+    const e = mine.events[0];
+    const t = { id: T, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null };
+    const body = {
+      ...mine,
+      events: [
+        {
+          ...e,
+          tickets: [
+            { ...t, holder: 'me', print_url: url, shared_to: null, pending_to: 'p@x.com' },
+            {
+              ...t,
+              id: 't2',
+              ticket_index: 2,
+              holder: 'other',
+              print_url: null,
+              shared_to: 'f@x.com',
+              pending_to: null,
+            },
+          ],
+        },
+      ],
+    };
+    const { client } = fakeRequester({ body });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(r.value.events[0]?.tickets).toEqual([
+      { ...t, holder: 'me', print_url: url, shared_to: null, pending_to: 'p@x.com' },
+      {
+        ...t,
+        id: 't2',
+        ticket_index: 2,
+        holder: 'other',
+        print_url: null,
+        shared_to: 'f@x.com',
+        pending_to: null,
+      },
+    ]);
+  });
+
+  it('reads a received group', async () => {
+    const { client } = fakeRequester({ body: { ...mine, received_tickets: [group] } });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(r.value.received_tickets).toHaveLength(1);
+    expect(r.value.received_tickets[0]).toMatchObject({
+      booking_id: 'b9',
+      from_name: 'Ada',
+      tickets: [{ id: T, seat: 'B7', print_url: url }],
+    });
+  });
+
+  it('strips any contact field a received group might carry', async () => {
+    const leaky = { ...group, email: 'buyer@x.com', phone: '+234', customer_email: 'b@x.com' };
+    const { client } = fakeRequester({ body: { ...mine, received_tickets: [leaky] } });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(JSON.stringify(r.value.received_tickets)).not.toMatch(/buyer@x|\+234|b@x\.com/);
+  });
+
+  it('a bad print_url falls back to the bare link for that ticket only', async () => {
+    const bad = {
+      ...group,
+      tickets: [
+        { ...(group.tickets[0] ?? {}), print_url: `https://evil.example/t/${T}` },
+        { ...(group.tickets[0] ?? {}), id: 'r2', ticket_index: 2 },
+      ],
+    };
+    const e = mine.events[0];
+    const buyer = { id: T, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null };
+    const body = {
+      ...mine,
+      events: [{ ...e, tickets: [{ ...buyer, holder: 'me', print_url: 'nope' }] }],
+      received_tickets: [bad],
+    };
+    const { client } = fakeRequester({ body });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(r.value.events[0]?.tickets?.[0]).toMatchObject({ holder: 'me', print_url: null });
+    expect(r.value.received_tickets[0]?.tickets.map((t) => t.print_url)).toEqual([null, url]);
+  });
+
+  it.each([
+    ['a null event_date', { ...group, listing: { ...group.listing, event_date: null } }],
+    ['a null listing', { ...group, listing: null }],
+    ['no tickets list', { ...group, tickets: null }],
+  ])('a received group with %s is dropped on its own; the rest survives', async (_, broken) => {
+    const other = { ...group, booking_id: 'b10' };
+    const { client } = fakeRequester({
+      body: { ...mine, received_tickets: [broken, other] },
+    });
+    const r = await fetchMyBookings(client);
+    if (!r.ok || 'fallback' in r.value) throw new Error('expected rows');
+    expect(r.value.events).toHaveLength(1);
+    expect(r.value.hotels).toHaveLength(1);
+    expect(r.value.received_tickets.map((g) => g.booking_id)).toEqual(['b10']);
+  });
 });

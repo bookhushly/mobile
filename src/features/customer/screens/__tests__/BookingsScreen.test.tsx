@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import type { ComponentProps } from 'react';
+import { FlatList } from 'react-native';
 
 import {
   fromApartment,
@@ -20,6 +21,18 @@ import { refreshColors } from '@/shared/ui';
 import { ap, ev, ho, TODAY } from '../../hooks/__tests__/customerTestUtils';
 
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
+// The incoming ticket requests have their own test (IncomingShares.test.tsx).
+// Here it only marks where it is (and which request it was asked to highlight).
+jest.mock('@/features/customer/ui/IncomingShares', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  return {
+    IncomingShares: ({ highlightId }: { highlightId: string | null }) =>
+      highlightId === null ? null : createElement(Text, null, `incoming:${highlightId}`),
+  };
+});
+let mockTier: 'full' | 'none' = 'full';
+jest.mock('@/shared/ui/motion', () => ({ useMotionTier: () => mockTier }));
 jest.mock('@/features/customer/hooks/useMyBookings', () => ({ useMyBookings: jest.fn() }));
 jest.mock('@/features/customer/hooks/useUnreadCount', () => ({ useUnreadCount: jest.fn() }));
 jest.mock('@/features/customer/hooks/useCarRequests', () => ({ useCarRequests: jest.fn() }));
@@ -246,7 +259,18 @@ it('saved bookings say so, and a saved ticket still shows from the Today card', 
   const b = fromEvent(tonight, TODAY);
   const entry: WalletEntry = {
     ...b,
-    tickets: [{ id: 't1', index: 1, total: 1, type: 'Regular', seat: null, admittedAt: null }],
+    tickets: [
+      {
+        id: 't1',
+        index: 1,
+        total: 1,
+        type: 'Regular',
+        seat: null,
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t1',
+        away: null,
+      },
+    ],
     liveOnly: true,
   };
   mockMy.mockReturnValue({
@@ -301,6 +325,35 @@ it('shows skeletons, then an error with Try again when nothing loaded and nothin
   expect(screen.queryByText('No bookings yet')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+it('a request named by a push shows while the bookings load or after they fail', async () => {
+  const base = {
+    rows: null,
+    saved: null,
+    bookings: null,
+    refetch: jest.fn(() => Promise.resolve()),
+  };
+  mockMy.mockReturnValue({ ...base, loading: true, error: false });
+  await render(<BookingsScreen userId="u1" {...handlers()} highlightShareId="s1" />);
+  expect(screen.getByText('incoming:s1')).toBeTruthy();
+  mockMy.mockReturnValue({ ...base, loading: false, error: true });
+  await render(<BookingsScreen userId="u1" {...handlers()} highlightShareId="s1" />);
+  expect(screen.getByText('incoming:s1')).toBeTruthy();
+  expect(screen.getByText('Couldn’t load your bookings')).toBeTruthy();
+});
+
+it.each([
+  ['full', true],
+  ['none', false],
+] as const)('scrolls to the request with motion tier %s: animated %s', async (tier, animated) => {
+  mockTier = tier;
+  const scroll = jest.spyOn(FlatList.prototype, 'scrollToOffset');
+  ready({ events: [upcoming], hotels: [], apartments: [] });
+  await render(<BookingsScreen userId="u1" {...handlers()} highlightShareId="s1" />);
+  expect(scroll).toHaveBeenCalledWith({ offset: 0, animated });
+  scroll.mockRestore();
+  mockTier = 'full';
 });
 
 it('the bell says how many are unread and opens notifications', async () => {

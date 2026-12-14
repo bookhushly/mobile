@@ -13,8 +13,13 @@ type Props = {
   subtitle?: string;
   leading?: ReactNode;
   trailing?: ReactNode;
-  /** Extra line under the subtitle (e.g. a needs-attention reason). */
+  /** Extra line under the subtitle (e.g. a needs-attention reason). Read as part of the row. */
   note?: ReactNode;
+  /**
+   * Controls (buttons) under the row, outside its accessible group: a screen reader reaches each
+   * one on its own instead of reading the row as a single element without them.
+   */
+  actions?: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
   numberOfLines?: number;
@@ -30,7 +35,19 @@ type Props = {
   testID?: string;
 };
 
-export function ListRow({
+export function ListRow(p: Props) {
+  if (p.actions === undefined) return <Row {...p} ruled />;
+  // The rule goes under the controls: row and controls read as one item on screen.
+  const rule = { borderBottomWidth: borderWidth.hairline, borderBottomColor: color.border };
+  return (
+    <View testID={p.testID} style={{ ...rule, paddingBottom: space.s3, gap: space.s1 }}>
+      <Row {...p} testID={undefined} ruled={false} />
+      {p.actions}
+    </View>
+  );
+}
+
+function Row({
   title,
   subtitle,
   leading,
@@ -43,7 +60,8 @@ export function ListRow({
   selected,
   checked,
   testID,
-}: Props) {
+  ruled,
+}: Omit<Props, 'actions'> & { ruled: boolean }) {
   const d = useDensity();
   const name =
     accessibilityLabel ?? [title, subtitle].filter((s) => s !== undefined && s !== '').join(', ');
@@ -78,8 +96,7 @@ export function ListRow({
     minHeight: d.rowMin,
     ...line,
     paddingVertical: space.s3,
-    borderBottomWidth: borderWidth.hairline,
-    borderBottomColor: color.border,
+    ...(ruled ? { borderBottomWidth: borderWidth.hairline, borderBottomColor: color.border } : {}),
   };
   if (onPress === undefined) {
     if (groupAccessibility)

@@ -54,8 +54,26 @@ const ticketed: WalletEntry = {
   ...booking(),
   liveOnly: false,
   tickets: [
-    { id: 't1', index: 1, total: 2, type: 'VIP', seat: 'A1', admittedAt: null },
-    { id: 't2', index: 2, total: 2, type: 'VIP', seat: null, admittedAt: null },
+    {
+      id: 't1',
+      index: 1,
+      total: 2,
+      type: 'VIP',
+      seat: 'A1',
+      admittedAt: null,
+      printUrl: 'https://bookhushly.com/t/t1',
+      away: null,
+    },
+    {
+      id: 't2',
+      index: 2,
+      total: 2,
+      type: 'VIP',
+      seat: null,
+      admittedAt: null,
+      printUrl: 'https://bookhushly.com/t/t2',
+      away: null,
+    },
   ],
 };
 const stay: WalletEntry = {
@@ -145,6 +163,8 @@ it('keeps at most 20 tickets per entry', async () => {
     type: 'Regular',
     seat: null,
     admittedAt: null,
+    printUrl: `https://bookhushly.com/t/t${String(i)}`,
+    away: null,
   }));
   await w.save('u1', [{ ...booking(), tickets }], NOW);
   const kept = (await w.load('u1'))?.entries[0]?.tickets ?? [];
@@ -305,4 +325,84 @@ it('the default wallet is encrypted and registered to be wiped on every sign-out
   expect(await wallet.load('u1')).not.toBeNull();
   await runAlwaysWipes();
   expect(await wallet.load('u1')).toBeNull();
+});
+
+it('wallet drops tickets held by someone else', async () => {
+  const w = createWallet({ store: store() });
+  const given: WalletEntry = {
+    ...ticketed,
+    tickets: [
+      {
+        id: 't1',
+        index: 1,
+        total: 2,
+        type: 'VIP',
+        seat: 'A1',
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t1',
+        away: { to: 'friend@x.com', state: 'sent' },
+      },
+      {
+        id: 't2',
+        index: 2,
+        total: 2,
+        type: 'VIP',
+        seat: null,
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t2',
+        away: { to: 'pal@x.com', state: 'pending' },
+      },
+    ],
+  };
+  await w.save('u1', [given], NOW);
+  const kept = (await w.load('u1'))?.entries[0]?.tickets;
+  // The sent one is gone; the pending one is still ours. The recipient's email is never stored.
+  expect(kept).toEqual([
+    {
+      id: 't2',
+      index: 2,
+      total: 2,
+      type: 'VIP',
+      seat: null,
+      admittedAt: null,
+      printUrl: 'https://bookhushly.com/t/t2',
+      away: null,
+    },
+  ]);
+});
+
+it('keeps the printed url, and reads an older wallet without one', async () => {
+  const s = store();
+  const w = createWallet({ store: s });
+  const keyed =
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef';
+  const first = ticketed.tickets?.[0];
+  if (first === undefined) throw new Error('fixture');
+  await w.save('u1', [{ ...ticketed, tickets: [{ ...first, printUrl: keyed }] }], NOW);
+  expect((await w.load('u1'))?.entries[0]?.tickets?.[0]?.printUrl).toBe(keyed);
+
+  // A wallet saved before printed urls existed: the bare url, as before.
+  const [key] = [...s.m.keys()];
+  const raw: unknown = JSON.parse(s.m.get(key ?? '') ?? '{}');
+  const old = JSON.stringify(raw).replaceAll(`,"printUrl":"${keyed}"`, '');
+  expect(old).not.toContain('printUrl');
+  s.m.set(key ?? '', old);
+  expect((await w.load('u1'))?.entries[0]?.tickets?.[0]?.printUrl).toBe(
+    'https://bookhushly.com/t/t1',
+  );
+});
+
+it('reads a corrupted printed url as the bare link for that ticket', async () => {
+  const s = store();
+  const w = createWallet({ store: s });
+  const keyed =
+    'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef';
+  const first = ticketed.tickets?.[0];
+  if (first === undefined) throw new Error('fixture');
+  await w.save('u1', [{ ...ticketed, tickets: [{ ...first, printUrl: keyed }] }], NOW);
+  const [key] = [...s.m.keys()];
+  s.m.set(key ?? '', (s.m.get(key ?? '') ?? '').replace(keyed, 'https://evil.example/t/t1'));
+  const loaded = await w.load('u1');
+  expect(loaded?.entries).toHaveLength(1);
+  expect(loaded?.entries[0]?.tickets?.[0]?.printUrl).toBe('https://bookhushly.com/t/t1');
 });

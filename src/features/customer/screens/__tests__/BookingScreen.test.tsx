@@ -1,16 +1,24 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Linking } from 'react-native';
 
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { checkoutStore, type CheckoutEntry } from '@/features/customer/offline/checkoutStore';
+import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
 import { BookingScreen } from '@/features/customer/screens/BookingScreen';
 import { refreshColors } from '@/shared/ui';
 
-import { ap, ev, ho, TODAY } from '../../hooks/__tests__/customerTestUtils';
+import {
+  ap,
+  ev,
+  ho,
+  makeQueryClient,
+  TODAY,
+  wrapper,
+} from '../../hooks/__tests__/customerTestUtils';
 
 jest.mock('@/features/customer/hooks/useBooking', () => ({ useBooking: jest.fn() }));
 jest.mock('@/shared/api/instance', () => ({
@@ -25,6 +33,10 @@ jest.mock('@/features/customer/ui/BookingActions', () => {
       createElement(Text, null, `manage ${target.kind} ${email}`),
   };
 });
+// Sharing is off on the server here: the tickets list has no send actions.
+jest.mock('@/features/customer/api/ticketSharesApi', () => ({
+  listShares: () => Promise.resolve({ ok: false, error: { kind: 'notFound' } }),
+}));
 jest.mock('expo-web-browser', () => ({
   openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })),
 }));
@@ -85,9 +97,18 @@ const h = {
   onBookAgain: jest.fn(),
 };
 async function show(kind: 'event' | 'hotel' | 'apartment') {
+  const qc = makeQueryClient();
   await render(
     <BookingScreen userId="u1" email="me@example.com" booking={{ kind, id: ID }} {...h} />,
+    { wrapper: wrapper(qc) },
   );
+  // The tickets section asks whether sharing is on: let that answer land inside act, so no
+  // assertion about Send runs before it.
+  await waitFor(() => {
+    expect(qc.getQueryState(customerKeys.shares('u1', 'outgoing'))?.status).not.toBe('pending');
+  });
+  // TanStack hands the answer to the section on a timer: let it re-render inside act.
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 }
 
 let openURL: jest.SpyInstance;
@@ -117,6 +138,8 @@ it('event: date, venue to Maps, packages, tickets and Show tickets', async () =>
   expect(screen.getByLabelText('Payment, ₦45,000, Paid')).toBeTruthy();
   expect(screen.getByLabelText('Ticket 1 · VIP, Seat A12, Valid')).toBeTruthy();
   expect(screen.getByLabelText('Ticket 2 · VIP, Admitted on Tue 20 Oct at 7:42 pm')).toBeTruthy();
+  // Sharing is off on the server (404, settled above): no send on the unused ticket.
+  expect(screen.queryByRole('button', { name: /to a friend/ })).toBeNull();
   // Spec E9: the Manage booking section replaces the 4a "use bookhushly.com" note.
   expect(screen.getByText('manage event me@example.com')).toBeTruthy();
   expect(screen.queryByText('To change or cancel, use bookhushly.com')).toBeNull();
@@ -238,7 +261,18 @@ it('a booking RLS does not return, or bad params, is not on your account', async
 it('offline, the saved copy shows with its tickets and a saved-data banner', async () => {
   const entry: WalletEntry = {
     ...fromEvent(ev({ id: ID }), TODAY),
-    tickets: [{ id: 't1', index: 1, total: 1, type: 'Regular', seat: null, admittedAt: null }],
+    tickets: [
+      {
+        id: 't1',
+        index: 1,
+        total: 1,
+        type: 'Regular',
+        seat: null,
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t1',
+        away: null,
+      },
+    ],
     liveOnly: true,
   };
   loaded({ fromWallet: entry, savedAt: Date.parse('2026-10-13T09:42:00Z') });

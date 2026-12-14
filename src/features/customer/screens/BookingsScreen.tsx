@@ -1,5 +1,5 @@
 import { CalendarClock, History, Ticket } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
 import { isPast, requestStage, type Stage } from '@/features/customer/domain/carRental/carStatus';
@@ -22,6 +22,7 @@ import { CarRequestRow } from '@/features/customer/ui/car/CarRequestRow';
 import { LogisticsRequestRow } from '@/features/customer/ui/logistics/LogisticsRequestRow';
 import { ClaimCard, claimCardKind } from '@/features/customer/ui/ClaimCard';
 import { ClaimSheet } from '@/features/customer/ui/ClaimSheet';
+import { IncomingShares } from '@/features/customer/ui/IncomingShares';
 import { mainAction } from '@/features/customer/ui/mainAction';
 import { savedAtLabel } from '@/features/customer/ui/savedAt';
 import { TodayCard } from '@/features/customer/ui/TodayCard';
@@ -37,6 +38,7 @@ import {
   Screen,
   SegmentedControl,
   SkeletonRows,
+  useMotionTier,
 } from '@/shared/ui';
 
 type Segment = 'upcoming' | 'past';
@@ -68,6 +70,8 @@ type Props = {
   onBrowse: () => void;
   /** Trip planning: the customer's trips (each groups bookings). */
   onOpenTrips: () => void;
+  /** A friend's ticket request a push or notification named: it is at the top, highlighted. */
+  highlightShareId?: string | null;
 };
 
 // Spec §3 Bookings, C3, C16, C17.
@@ -83,6 +87,7 @@ export function BookingsScreen({
   onOpenSecurityRequest,
   onBrowse,
   onOpenTrips,
+  highlightShareId = null,
 }: Props) {
   const my = useMyBookings(userId);
   // Car requests load on their own: a failure there never hides the bookings (or reads as none).
@@ -94,6 +99,13 @@ export function BookingsScreen({
   const sent = useSentNotice(userId);
   const [segment, setSegment] = useState<Segment>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
+  // The requests are the top of the list: arriving from a push brings them into view.
+  const listRef = useRef<FlatList<Row>>(null);
+  // Reduce Motion (MOTION.md §6): the jump to the top is instant.
+  const animated = useMotionTier() !== 'none';
+  useEffect(() => {
+    if (highlightShareId !== null) listRef.current?.scrollToOffset({ offset: 0, animated });
+  }, [highlightShareId, animated]);
   // Spec E4: the guest bookings card, dismissible for the session; one sheet for the flow.
   const claim = useClaim(userId);
   const [claimDismissed, setClaimDismissed] = useState(false);
@@ -136,16 +148,23 @@ export function BookingsScreen({
 
   const lists = my.bookings;
   let body: ReactNode;
-  if (lists === null && my.loading) {
-    body = <SkeletonRows count={6} />;
-  } else if (lists === null) {
-    // C17: a failed load never reads as "no bookings".
+  // A friend's request (it loads on its own): shown even while the bookings load or after they fail.
+  const incoming = <IncomingShares userId={userId} highlightId={highlightShareId} />;
+  if (lists === null) {
     body = (
-      <ErrorState
-        title="Couldn’t load your bookings"
-        message="Check your connection and try again."
-        onRetry={refresh}
-      />
+      <View style={{ gap: space.s4 }}>
+        {incoming}
+        {my.loading ? (
+          <SkeletonRows count={6} />
+        ) : (
+          // C17: a failed load never reads as "no bookings".
+          <ErrorState
+            title="Couldn’t load your bookings"
+            message="Check your connection and try again."
+            onRetry={refresh}
+          />
+        )}
+      </View>
     );
   } else {
     // C9: the saved copy holds today and upcoming only, so offline it never claims "no bookings"
@@ -220,6 +239,7 @@ export function BookingsScreen({
             testID="cars-failed"
           />
         ) : null}
+        {incoming}
         <ListRow
           title="Your trips"
           subtitle="Plan a trip and see what’s booked for it"
@@ -294,6 +314,7 @@ export function BookingsScreen({
       );
     body = (
       <FlatList
+        ref={listRef}
         data={rows}
         style={{ flex: 1 }}
         keyExtractor={(row: Row) => row.key}

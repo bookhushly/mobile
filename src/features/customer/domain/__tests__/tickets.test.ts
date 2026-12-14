@@ -2,10 +2,12 @@ import {
   admittedLine,
   canShowTickets,
   liveOnly,
+  ownTickets,
   staticTicketUrl,
   ticketMeta,
   ticketsOf,
 } from '@/features/customer/domain/tickets';
+import type { TicketShare } from '@/features/customer/schemas/ticketShares';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 
@@ -50,9 +52,29 @@ describe('ticketsOf', () => {
         type: 'Regular',
         seat: 'A1',
         admittedAt: '2026-10-18T18:42:00Z',
+        printUrl: 'https://bookhushly.com/t/t1',
+        away: null,
       },
-      { id: 't2', index: 2, total: 3, type: 'Regular', seat: null, admittedAt: null },
-      { id: 't3', index: 3, total: 3, type: 'VIP', seat: 'A3', admittedAt: null },
+      {
+        id: 't2',
+        index: 2,
+        total: 3,
+        type: 'Regular',
+        seat: null,
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t2',
+        away: null,
+      },
+      {
+        id: 't3',
+        index: 3,
+        total: 3,
+        type: 'VIP',
+        seat: 'A3',
+        admittedAt: null,
+        printUrl: 'https://bookhushly.com/t/t3',
+        away: null,
+      },
     ]);
   });
 
@@ -67,6 +89,102 @@ describe('ticketsOf', () => {
 
   it('treats an empty seat string as no seat', () => {
     expect(ticketsOf(ev({ seat_assignments: [{ seat: '' }] }))[0]?.seat).toBeNull();
+  });
+});
+
+const KEYED =
+  'https://bookhushly.com/t/0b6c8a52-7a0e-4d3f-9a55-6a1f7d1a2b3c?k=0123456789abcdef0123456789abcdef';
+
+function pendingShare(p: Partial<TicketShare> = {}): TicketShare {
+  return {
+    id: 's1',
+    ticketId: 't2',
+    bookingId: 'e1',
+    status: 'pending',
+    createdAt: '2026-10-10T10:00:00Z',
+    decidedAt: null,
+    toEmail: 'pal@x.com',
+    fromName: null,
+    ticket: { type: 'Regular', index: 2, seat: null },
+    event: {
+      id: 'l1',
+      title: 'Afrobeats night',
+      eventDate: '2026-10-18T00:00:00',
+      location: 'Lagos',
+    },
+    ...p,
+  };
+}
+
+describe('ticketsOf: sharing', () => {
+  const withTickets = (over: Record<string, Record<string, unknown>>) => {
+    const base = ev().tickets ?? [];
+    return ev({ tickets: base.map((t) => ({ ...t, ...(over[t.id] ?? {}) })) });
+  };
+  const by = (views: ReturnType<typeof ticketsOf>) =>
+    Object.fromEntries(views.map((v) => [v.id, v]));
+
+  it('marks pending and sent from the server fields', () => {
+    const v = by(
+      ticketsOf(
+        withTickets({
+          t1: { holder: 'other', shared_to: 'friend@x.com' },
+          t2: { holder: 'me', pending_to: 'pal@x.com' },
+        }),
+      ),
+    );
+    expect(v.t1?.away).toEqual({ to: 'friend@x.com', state: 'sent' });
+    expect(v.t2?.away).toEqual({ to: 'pal@x.com', state: 'pending' });
+    expect(v.t3?.away).toBeNull();
+  });
+
+  it('a ticket held by someone else is sent even when the email is unknown', () => {
+    const v = by(ticketsOf(withTickets({ t1: { holder: 'other' } })));
+    expect(v.t1?.away).toEqual({ to: '', state: 'sent' });
+  });
+
+  it('a database row takes pending from the outgoing shares, accepted ones only mark sent', () => {
+    const v = by(
+      ticketsOf(withTickets({ t1: { holder: 'other' } }), [
+        pendingShare(),
+        pendingShare({ id: 's2', ticketId: 't1', status: 'accepted', toEmail: 'friend@x.com' }),
+        pendingShare({ id: 's3', ticketId: 't3', status: 'declined' }),
+      ]),
+    );
+    expect(v.t2?.away).toEqual({ to: 'pal@x.com', state: 'pending' });
+    expect(v.t1?.away).toEqual({ to: 'friend@x.com', state: 'sent' });
+    expect(v.t3?.away).toBeNull();
+  });
+
+  it('the server fields win over the outgoing shares', () => {
+    const v = by(ticketsOf(withTickets({ t2: { pending_to: 'real@x.com' } }), [pendingShare()]));
+    expect(v.t2?.away).toEqual({ to: 'real@x.com', state: 'pending' });
+  });
+
+  it('uses print_url when present and the bare url when not', () => {
+    const v = by(ticketsOf(withTickets({ t1: { print_url: KEYED } })));
+    expect(v.t1?.printUrl).toBe(KEYED);
+    expect(v.t2?.printUrl).toBe('https://bookhushly.com/t/t2');
+  });
+
+  it('a received ticket carries its own seat', () => {
+    const v = by(ticketsOf(withTickets({ t2: { seat: 'B7' } })));
+    expect(v.t2?.seat).toBe('B7');
+  });
+});
+
+describe('ownTickets', () => {
+  it('drops sent tickets and keeps pending ones', () => {
+    const rows = ev({
+      tickets: (ev().tickets ?? []).map((t) =>
+        t.id === 't1'
+          ? { ...t, holder: 'other' as const, shared_to: 'f@x.com' }
+          : t.id === 't2'
+            ? { ...t, pending_to: 'p@x.com' }
+            : t,
+      ),
+    });
+    expect(ownTickets(ticketsOf(rows)).map((t) => t.id)).toEqual(['t2', 't3']);
   });
 });
 
@@ -140,7 +258,16 @@ describe('admittedLine (one wording for the list and the viewer)', () => {
 });
 
 describe('ticketMeta', () => {
-  const t = { id: 't', index: 2, total: 3, type: 'VIP', seat: null, admittedAt: null };
+  const t = {
+    id: 't',
+    index: 2,
+    total: 3,
+    type: 'VIP',
+    seat: null,
+    admittedAt: null,
+    printUrl: 'https://bookhushly.com/t/t',
+    away: null,
+  };
   it('leads with the holder, then the ticket, type and seat', () => {
     expect(ticketMeta(t, 'Ada Obi')).toBe('Ada Obi · Ticket 2 of 3 · VIP');
     expect(ticketMeta({ ...t, seat: 'A12' }, 'Ada Obi')).toBe(

@@ -6,12 +6,14 @@ import { registerAlwaysWipe } from '@/shared/lib/signOutGuard';
 // re-reads the booking and never posts again: a second POST after the first landed would read as
 // a refusal ("Couldn't cancel", "not on your account").
 
-export type UnsettledAction = 'cancel' | 'transfer';
+export type UnsettledAction = 'cancel' | 'transfer' | 'share' | 'respond' | 'cancelShare';
 export type Unsettled = {
   action: UnsettledAction;
   /** Phone-clock ms when the POST was sent. */
   sentAt: number;
-  /** Transfer only: the address the tickets were sent to (normalised). */
+  /** Server-clock ms when it was sent (share): compared with the server's `created_at`. */
+  serverSentAt?: number;
+  /** Transfer and share (respond: null): the address it was sent to (normalised). */
   email: string | null;
   /**
    * The server answered with a 5xx: it was reached and the action failed there (final review

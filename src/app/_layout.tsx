@@ -76,6 +76,9 @@ function openPush(t: NonNullable<PushTarget>): void {
       else router.push({ pathname: `/${base}/[id]`, params: { id: t.id } });
       return;
     }
+    case 'ticketShare':
+      router.navigate({ pathname: '/bookings', params: { share: t.shareId } });
+      return;
     case 'vendorRequest':
       router.push({ pathname: '/vendor/request/[id]', params: { id: t.id } });
       return;
