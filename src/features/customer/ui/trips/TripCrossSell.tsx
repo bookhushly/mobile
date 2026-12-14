@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { crossSell, openTrip, type CrossSellItem } from '@/features/customer/domain/trips/trips';
 import { useTrips } from '@/features/customer/hooks/useTrips';
-import { borderWidth, color, radius, space } from '@/shared/theme';
+import { space } from '@/shared/theme';
 import { Icon, IconButton, ListRow, Text } from '@/shared/ui';
 
 type Props = {
@@ -26,17 +26,9 @@ export function TripCrossSell({ userId, justBooked, onBook, onTrip }: Props) {
   const trip = trips.data === undefined ? null : openTrip(trips.data);
   const chevron = <Icon as={ChevronRight} size="sm" tone="textSecondary" />;
   return (
-    <View
-      style={{
-        borderWidth: borderWidth.hairline,
-        borderColor: color.border,
-        borderRadius: radius.r4,
-        paddingHorizontal: space.s5,
-        paddingTop: space.s4,
-        paddingBottom: space.s2,
-      }}
-      testID="trip-cross-sell"
-    >
+    // No box: the title and its ruled rows group on their own (a border round rows that draw their
+    // own rules read as a double line at the foot).
+    <View style={{ paddingTop: space.s4 }} testID="trip-cross-sell">
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s3 }}>
         <View style={{ flex: 1, gap: space.s1 }}>
           <Text variant="bodyStrong" accessibilityRole="header">

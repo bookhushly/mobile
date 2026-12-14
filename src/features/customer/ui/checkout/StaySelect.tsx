@@ -234,7 +234,7 @@ export function StaySelect({
   );
 
   return (
-    <Screen scroll header={header} footer={footer}>
+    <Screen scroll gap="section" header={header} footer={footer}>
       {lead}
       {hotel !== null ? (
         <StayRoom

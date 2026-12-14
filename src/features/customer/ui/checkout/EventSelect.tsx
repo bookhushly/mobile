@@ -205,7 +205,7 @@ export function EventSelect({
   );
 
   return (
-    <Screen scroll header={header} footer={footer}>
+    <Screen scroll gap="section" header={header} footer={footer}>
       {lead}
       <EventTickets
         lines={lines}
