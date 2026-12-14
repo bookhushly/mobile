@@ -76,7 +76,13 @@ it('transfer, cancel and refund are hidden; Send is not offered for it', async (
   const gone = ticketsOf(row)[1];
   if (gone === undefined) throw new Error('no ticket');
   expect(
-    canSendTicket({ ticket: gone, available: true, received: false, startsAt: null, nowMs: NOON }),
+    canSendTicket({
+      ticket: gone,
+      available: true,
+      received: false,
+      start: { date: null, time: null },
+      nowMs: NOON,
+    }),
   ).toBe(false);
 });
 

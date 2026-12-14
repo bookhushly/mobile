@@ -93,7 +93,8 @@ export const eventBookingRow = z.object({
       event_date: dateLike.nullable(),
       // `date` (multi-day events); same calendar-date handling as `event_date`.
       event_end_date: dateLike.nullable(),
-      // `timestamptz` instant of the start, e.g. "2026-10-18T18:00:00+00:00".
+      // The start: a Postgres `time` ("19:00:00", the ticket-sharing contract) or, on older rows,
+      // a `timestamptz` instant. `eventStartMs` reads both.
       event_time: z.string().nullable(),
       require_dynamic_ticket: z.boolean().nullable(),
     })

@@ -1,6 +1,6 @@
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import type { TicketShare } from '@/features/customer/schemas/ticketShares';
-import { lagosWhen12, type IsoDate } from '@/shared/lib/lagosDay';
+import { isIsoDate, lagosWhen12, type IsoDate } from '@/shared/lib/lagosDay';
 
 // Printed tickets encode the apex web link; the gate reads the UUID from it (never `www`).
 const TICKET_ORIGIN = 'https://bookhushly.com';
@@ -106,14 +106,40 @@ export function ticketMeta(t: TicketView, holder: string | null): string {
 /** Sending closes this long before the event starts (the server's `sharing_closed` is the authority). */
 const SHARING_CLOSES_BEFORE_MS = 2 * 3_600_000;
 
+/** The listing's start fields: `event_date` (a date or a zoneless timestamp) and `event_time`. */
+export type EventStart = { date: string | null; time: string | null };
+
 // A timestamp without a zone ("2026-10-17T00:00:00") is Lagos time (UTC+1, no DST).
 const ZONED = /(Z|[+-]\d{2}:?\d{2})$/i;
+// A Postgres `time`: "19:00:00" or "19:00".
+const CLOCK = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
 
-/** When sending closes (epoch ms): two hours before the start. NaN when the start is unreadable. */
-export function sharingCutoff(eventDate: string): number {
-  const s = eventDate.trim();
-  const start = Date.parse(s.length > 10 && !ZONED.test(s) ? `${s}+01:00` : s);
-  return start - SHARING_CLOSES_BEFORE_MS;
+/**
+ * When the event starts (epoch ms), in Lagos: the date with its `time` ("19:00:00"), or midnight
+ * Lagos when there is no time. A full instant in `time` is read as it is. Null when unreadable.
+ */
+export function eventStartMs(s: EventStart): number | null {
+  const time = s.time?.trim() ?? '';
+  if (time.length > 10) {
+    const t = Date.parse(ZONED.test(time) ? time : `${time}+01:00`);
+    if (Number.isFinite(t)) return t;
+  }
+  const day = s.date?.trim().slice(0, 10) ?? '';
+  if (!isIsoDate(day)) return null;
+  const c = CLOCK.exec(time);
+  const hhmmss =
+    c === null ? '00:00:00' : `${(c[1] ?? '0').padStart(2, '0')}:${c[2] ?? '00'}:${c[3] ?? '00'}`;
+  const t = Date.parse(`${day}T${hhmmss}+01:00`);
+  return Number.isFinite(t) ? t : null;
+}
+
+/**
+ * When sending closes (epoch ms): two hours before the start, so 22:00 Lagos the evening before
+ * when only the day is known. NaN when the start is unreadable.
+ */
+export function sharingCutoff(s: EventStart): number {
+  const start = eventStartMs(s);
+  return start === null ? NaN : start - SHARING_CLOSES_BEFORE_MS;
 }
 
 /**
@@ -125,13 +151,11 @@ export function canSendTicket(p: {
   ticket: Pick<TicketView, 'admittedAt' | 'away'>;
   available: boolean;
   received: boolean;
-  /** `event_time`, else `event_date`. */
-  startsAt: string | null;
+  start: EventStart;
   nowMs: number;
 }): boolean {
   if (!p.available || p.received) return false;
   if (p.ticket.admittedAt !== null || p.ticket.away !== null) return false;
-  if (p.startsAt === null) return true;
-  const cutoff = sharingCutoff(p.startsAt);
+  const cutoff = sharingCutoff(p.start);
   return !Number.isFinite(cutoff) || p.nowMs < cutoff;
 }

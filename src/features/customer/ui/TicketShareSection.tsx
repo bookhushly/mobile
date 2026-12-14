@@ -112,7 +112,7 @@ export function TicketShareSection({ userId, email, row, today, received = false
   const [sending, setSending] = useState<TicketView | null>(null);
 
   const tickets = ticketsOf(row, outgoing.data ?? []);
-  const startsAt = row.listing?.event_time ?? row.listing?.event_date ?? null;
+  const start = { date: row.listing?.event_date ?? null, time: row.listing?.event_time ?? null };
   const nowMs = clock.serverNow();
   const profile = qc.getQueryData<ProfileRow | null>(customerKeys.profile(userId));
   const ownEmails = [email, profile?.email ?? ''].filter((e) => e !== '');
@@ -122,7 +122,7 @@ export function TicketShareSection({ userId, email, row, today, received = false
       <TicketList
         tickets={tickets}
         today={today}
-        canSend={(ticket) => canSendTicket({ ticket, available, received, startsAt, nowMs })}
+        canSend={(ticket) => canSendTicket({ ticket, available, received, start, nowMs })}
         onSend={setSending}
         cancelAction={(t) => <CancelSend userId={userId} ticket={t} />}
       />
