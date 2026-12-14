@@ -56,7 +56,7 @@ function open(received: { fromName: string } | null) {
 
 it('a received booking shows who sent it, its tickets, and no Manage section', async () => {
   await open({ fromName: 'Ada' });
-  expect(screen.getByText('From Ada')).toBeTruthy();
+  expect(screen.getByText('Sent by Ada')).toBeTruthy();
   expect(screen.getByLabelText('Ticket 1 · VIP, Valid')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Show tickets' })).toBeTruthy();
   expect(screen.queryByText('manage section')).toBeNull();
@@ -67,8 +67,13 @@ it('a received booking shows who sent it, its tickets, and no Manage section', a
   expect(screen.queryByLabelText(/^Payment/)).toBeNull();
 });
 
-it('an own booking still has its Manage section and no "From" line', async () => {
+it('an own booking still has its Manage section and no "Sent by" line', async () => {
   await open(null);
   expect(screen.getByText('manage section')).toBeTruthy();
-  expect(screen.queryByText(/^From /)).toBeNull();
+  expect(screen.queryByText(/^Sent by /)).toBeNull();
+});
+
+it('a sender without a name reads "Sent by a friend" (lowercase mid-sentence)', async () => {
+  await open({ fromName: '' });
+  expect(screen.getByText('Sent by a friend')).toBeTruthy();
 });

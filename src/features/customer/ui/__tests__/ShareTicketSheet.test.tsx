@@ -38,12 +38,12 @@ describe('ShareTicketSheet', () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it('reviews "Send Ticket n · type to email?" then sends the normalised address', async () => {
+  it('reviews "Send this ticket to email?" then sends the normalised address', async () => {
     const onSend = jest.fn();
     await render(sheet({ kind: 'idle' }, { onSend }));
     await fireEvent.changeText(screen.getByTestId('share-email'), ' Friend@Example.com ');
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByText('Send Ticket 2 · VIP to friend@example.com?')).toBeTruthy();
+    expect(screen.getByText('Send this ticket to friend@example.com?')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(onSend).toHaveBeenCalledWith('friend@example.com');
   });
@@ -65,15 +65,21 @@ describe('ShareTicketSheet', () => {
     expect(screen.getByText('Too many tries. Wait a moment, then try again.')).toBeTruthy();
   });
 
-  it('done says who it is waiting for', async () => {
-    await render(sheet({ kind: 'done', value: { toEmail: 'friend@example.com' } }));
-    expect(screen.getByText('Waiting for friend@example.com to accept')).toBeTruthy();
-  });
-
   it('closing time refusal uses the cutoff copy', async () => {
     await render(
       sheet({ kind: 'refused', reason: 'sharingClosed' }, { unsettled: { email: 'a@b.co' } }),
     );
     expect(screen.getByText('Sending closes 2 hours before the event')).toBeTruthy();
+  });
+
+  it('after the send, says it is waiting for the friend to accept', async () => {
+    await render(sheet({ kind: 'done', value: { toEmail: 'friend@example.com' } }));
+    expect(screen.getByText('Sent — waiting for friend@example.com to accept')).toBeTruthy();
+    expect(screen.queryByText('Ticket sent')).toBeNull();
+  });
+
+  it('with no address from the server, waits for "your friend"', async () => {
+    await render(sheet({ kind: 'done', value: { toEmail: '' } }));
+    expect(screen.getByText('Sent — waiting for your friend to accept')).toBeTruthy();
   });
 });

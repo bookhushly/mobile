@@ -63,8 +63,48 @@ function pendingShare(): TicketShare {
   };
 }
 
+/** True when some ancestor of `el` groups its children into one accessibility element. */
+function insideAccessible(el: { parent: unknown }): boolean {
+  let p: unknown = el.parent;
+  while (typeof p === 'object' && p !== null && 'props' in p) {
+    const props: unknown = p.props;
+    if (
+      typeof props === 'object' &&
+      props !== null &&
+      'accessible' in props &&
+      props.accessible === true
+    )
+      return true;
+    p = 'parent' in p ? p.parent : null;
+  }
+  return false;
+}
+
 describe('TicketList sharing rows', () => {
   const onCancelSend = jest.fn();
+  it('Send to a friend and Cancel send sit outside the row’s accessible text (VoiceOver can reach them)', async () => {
+    await render(
+      <TicketList
+        tickets={[
+          view(),
+          view({ id: 't2', index: 2, away: { to: 'friend@example.com', state: 'pending' } }),
+        ]}
+        today={TODAY}
+        canSend={() => true}
+        onSend={() => undefined}
+        cancelAction={() => <Button label="Cancel send" onPress={onCancelSend} />}
+      />,
+    );
+    const send = screen.getByRole('button', { name: 'Send Ticket 1 · Regular to a friend' });
+    const cancel = screen.getByRole('button', { name: /^Cancel send/ });
+    expect(insideAccessible(send)).toBe(false);
+    expect(insideAccessible(cancel)).toBe(false);
+    // The row's text is still one element, with the waiting line in its label.
+    expect(
+      screen.getByLabelText(/Ticket 2 · Regular, Valid, Waiting for friend@example.com/),
+    ).toBeTruthy();
+  });
+
   it('pending row shows Waiting for and Cancel send', async () => {
     await render(
       <TicketList
@@ -216,8 +256,13 @@ describe('TicketShareSection', () => {
     expect(shareMock).toHaveBeenCalledTimes(1);
     // The row and the sheet's done step both say it is waiting.
     expect(
-      await screen.findAllByText('Waiting for friend@example.com to accept', {}, { timeout: 3000 }),
-    ).toHaveLength(2);
+      await screen.findByText(
+        'Sent — waiting for friend@example.com to accept',
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeTruthy();
+    expect(await screen.findByText('Waiting for friend@example.com to accept')).toBeTruthy();
     expect(screen.queryByText(/couldn’t/i)).toBeNull();
     expect(shareMock).toHaveBeenCalledTimes(1);
   });

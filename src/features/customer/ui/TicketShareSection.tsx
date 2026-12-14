@@ -12,7 +12,7 @@ import {
 } from '@/features/customer/hooks/useTicketShares';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import type { ProfileRow } from '@/features/customer/schemas/profile';
-import { cancelShareNotice } from '@/features/customer/ui/actionText';
+import { cancelShareNotice, ticketLabel } from '@/features/customer/ui/actionText';
 import { ShareTicketSheet } from '@/features/customer/ui/ShareTicketSheet';
 import { TicketList } from '@/features/customer/ui/TicketList';
 import { eventWhen } from '@/features/customer/domain/detailText';
@@ -53,7 +53,7 @@ function SendSheet({
   return (
     <ShareTicketSheet
       visible
-      ticketLabel={`Ticket ${String(ticket.index)} · ${ticket.type}`}
+      ticketLabel={ticketLabel(ticket.index, ticket.type)}
       title={b.title ?? 'Event'}
       when={eventWhen(b.start, b.end, b.time)}
       ownEmails={ownEmails}
@@ -90,7 +90,7 @@ function CancelSend({ userId, ticket }: { userId: string; ticket: TicketView }) 
       <Button
         variant="secondary"
         label="Cancel send"
-        accessibilityLabel={`Cancel send of Ticket ${String(ticket.index)} · ${ticket.type}`}
+        accessibilityLabel={`Cancel send of ${ticketLabel(ticket.index, ticket.type)}`}
         loading={working}
         disabled={working}
         onPress={() => {

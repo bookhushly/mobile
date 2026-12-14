@@ -39,7 +39,8 @@ function eventStarted(row: EventBookingRow, today: IsoDate, nowMs: number): bool
   return Number.isFinite(t) && t <= nowMs;
 }
 
-function eventActions(row: EventBookingRow, today: IsoDate, nowMs: number): BookingAction[] {
+// What the booking would offer if no ticket were away.
+function eventActionsAll(row: EventBookingRow, today: IsoDate, nowMs: number): BookingAction[] {
   const out: BookingAction[] = [];
   const started = eventStarted(row, today, nowMs);
   const paid = row.payment_status === 'completed';
@@ -56,10 +57,31 @@ function eventActions(row: EventBookingRow, today: IsoDate, nowMs: number): Book
     out.push('review');
   }
   if (!started && (row.status === 'pending' || row.status === 'confirmed')) out.push('cancel');
+  return out;
+}
+
+function eventActions(row: EventBookingRow, today: IsoDate, nowMs: number): BookingAction[] {
+  const out = eventActionsAll(row, today, nowMs);
   // A ticket on its way to a friend, or theirs now: the server refuses to change the whole
   // booking (`has_shared_tickets`), so none of the three is offered. Review stays.
   if (ticketsOf(row).some((t) => t.away !== null)) return out.filter((a) => a === 'review');
   return out;
+}
+
+/**
+ * Why sharing took the booking's changes away, for a line where they were: `pending` when a
+ * ticket waits to be accepted (cancelling that send gives them back), `sent` when friends hold
+ * tickets now. Null when no change was taken away (none away, or none would be offered anyway).
+ */
+export function sharesLock(
+  row: EventBookingRow,
+  today: IsoDate,
+  nowMs: number,
+): 'pending' | 'sent' | null {
+  const away = ticketsOf(row).filter((t) => t.away !== null);
+  if (away.length === 0) return null;
+  if (!eventActionsAll(row, today, nowMs).some((a) => a !== 'review')) return null;
+  return away.some((t) => t.away?.state === 'pending') ? 'pending' : 'sent';
 }
 
 type StayReview = {

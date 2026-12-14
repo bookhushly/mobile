@@ -267,10 +267,15 @@ const INCOMING_POLL_MS = 60_000;
 const INCOMING_STALE_MS = 30_000;
 
 /**
- * Tickets friends sent me that still wait for an answer. Empty while loading, failed, or while
- * the server's sharing switch is off (404): the section then simply isn't there.
+ * Tickets friends sent me that still wait for an answer. `pending` is empty while loading, failed,
+ * or while the server's sharing switch is off (404): the section then simply isn't there.
+ * `failed` is a failure other than the switch being off (unknown, never "none").
  */
-export function useIncomingShares(userId: string): TicketShare[] {
+export function useIncomingShares(userId: string): {
+  pending: TicketShare[];
+  loading: boolean;
+  failed: boolean;
+} {
   const focused = useIsFocused();
   const q = useQuery<TicketShare[]>({
     queryKey: customerKeys.shares(userId, 'incoming'),
@@ -287,7 +292,13 @@ export function useIncomingShares(userId: string): TicketShare[] {
   });
   useFocusRefetch(focused, q);
   const data = q.data;
-  return useMemo(() => (data ?? []).filter((s) => s.status === 'pending'), [data]);
+  const pending = useMemo(() => (data ?? []).filter((s) => s.status === 'pending'), [data]);
+  const off = q.error instanceof CustomerLoadError && q.error.kind === 'notFound';
+  return {
+    pending,
+    loading: data === undefined && q.isPending && userId !== '',
+    failed: data === undefined && q.isError && !off,
+  };
 }
 
 export type RespondDone = 'accepted' | 'declined';

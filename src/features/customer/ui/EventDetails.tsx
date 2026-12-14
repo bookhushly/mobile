@@ -6,6 +6,7 @@ import { fromEvent } from '@/features/customer/domain/myBookings';
 import { canShowTickets } from '@/features/customer/domain/tickets';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
+import { sentByLine } from '@/features/customer/ui/actionText';
 import { DetailRows } from '@/features/customer/ui/DetailRows';
 import { openMaps } from '@/features/customer/ui/links';
 import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
@@ -71,7 +72,9 @@ export function EventDetails({
         ) : undefined
       }
     >
-      {received === null ? null : <Text variant="bodyStrong">{`From ${received.fromName}`}</Text>}
+      {received === null ? null : (
+        <Text variant="bodyStrong">{sentByLine(received.fromName)}</Text>
+      )}
       <DetailRows
         rows={[
           { label: 'Date', value: eventWhen(b.start, b.end, b.time) },

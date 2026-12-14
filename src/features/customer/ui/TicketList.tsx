@@ -2,9 +2,14 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { admittedLine, type TicketView } from '@/features/customer/domain/tickets';
-import { sentLine, waitingLine } from '@/features/customer/ui/actionText';
+import {
+  SEND_TO_FRIEND,
+  sentLine,
+  ticketLabel,
+  waitingLine,
+} from '@/features/customer/ui/actionText';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import { Button, ListRow, SectionHeader, Stack, StatusPill, Text } from '@/shared/ui';
+import { Button, ListRow, SectionHeader, StatusPill, Text } from '@/shared/ui';
 
 function ticketStatus(t: TicketView, today: IsoDate): string {
   if (t.away?.state === 'sent') return 'Sent';
@@ -35,7 +40,7 @@ export function TicketList({ tickets, today, canSend, onSend, cancelAction }: Pr
       <SectionHeader label="Tickets" count={tickets.length} />
       {tickets.map((t) => {
         const status = ticketStatus(t, today);
-        const title = `Ticket ${String(t.index)} · ${t.type}`;
+        const title = ticketLabel(t.index, t.type);
         const seat = t.seat === null ? undefined : `Seat ${t.seat}`;
         const away = awayLine(t);
         const send = t.away === null && canSend?.(t) === true && onSend !== undefined;
@@ -46,7 +51,6 @@ export function TicketList({ tickets, today, canSend, onSend, cancelAction }: Pr
             title={title}
             subtitle={seat}
             accessibilityLabel={[title, seat, status, away].filter(Boolean).join(', ')}
-            groupAccessibility={!send && !cancel}
             trailing={
               <StatusPill
                 tone={t.admittedAt === null && t.away?.state !== 'sent' ? 'success' : 'neutral'}
@@ -55,25 +59,25 @@ export function TicketList({ tickets, today, canSend, onSend, cancelAction }: Pr
               />
             }
             note={
-              away !== null || send ? (
-                <Stack gap="s2">
-                  {away !== null ? (
-                    <Text variant="bodySm" tone="textSecondary">
-                      {away}
-                    </Text>
-                  ) : null}
-                  {send ? (
-                    <Button
-                      variant="secondary"
-                      label="Send to a friend"
-                      accessibilityLabel={`Send ${title} to a friend`}
-                      onPress={() => {
-                        onSend(t);
-                      }}
-                    />
-                  ) : null}
-                  {cancel ? cancelAction(t) : null}
-                </Stack>
+              away === null ? undefined : (
+                <Text variant="bodySm" tone="textSecondary">
+                  {away}
+                </Text>
+              )
+            }
+            // Controls stay outside the row's accessible text, so VoiceOver can focus them.
+            actions={
+              send ? (
+                <Button
+                  variant="secondary"
+                  label={SEND_TO_FRIEND}
+                  accessibilityLabel={`Send ${title} to a friend`}
+                  onPress={() => {
+                    onSend(t);
+                  }}
+                />
+              ) : cancel ? (
+                cancelAction(t)
               ) : undefined
             }
           />

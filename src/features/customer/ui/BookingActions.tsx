@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import type { BookingAction } from '@/features/customer/domain/bookingActions';
+import { sharesLock, type BookingAction } from '@/features/customer/domain/bookingActions';
 import type { ActionResult } from '@/features/customer/hooks/actionState';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
@@ -15,6 +15,7 @@ import {
   type TransferDone,
 } from '@/features/customer/hooks/useBookingActions';
 import type { ProfileRow } from '@/features/customer/schemas/profile';
+import { HAS_SHARED_TICKETS, SHARES_PENDING_LOCK } from '@/features/customer/ui/actionText';
 import { actionFacts, type ActionTarget } from '@/features/customer/ui/actionTarget';
 import { CancelSheet } from '@/features/customer/ui/CancelSheet';
 import { ManageBooking } from '@/features/customer/ui/ManageBooking';
@@ -42,7 +43,11 @@ type Props = {
 // the screen navigates (iOS: after it has slid away).
 export function BookingActions({ userId, email, target, today, onTransferred }: Props) {
   const { kind, row } = target;
-  const f = actionFacts(target, today, clock.serverNow());
+  const nowMs = clock.serverNow();
+  const f = actionFacts(target, today, nowMs);
+  const lock = target.kind === 'event' ? sharesLock(target.row, today, nowMs) : null;
+  const lockNote =
+    lock === 'pending' ? SHARES_PENDING_LOCK : lock === 'sent' ? HAS_SHARED_TICKETS : null;
   const cancel = useCancelBooking(userId, kind, row.id);
   const refund = useRefundRequest(userId, row.id);
   const transfer = useTransferTickets(userId, row.id);
@@ -117,6 +122,7 @@ export function BookingActions({ userId, email, target, today, onTransferred }: 
         refundRequested={refund.requested}
         reviewed={review.reviewed}
         onOpen={openAction}
+        lockNote={lockNote}
       />
       <CancelSheet
         visible={open === 'cancel'}

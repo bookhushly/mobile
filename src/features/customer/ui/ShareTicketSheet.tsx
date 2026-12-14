@@ -5,10 +5,12 @@ import type { ShareDone } from '@/features/customer/hooks/useTicketShares';
 import { ActionDone } from '@/features/customer/ui/ActionDone';
 import { checkEmail } from '@/features/customer/ui/actionInput';
 import {
+  SEND_TO_FRIEND,
   SHARE_UNSURE,
   SHARING_CLOSED,
+  sendReviewTitle,
+  sentWaitingTitle,
   shareNotice,
-  waitingLine,
   type Notice,
 } from '@/features/customer/ui/actionText';
 import { BookingSummary } from '@/features/customer/ui/BookingSummary';
@@ -81,8 +83,8 @@ export function ShareTicketSheet(p: Props) {
   if (state.kind === 'done') {
     body = (
       <ActionDone
-        title="Ticket sent"
-        message={waitingLine(state.value.toEmail || (sentTo ?? ''))}
+        title={sentWaitingTitle(state.value.toEmail || (sentTo ?? ''))}
+        message="The ticket stays yours until they accept. You can cancel the send until then."
       />
     );
     footer = <Button variant="secondary" label="Done" onPress={close} />;
@@ -98,7 +100,7 @@ export function ShareTicketSheet(p: Props) {
     body = (
       <Stack gap="s4">
         <Text variant="titleLg" accessibilityRole="header">
-          {sentTo === null ? 'Check before you send' : `Send ${p.ticketLabel} to ${sentTo}?`}
+          {sentTo === null ? 'Check before you send' : sendReviewTitle(sentTo)}
         </Text>
         <BookingSummary title={p.title} when={p.when} extra={p.ticketLabel} />
         <Text variant="body" tone="textSecondary">
@@ -177,7 +179,7 @@ export function ShareTicketSheet(p: Props) {
   return (
     <Sheet
       visible={p.visible}
-      title="Send to a friend"
+      title={SEND_TO_FRIEND}
       onClose={close}
       closeDisabled={busy}
       footer={footer}

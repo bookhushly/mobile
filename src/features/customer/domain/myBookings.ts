@@ -222,9 +222,9 @@ export function receivedAsEvent(g: ReceivedGroup): EventBookingRow {
   };
 }
 
-/** Who sent it: the buyer's name only, or "A friend". */
+/** Who sent it: the buyer's name only; empty when the server has none (the UI words it). */
 export function receivedFromName(g: ReceivedGroup): string {
-  return g.from_name?.trim() || 'A friend';
+  return g.from_name?.trim() ?? '';
 }
 
 /** One `received_tickets` group as a booking; the buyer shows as their name only. */

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { listShares, respondShare } from '@/features/customer/api/ticketSharesApi';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
@@ -7,6 +8,7 @@ import type { TicketShare } from '@/features/customer/schemas/ticketShares';
 import { useRespondShare } from '@/features/customer/hooks/useTicketShares';
 import { IncomingShares } from '@/features/customer/ui/IncomingShares';
 import { err, ok } from '@/shared/lib/result';
+import { color } from '@/shared/theme';
 
 import { makeQueryClient, USER, wrapper } from '../../hooks/__tests__/customerTestUtils';
 
@@ -91,12 +93,37 @@ describe('IncomingShares', () => {
     expect(keys).toContain(JSON.stringify(customerKeys.shares(USER, 'incoming')));
   });
 
-  it('decline answers declined', async () => {
+  it('decline asks to confirm, then answers declined in a neutral tone', async () => {
     respondMock.mockResolvedValue(ok({ status: 'declined' }));
     await show();
     await fireEvent.press(await screen.findByRole('button', { name: 'Decline' }));
+    expect(screen.getByText('Decline Ada’s ticket? They can send it again.')).toBeTruthy();
+    expect(respondMock).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('decline-confirm'));
     expect(await screen.findByText('Declined')).toBeTruthy();
     expect(respondMock).toHaveBeenCalledWith(expect.anything(), SHARE_ID, false);
+    expect(screen.getByTestId('respond-done')).toHaveStyle({
+      backgroundColor: color.status.neutral.bg,
+    });
+  });
+
+  it('Keep it closes the question without answering', async () => {
+    await show();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Decline' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/They can send it again/)).toBeNull();
+    });
+    expect(respondMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeTruthy();
+  });
+
+  it('a sender without a name: "a friend" mid-sentence', async () => {
+    listMock.mockResolvedValue(ok([share({ fromName: null })]));
+    await show();
+    expect(await screen.findByText('A friend sent you a ticket for Afrobeats night')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Decline' }));
+    expect(screen.getByText('Decline a friend’s ticket? They can send it again.')).toBeTruthy();
   });
 
   it('lost accept answer rechecks shares', async () => {
@@ -121,11 +148,93 @@ describe('IncomingShares', () => {
     expect(respondMock).toHaveBeenCalledTimes(1);
   });
 
-  it('sharing_closed shows the cutoff copy', async () => {
+  it('sharing_closed says the ticket stays with the sender', async () => {
     respondMock.mockResolvedValue(err({ kind: 'conflict', status: 409, code: 'sharing_closed' }));
     await show();
     await fireEvent.press(await screen.findByRole('button', { name: 'Accept' }));
-    expect(await screen.findByText('Sending closes 2 hours before the event')).toBeTruthy();
+    expect(
+      await screen.findByText('It’s too close to the event to accept. The ticket stays with Ada.'),
+    ).toBeTruthy();
+  });
+
+  it('sharing_closed without a sender name: "the sender"', async () => {
+    listMock.mockResolvedValue(ok([share({ fromName: null })]));
+    respondMock.mockResolvedValue(err({ kind: 'conflict', status: 409, code: 'sharing_closed' }));
+    await show();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Accept' }));
+    expect(
+      await screen.findByText(
+        'It’s too close to the event to accept. The ticket stays with the sender.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('only one Accept is violet: the highlighted request’s', async () => {
+    const OTHER = '99999999-2222-4333-8444-555555555555';
+    listMock.mockResolvedValue(ok([share({ id: OTHER, fromName: 'Bola' }), share()]));
+    await show(SHARE_ID);
+    await screen.findByTestId(`accept-${SHARE_ID}`);
+    expect(screen.getByTestId(`accept-${SHARE_ID}`)).toHaveStyle({
+      backgroundColor: color.actionFill,
+    });
+    expect(screen.getByTestId(`accept-${OTHER}`)).not.toHaveStyle({
+      backgroundColor: color.actionFill,
+    });
+  });
+
+  it('with none highlighted, only the first Accept is violet', async () => {
+    const OTHER = '99999999-2222-4333-8444-555555555555';
+    listMock.mockResolvedValue(ok([share({ id: OTHER, fromName: 'Bola' }), share()]));
+    await show();
+    await screen.findByTestId(`accept-${OTHER}`);
+    expect(screen.getByTestId(`accept-${OTHER}`)).toHaveStyle({
+      backgroundColor: color.actionFill,
+    });
+    expect(screen.getByTestId(`accept-${SHARE_ID}`)).not.toHaveStyle({
+      backgroundColor: color.actionFill,
+    });
+  });
+
+  it('a highlighted request shows a placeholder while the list loads', async () => {
+    listMock.mockReturnValue(new Promise(() => undefined));
+    await show(SHARE_ID);
+    expect(screen.getByTestId('incoming-share-loading')).toBeTruthy();
+  });
+
+  it('a highlighted request that fails to load says so, neutrally (never a refusal)', async () => {
+    listMock.mockResolvedValue(err({ kind: 'unavailable', status: 503 }));
+    await show(SHARE_ID);
+    // After the query's own two retries (1 s, then 2 s).
+    expect(
+      await screen.findByText(
+        'Couldn’t load this request. Pull to refresh.',
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId('incoming-share-failed')).toHaveStyle({
+      backgroundColor: color.status.neutral.bg,
+    });
+  }, 10_000);
+
+  it('without a highlight, a failed list shows nothing', async () => {
+    listMock.mockResolvedValue(err({ kind: 'unavailable', status: 503 }));
+    await show();
+    await waitFor(() => {
+      expect(listMock).toHaveBeenCalled();
+    });
+    expect(screen.queryByText(/Couldn’t load this request/)).toBeNull();
+    expect(screen.queryByTestId('incoming-share-loading')).toBeNull();
+  });
+
+  it('announces the highlighted request to screen readers', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await show(SHARE_ID);
+    await screen.findByTestId(`incoming-share-${SHARE_ID}`);
+    await waitFor(() => {
+      expect(announce).toHaveBeenCalledWith('Ada sent you a ticket for Afrobeats night');
+    });
+    announce.mockRestore();
   });
 
   it('marks the highlighted request', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import type { ActionState } from '@/features/customer/hooks/actionState';
 import {
@@ -7,10 +8,16 @@ import {
   type RespondDone,
 } from '@/features/customer/hooks/useTicketShares';
 import type { TicketShare } from '@/features/customer/schemas/ticketShares';
-import { respondNotice } from '@/features/customer/ui/actionText';
+import {
+  INCOMING_FAILED,
+  respondNotice,
+  senderName,
+  ticketLabel,
+} from '@/features/customer/ui/actionText';
+import { DeclineSheet } from '@/features/customer/ui/DeclineSheet';
 import { RateLimitWait } from '@/features/customer/ui/RateLimitWait';
 import { isIsoDate, shortDate } from '@/shared/lib/lagosDay';
-import { Banner, Box, Button, Inline, Spinner, Stack, Text } from '@/shared/ui';
+import { Banner, Box, Button, Inline, SkeletonRows, Spinner, Stack, Text } from '@/shared/ui';
 
 type Props = {
   userId: string;
@@ -20,26 +27,49 @@ type Props = {
 
 /** "Ada sent you a ticket for Afrobeats night". */
 export function requestLine(s: TicketShare): string {
-  return `${s.fromName?.trim() || 'A friend'} sent you a ticket for ${s.event.title?.trim() || 'an event'}`;
+  return `${senderName(s.fromName)} sent you a ticket for ${s.event.title?.trim() || 'an event'}`;
 }
 
 function detailLine(s: TicketShare): string {
   const day = s.event.eventDate?.slice(0, 10);
   const when = day !== undefined && isIsoDate(day) ? shortDate(day) : null;
   const seat = s.ticket.seat === null ? null : `Seat ${s.ticket.seat}`;
-  return [`Ticket ${String(s.ticket.index)} · ${s.ticket.type}`, seat, when]
+  return [ticketLabel(s.ticket.index, s.ticket.type), seat, when]
     .filter((p): p is string => p !== null)
     .join(' · ');
 }
 
 // Tickets friends sent me, at the top of Bookings. Nothing when there are none, or while the
-// server's sharing switch is off (the list answers 404).
+// server's sharing switch is off (the list answers 404). A request a push named shows a placeholder
+// while the list loads, and a neutral line if it can't be read (never a refusal).
 export function IncomingShares({ userId, highlightId }: Props) {
-  const pending = useIncomingShares(userId);
+  const incoming = useIncomingShares(userId);
   // A request I just answered leaves the server's list at once; it stays here with its result.
   const [answered, setAnswered] = useState<readonly TicketShare[]>([]);
-  const rows = [...pending, ...answered.filter((a) => !pending.some((p) => p.id === a.id))];
-  if (rows.length === 0) return null;
+  const rows = [
+    ...incoming.pending,
+    ...answered.filter((a) => !incoming.pending.some((p) => p.id === a.id)),
+  ];
+  const highlighted = rows.find((s) => s.id === highlightId);
+  // Arriving from a push: say which request it is, not only show it.
+  const announce = highlighted === undefined ? null : requestLine(highlighted);
+  useEffect(() => {
+    if (announce !== null) AccessibilityInfo.announceForAccessibility(announce);
+  }, [announce]);
+  if (rows.length === 0) {
+    if (highlightId === null) return null;
+    if (incoming.loading)
+      return (
+        <Box testID="incoming-share-loading" bg="surface" rounded="r4" border p="s5">
+          <SkeletonRows count={2} />
+        </Box>
+      );
+    if (incoming.failed)
+      return <Banner tone="neutral" message={INCOMING_FAILED} testID="incoming-share-failed" />;
+    return null;
+  }
+  // One violet Accept: the request the push named, else the first.
+  const primaryId = highlighted?.id ?? rows[0]?.id;
   return (
     <Stack gap="s3" testID="incoming-shares">
       {rows.map((s) => (
@@ -48,6 +78,7 @@ export function IncomingShares({ userId, highlightId }: Props) {
           userId={userId}
           share={s}
           highlighted={s.id === highlightId}
+          primary={s.id === primaryId}
           onAnswered={() => {
             setAnswered((prev) => (prev.some((a) => a.id === s.id) ? prev : [...prev, s]));
           }}
@@ -61,14 +92,17 @@ function IncomingShareRow({
   userId,
   share,
   highlighted,
+  primary,
   onAnswered,
 }: {
   userId: string;
   share: TicketShare;
   highlighted: boolean;
+  primary: boolean;
   onAnswered: () => void;
 }) {
   const r = useRespondShare(userId, share.id);
+  const [confirming, setConfirming] = useState(false);
   const { state } = r;
   // Kept from the moment an answer starts, so a poll that no longer lists the request (the accept
   // landed) can't remove the row before it shows its result.
@@ -101,7 +135,7 @@ function IncomingShareRow({
       <Text variant="bodySm" tone="textSecondary">
         {detailLine(share)}
       </Text>
-      <Result state={state} />
+      <Result state={state} sender={share.fromName} />
       {state.kind === 'done' ? null : unsure ? (
         <Button
           variant="secondary"
@@ -116,7 +150,9 @@ function IncomingShareRow({
           {closed ? null : (
             <Box flex={1}>
               <Button
+                variant={primary ? 'primary' : 'secondary'}
                 label="Accept"
+                testID={`accept-${share.id}`}
                 loading={state.kind === 'sending'}
                 onPress={() => {
                   void r.accept();
@@ -130,21 +166,32 @@ function IncomingShareRow({
               label="Decline"
               disabled={busy}
               onPress={() => {
-                void r.decline();
+                setConfirming(true);
               }}
             />
           </Box>
         </Inline>
       ) : null}
+      <DeclineSheet
+        visible={confirming}
+        fromName={share.fromName}
+        onKeep={() => {
+          setConfirming(false);
+        }}
+        onDecline={() => {
+          setConfirming(false);
+          void r.decline();
+        }}
+      />
     </Box>
   );
 }
 
-function Result({ state }: { state: ActionState<RespondDone> }) {
+function Result({ state, sender }: { state: ActionState<RespondDone>; sender: string | null }) {
   if (state.kind === 'done') {
     return (
       <Banner
-        tone="success"
+        tone={state.value === 'accepted' ? 'success' : 'neutral'}
         message={state.value === 'accepted' ? 'Added to your tickets' : 'Declined'}
         testID="respond-done"
       />
@@ -167,7 +214,7 @@ function Result({ state }: { state: ActionState<RespondDone> }) {
     state.kind === 'rateLimited' ||
     state.kind === 'signedOut'
   ) {
-    const n = respondNotice(state);
+    const n = respondNotice(state, sender);
     return (
       <>
         <Banner tone={n.tone} message={n.message} testID="respond-notice" />

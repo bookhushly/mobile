@@ -124,6 +124,52 @@ export const SHARE_UNSURE = 'We couldn’t confirm whether your ticket was sent.
 export const CANCEL_SEND_NOT_DONE = 'Couldn’t cancel the send — try again.';
 export const CANCEL_SEND_UNSURE = 'We couldn’t confirm whether the send was cancelled. Try again.';
 
+/** The send action's name: the row's button and the sheet's title. */
+export const SEND_TO_FRIEND = 'Send to a friend';
+
+/** Who sent a ticket when the server has no name: "A friend" opening a sentence. */
+export const A_FRIEND = 'A friend';
+
+/** "Ticket 2 · VIP": one ticket of a booking, in every row, sheet and label. */
+export function ticketLabel(index: number, type: string): string {
+  return `Ticket ${String(index)} · ${type}`;
+}
+
+/** The sender's name opening a sentence, else "A friend". */
+export function senderName(name: string | null | undefined): string {
+  return name?.trim() || A_FRIEND;
+}
+
+/** "Sent by Ada" on a received booking; no name reads "Sent by a friend". */
+export function sentByLine(name: string): string {
+  return name.trim() === '' ? 'Sent by a friend' : `Sent by ${name.trim()}`;
+}
+
+/** The review step's question. */
+export function sendReviewTitle(email: string): string {
+  return `Send this ticket to ${email}?`;
+}
+
+/** After a send: the ticket is still mine until they accept. */
+export function sentWaitingTitle(email: string): string {
+  return `Sent — waiting for ${email === '' ? 'your friend' : email} to accept`;
+}
+
+/** The decline question; no name reads "a friend’s". */
+export function declineQuestion(name: string | null | undefined): string {
+  const n = name?.trim() ?? '';
+  return n === ''
+    ? 'Decline a friend’s ticket? They can send it again.'
+    : `Decline ${n}’s ticket? They can send it again.`;
+}
+
+/** A request named by a push or notification that couldn't be read: unknown, never refused. */
+export const INCOMING_FAILED = 'Couldn’t load this request. Pull to refresh.';
+
+/** A booking with a ticket waiting to be accepted (or with friends): its Manage actions are gone. */
+export const SHARES_PENDING_LOCK =
+  'Some tickets are with friends or waiting to be accepted, so this booking can’t be changed. Cancel the send to change it.';
+
 /** "Waiting for {email} to accept"; no address from the server reads "your friend". */
 export function waitingLine(email: string): string {
   return `Waiting for ${email === '' ? 'your friend' : email} to accept`;
@@ -180,12 +226,16 @@ export function cancelShareNotice<T>(o: Failed<T>): Notice {
 export const RESPOND_NOT_DONE = 'Couldn’t update this request — try again.';
 export const RESPOND_UNSURE = 'We couldn’t confirm your answer. Check again.';
 
-export function respondNotice<T>(o: Failed<T>): Notice {
+/** `sender`: who sent the ticket (the server's name; empty reads "the sender"). */
+export function respondNotice<T>(o: Failed<T>, sender: string | null = null): Notice {
+  const from = sender?.trim() || 'the sender';
   return notice(
     o,
     RESPOND_UNSURE,
     (r) => {
-      if (r === 'sharingClosed') return warning(SHARING_CLOSED);
+      if (r === 'sharingClosed') {
+        return warning(`It’s too close to the event to accept. The ticket stays with ${from}.`);
+      }
       if (r === 'alreadyUsed') return danger('This ticket has already been used.');
       if (r === 'senderChanged') {
         return warning('The sender changed this ticket. Ask them to send it again.');
