@@ -1,3 +1,4 @@
+import { ticketsOf } from '@/features/customer/domain/tickets';
 import type { BookingKind } from '@/features/customer/domain/myBookings';
 import type {
   ApartmentBookingRow,
@@ -55,6 +56,9 @@ function eventActions(row: EventBookingRow, today: IsoDate, nowMs: number): Book
     out.push('review');
   }
   if (!started && (row.status === 'pending' || row.status === 'confirmed')) out.push('cancel');
+  // A ticket on its way to a friend, or theirs now: the server refuses to change the whole
+  // booking (`has_shared_tickets`), so none of the three is offered. Review stays.
+  if (ticketsOf(row).some((t) => t.away !== null)) return out.filter((a) => a === 'review');
   return out;
 }
 

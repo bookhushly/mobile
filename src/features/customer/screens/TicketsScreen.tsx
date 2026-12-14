@@ -9,6 +9,7 @@ import { pagerIndexParam } from '@/features/customer/domain/routeParams';
 import {
   canShowTickets,
   liveOnly,
+  ownTickets,
   ticketsOf,
   type TicketView,
 } from '@/features/customer/domain/tickets';
@@ -63,7 +64,8 @@ function EventTickets({ userId, id, index, onClose, onSignIn }: Props & { id: st
     if (can === 'show')
       shown = {
         booking: fromEvent(b.row, b.today),
-        tickets: ticketsOf(b.row),
+        // A ticket given to a friend is theirs now: it has no code here.
+        tickets: ownTickets(ticketsOf(b.row)),
         liveOnly: liveOnly(b.row),
         saved: false,
       };

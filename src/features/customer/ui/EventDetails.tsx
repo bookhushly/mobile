@@ -10,7 +10,7 @@ import { DetailRows } from '@/features/customer/ui/DetailRows';
 import { openMaps } from '@/features/customer/ui/links';
 import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import { Banner, Button } from '@/shared/ui';
+import { Banner, Button, Text } from '@/shared/ui';
 
 type Props = {
   /** The signed-in customer (the pending-payment banner, P21). */
@@ -26,6 +26,8 @@ type Props = {
   /** The Manage booking section (spec E9). */
   manage?: ReactNode;
   onShowTickets: (bookingId: string) => void;
+  /** Set when a friend sent me these tickets: who from; no payment, no sending on. */
+  received?: { fromName: string } | null;
 };
 
 // C12 event: date and time, venue (→ Maps), packages, payment, tickets, Show tickets.
@@ -39,6 +41,7 @@ export function EventDetails({
   onRefresh,
   manage,
   onShowTickets,
+  received = null,
 }: Props) {
   const b = fromEvent(row, today);
   const tickets = canShowTickets(row);
@@ -68,6 +71,7 @@ export function EventDetails({
         ) : undefined
       }
     >
+      {received === null ? null : <Text variant="bodyStrong">{`From ${received.fromName}`}</Text>}
       <DetailRows
         rows={[
           { label: 'Date', value: eventWhen(b.start, b.end, b.time) },
@@ -80,12 +84,22 @@ export function EventDetails({
                   openMaps(place);
                 },
               },
-          { label: 'Packages', value: packagesLine(row.ticket_details) ?? '' },
-          { label: 'Payment', value: b.paid ? 'Paid' : 'Not paid', amount: row.total_amount },
+          received === null
+            ? { label: 'Packages', value: packagesLine(row.ticket_details) ?? '' }
+            : null,
+          received === null
+            ? { label: 'Payment', value: b.paid ? 'Paid' : 'Not paid', amount: row.total_amount }
+            : null,
         ]}
       />
       {tickets === 'show' ? (
-        <TicketShareSection userId={userId} email={email} row={row} today={today} />
+        <TicketShareSection
+          userId={userId}
+          email={email}
+          row={row}
+          today={today}
+          received={received !== null}
+        />
       ) : null}
     </BookingFrame>
   );

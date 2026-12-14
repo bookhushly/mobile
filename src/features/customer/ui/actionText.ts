@@ -55,6 +55,9 @@ function notice<T>(
 const danger = (message: string): Notice => ({ tone: 'danger', message });
 const warning = (message: string): Notice => ({ tone: 'warning', message });
 
+export const HAS_SHARED_TICKETS =
+  'Some tickets on this booking belong to friends now, so it can’t be changed.';
+
 export const CANCEL_UNSURE = 'We couldn’t confirm whether your booking was cancelled. Check again.';
 export const CANCEL_NOT_DONE = 'Couldn’t cancel your booking — try again.';
 export const TRANSFER_NOT_DONE = 'Couldn’t send your tickets — try again.';
@@ -65,6 +68,7 @@ export function cancelNotice<T>(o: Failed<T>): Notice {
     o,
     CANCEL_UNSURE,
     (r) => {
+      if (r === 'hasSharedTickets') return warning(HAS_SHARED_TICKETS);
       if (r === 'eventPassed')
         return danger('This event has already started, so it can’t be cancelled.');
       if (r === 'checkInPassed')
@@ -83,6 +87,7 @@ export const REFUND_ALREADY = 'You’ve already asked for a refund for this book
 export function refundNotice<T>(o: Failed<T>): Notice {
   return notice(o, 'We couldn’t send your request. Check your connection and try again.', (r) => {
     if (r === 'alreadyRequested') return { tone: 'success', message: REFUND_ALREADY };
+    if (r === 'hasSharedTickets') return warning(HAS_SHARED_TICKETS);
     if (r === 'forbidden' || r === 'notFound') return danger(NOT_YOURS);
     return danger('This booking can’t be refunded now.');
   });
@@ -93,6 +98,7 @@ export function transferNotice<T>(o: Failed<T>): Notice {
     o,
     TRANSFER_UNSURE,
     (r) => {
+      if (r === 'hasSharedTickets') return warning(HAS_SHARED_TICKETS);
       if (r === 'forbidden' || r === 'notFound') return danger(NOT_YOURS);
       if (r === 'invalid') return danger('Check the email address and try again.');
       return danger('These tickets can’t be sent to that address right now.');

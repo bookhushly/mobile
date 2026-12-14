@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { cancelShare, listShares, shareTicket } from '@/features/customer/api/ticketSharesApi';
 import type { TicketView } from '@/features/customer/domain/tickets';
@@ -125,10 +125,16 @@ describe('TicketList sharing rows', () => {
   });
 });
 
-function section(row = ev()) {
+function section(row = ev(), received = false) {
   const qc = makeQueryClient();
   return render(
-    <TicketShareSection userId={USER} email="me@example.com" row={row} today={TODAY} />,
+    <TicketShareSection
+      userId={USER}
+      email="me@example.com"
+      row={row}
+      today={TODAY}
+      received={received}
+    />,
     {
       wrapper: wrapper(qc),
     },
@@ -158,6 +164,20 @@ describe('TicketShareSection', () => {
     await section();
     await waitFor(() => {
       expect(listMock).toHaveBeenCalled();
+    });
+    expect(screen.getByText('Valid')).toBeTruthy();
+    expect(screen.queryByRole('button', SEND)).toBeNull();
+  });
+
+  it('a ticket a friend sent me is never offered for sending on', async () => {
+    listMock.mockResolvedValue(ok([]));
+    await section(ev(), true);
+    await waitFor(() => {
+      expect(listMock).toHaveBeenCalled();
+    });
+    // Let the availability answer land: a held ticket would have its button by now.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
     });
     expect(screen.getByText('Valid')).toBeTruthy();
     expect(screen.queryByRole('button', SEND)).toBeNull();

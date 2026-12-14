@@ -432,3 +432,25 @@ describe('reviewTarget', () => {
     expect(reviewTarget(ho(), 'event')).toBeNull();
   });
 });
+
+describe('tickets given away', () => {
+  const T = { ticket_type: 'Regular', checked_in_at: null };
+  const kept = { id: 'a', ticket_index: 1, holder: 'me' as const, ...T };
+
+  it.each([
+    ['sent', { shared_to: 'friend@example.com' }],
+    ['pending', { pending_to: 'friend@example.com' }],
+    ['held by someone else', { holder: 'other' as const }],
+  ])('hides transfer, cancel and refund when one ticket is %s', (_n, away) => {
+    const row = ev({ tickets: [kept, { id: 'b', ticket_index: 2, ...T, ...away }] });
+    const out = bookingActions(row, 'event', TODAY, NOW);
+    expect(out).not.toContain('transfer');
+    expect(out).not.toContain('cancel');
+    expect(out).not.toContain('refund');
+  });
+
+  it('keeps them when every ticket is still mine', () => {
+    const out = bookingActions(ev({ tickets: [kept] }), 'event', TODAY, NOW);
+    expect(out).toEqual(['transfer', 'refund', 'cancel']);
+  });
+});

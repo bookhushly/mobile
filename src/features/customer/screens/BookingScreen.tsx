@@ -112,7 +112,8 @@ function EventBooking(p: One) {
       onBack={h.onBack}
       onRefresh={b.refetch}
       onShowTickets={h.onShowTickets}
-      manage={manage(p, { kind: 'event', row }, b.today)}
+      received={b.received ?? null}
+      manage={b.received ? undefined : manage(p, { kind: 'event', row }, b.today)}
     />
   ));
 }

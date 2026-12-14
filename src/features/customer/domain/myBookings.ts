@@ -219,11 +219,16 @@ export function receivedAsEvent(g: ReceivedGroup): EventBookingRow {
   };
 }
 
+/** Who sent it: the buyer's name only, or "A friend". */
+export function receivedFromName(g: ReceivedGroup): string {
+  return g.from_name?.trim() || 'A friend';
+}
+
 /** One `received_tickets` group as a booking; the buyer shows as their name only. */
 export function fromReceived(g: ReceivedGroup, today: IsoDate): MyBooking {
   return {
     ...fromEvent(receivedAsEvent(g), today),
-    received: { fromName: g.from_name?.trim() || 'A friend' },
+    received: { fromName: receivedFromName(g) },
   };
 }
 

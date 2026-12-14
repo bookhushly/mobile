@@ -27,6 +27,8 @@ type Props = {
   email: string;
   row: EventBookingRow;
   today: IsoDate;
+  /** A booking a friend sent me: its tickets are never sent on or managed. */
+  received?: boolean;
 };
 
 /** The sheet for one ticket: its own hooks, so a lost answer is latched under that ticket. */
@@ -103,7 +105,7 @@ function CancelSend({ userId, ticket }: { userId: string; ticket: TicketView }) 
 }
 
 // C12 event tickets with "Send to a friend": the list, the one open sheet, and a cancel notice.
-export function TicketShareSection({ userId, email, row, today }: Props) {
+export function TicketShareSection({ userId, email, row, today, received = false }: Props) {
   const qc = useQueryClient();
   const outgoing = useOutgoingShares(userId);
   const available = useSharingAvailable(userId);
@@ -120,7 +122,7 @@ export function TicketShareSection({ userId, email, row, today }: Props) {
       <TicketList
         tickets={tickets}
         today={today}
-        canSend={(ticket) => canSendTicket({ ticket, available, received: false, startsAt, nowMs })}
+        canSend={(ticket) => canSendTicket({ ticket, available, received, startsAt, nowMs })}
         onSend={setSending}
         cancelAction={(t) => <CancelSend userId={userId} ticket={t} />}
       />

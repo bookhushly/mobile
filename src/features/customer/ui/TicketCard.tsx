@@ -13,7 +13,6 @@ import { View } from 'react-native';
 import { stillUsable, type LiveCodeState } from '@/features/customer/domain/liveCode';
 import {
   admittedLine,
-  staticTicketUrl,
   ticketMeta,
   type TicketView,
 } from '@/features/customer/domain/tickets';
@@ -125,7 +124,7 @@ export function TicketCard({
 
   const staticCode = (
     <>
-      <QrCode value={staticTicketUrl(ticket.id)} size={qrSize} accessibilityLabel={label} />
+      <QrCode value={ticket.printUrl} size={qrSize} accessibilityLabel={label} />
       {meta}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
         <Icon as={WifiOff} size="sm" tone="neutralFg" />

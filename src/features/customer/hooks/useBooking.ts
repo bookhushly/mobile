@@ -1,9 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { customerDb } from '@/features/customer/api/customerDb';
-import type { BookingKind } from '@/features/customer/domain/myBookings';
+import { fetchMyBookings } from '@/features/customer/api/myBookingsApi';
+import { isFallback } from '@/features/customer/api/fallback';
+import {
+  receivedAsEvent,
+  receivedFromName,
+  type BookingKind,
+} from '@/features/customer/domain/myBookings';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
-import { walletEntryToday, type BookingRows } from '@/features/customer/hooks/useMyBookings';
+import { MINE_BOUND, walletEntryToday, type BookingRows } from '@/features/customer/hooks/useMyBookings';
 import { fetchStamp, useLoadFailed } from '@/features/customer/hooks/loadState';
 import { useSavedWallet, useTodayAt } from '@/features/customer/hooks/useSavedWallet';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
@@ -12,6 +18,7 @@ import type {
   EventBookingRow,
   HotelBookingRow,
 } from '@/features/customer/schemas/bookings';
+import { api } from '@/shared/api/instance';
 import type { ApiError } from '@/shared/lib/errors';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 import type { Result } from '@/shared/lib/result';
@@ -43,6 +50,25 @@ const listed: Listed = {
   apartment: (rows, id) => rows.apartments.find((r) => r.id === id),
 };
 
+// A ticket a friend sent me: its booking isn't mine, so the database read can't see it. It is in
+// the received group of `/api/bookings/mine` (the same data the list shows).
+type ReceivedRow<K extends BookingKind> = { row: BookingRowOf[K]; fromName: string } | undefined;
+type ReceivedIn = { [K in BookingKind]: (rows: BookingRows, id: string) => ReceivedRow<K> };
+const receivedIn: ReceivedIn = {
+  event: (rows, id) => {
+    const g = rows.received?.find((r) => r.booking_id === id);
+    return g === undefined ? undefined : { row: receivedAsEvent(g), fromName: receivedFromName(g) };
+  },
+  hotel: () => undefined,
+  apartment: () => undefined,
+};
+
+type Found<K extends BookingKind> = {
+  row: BookingRowOf[K] | null;
+  /** Set when this is a booking a friend sent me tickets for. */
+  received: { fromName: string } | null;
+};
+
 const noRefetch = (): Promise<unknown> => Promise.resolve();
 
 export function useBooking<K extends BookingKind>(
@@ -52,6 +78,8 @@ export function useBooking<K extends BookingKind>(
 ): {
   /** undefined while loading (or failed); null when RLS shows no such booking. */
   row: BookingRowOf[K] | null | undefined;
+  /** Who sent these tickets, when the booking is one I received (never manageable). */
+  received?: { fromName: string } | null;
   /** The saved copy, only when the network load failed. */
   fromWallet: WalletEntry | null;
   /** When the saved copy was written (server clock), with `fromWallet`. */
@@ -64,20 +92,37 @@ export function useBooking<K extends BookingKind>(
   const qc = useQueryClient();
   const fetchOne: Fetchers[K] = fetchers[kind];
   const fromList: Listed[K] = listed[kind];
+  const fromReceivedIn: ReceivedIn[K] = receivedIn[kind];
   // Wrapped: TanStack's placeholder typing can't resolve a bare generic row type.
-  const q = useQuery({
+  const q = useQuery<Found<K>, Error, Found<K>>({
     queryKey: customerKeys.booking(userId, kind, id),
-    queryFn: async (): Promise<{ row: BookingRowOf[K] | null }> => {
+    queryFn: async ({ signal }): Promise<Found<K>> => {
       const r = await fetchOne(userId, id);
       if (!r.ok) throw new CustomerLoadError(r.error);
-      return { row: r.value };
+      if (r.value !== null) return { row: r.value, received: null };
+      // Not mine by RLS: maybe a friend's ticket. The list's data first, else one `/mine` read.
+      let rows = qc.getQueryData<BookingRows>(customerKeys.bookings(userId));
+      if (rows?.received === undefined && kind === 'event') {
+        const m = await fetchMyBookings(api, signal, MINE_BOUND);
+        // A failed read is not "not yours" (C17); a deploy without the route has no received.
+        if (!m.ok) throw new CustomerLoadError(m.error);
+        if (!isFallback(m.value))
+          rows = { events: [], hotels: [], apartments: [], received: m.value.received_tickets };
+      }
+      const f = rows === undefined ? undefined : fromReceivedIn(rows, id);
+      return f === undefined
+        ? { row: null, received: null }
+        : { row: f.row, received: { fromName: f.fromName } };
     },
     // The list row has the same columns: open the details at once while the fresh read runs.
     enabled: userId !== '',
-    placeholderData: () => {
+    placeholderData: (): Found<K> | undefined => {
       const rows = qc.getQueryData<BookingRows>(customerKeys.bookings(userId));
-      const row = rows === undefined ? undefined : fromList(rows, id);
-      return row === undefined ? undefined : { row };
+      if (rows === undefined) return undefined;
+      const row = fromList(rows, id);
+      if (row !== undefined) return { row, received: null };
+      const f = fromReceivedIn(rows, id);
+      return f === undefined ? undefined : { row: f.row, received: { fromName: f.fromName } };
     },
   });
   const failed = useLoadFailed(q, userId);
@@ -88,6 +133,7 @@ export function useBooking<K extends BookingKind>(
   const fromWallet = saved === undefined ? null : walletEntryToday(saved, today);
   return {
     row: q.data?.row,
+    received: q.data?.received ?? null,
     fromWallet,
     savedAt: fromWallet === null ? null : (wallet?.savedAt ?? null),
     today,

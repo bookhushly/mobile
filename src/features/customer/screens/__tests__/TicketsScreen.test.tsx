@@ -517,3 +517,17 @@ describe('one poll per booking (spec E2)', () => {
     expect(mockCodes).toHaveBeenLastCalledWith(null, true);
   });
 });
+
+it('does not show a ticket that was given away', async () => {
+  loaded({
+    row: oneTicket({
+      tickets: [
+        { id: T1, ticket_type: 'VIP', ticket_index: 1, checked_in_at: null },
+        { id: T2, ticket_type: 'VIP', ticket_index: 2, checked_in_at: null, shared_to: 'f@x.com' },
+      ],
+    }),
+  });
+  // Asking for the second page lands on the only ticket left: the given-away one has no page.
+  await show('1');
+  expect(polling()).toEqual([T1]);
+});
