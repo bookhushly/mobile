@@ -108,3 +108,58 @@ export function reviewNotice<T>(o: Failed<T>): Notice {
     return danger('This review couldn’t be posted.');
   });
 }
+
+// Ticket sharing (plan 2026-12-10, global constraints): these lines are exact.
+export const NO_ACCOUNT =
+  'No Bookhushly account uses that email. Ask them to sign up, then send it again.';
+export const SHARING_CLOSED = 'Sending closes 2 hours before the event';
+export const SHARE_NOT_DONE = 'Couldn’t send your ticket — try again.';
+export const SHARE_UNSURE = 'We couldn’t confirm whether your ticket was sent. Check again.';
+export const CANCEL_SEND_NOT_DONE = 'Couldn’t cancel the send — try again.';
+export const CANCEL_SEND_UNSURE = 'We couldn’t confirm whether the send was cancelled. Try again.';
+
+/** "Waiting for {email} to accept"; no address from the server reads "your friend". */
+export function waitingLine(email: string): string {
+  return `Waiting for ${email === '' ? 'your friend' : email} to accept`;
+}
+
+/** "Sent to {email}"; no address from the server reads "a friend". */
+export function sentLine(email: string): string {
+  return `Sent to ${email === '' ? 'a friend' : email}`;
+}
+
+export function shareNotice<T>(o: Failed<T>): Notice {
+  return notice(
+    o,
+    SHARE_UNSURE,
+    (r) => {
+      if (r === 'noAccount') return warning(NO_ACCOUNT);
+      if (r === 'self') {
+        return danger('That’s your own email. Enter the email of who you’re sending to.');
+      }
+      if (r === 'sharingClosed') return warning(SHARING_CLOSED);
+      if (r === 'alreadyUsed')
+        return danger('This ticket has already been used, so it can’t be sent.');
+      if (r === 'pendingExists') {
+        return warning('This ticket is already waiting for someone to accept it.');
+      }
+      if (r === 'tooManyPending') {
+        return warning('You have too many sends waiting. Wait for a reply or cancel one.');
+      }
+      if (r === 'forbidden' || r === 'notFound')
+        return danger('This ticket isn’t on your account.');
+      if (r === 'invalid') return danger('Check the email address and try again.');
+      return danger('This ticket can’t be sent right now.');
+    },
+    SHARE_NOT_DONE,
+  );
+}
+
+export function cancelShareNotice<T>(o: Failed<T>): Notice {
+  return notice(
+    o,
+    CANCEL_SEND_UNSURE,
+    () => warning('This send has already been answered. Pull to refresh.'),
+    CANCEL_SEND_NOT_DONE,
+  );
+}

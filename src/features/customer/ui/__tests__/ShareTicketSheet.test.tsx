@@ -1,0 +1,79 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import type { ActionState } from '@/features/customer/hooks/actionState';
+import type { ShareDone } from '@/features/customer/hooks/useTicketShares';
+import { ShareTicketSheet } from '@/features/customer/ui/ShareTicketSheet';
+
+const noop = () => undefined;
+
+function sheet(
+  state: ActionState<ShareDone>,
+  p: Partial<Parameters<typeof ShareTicketSheet>[0]> = {},
+) {
+  return (
+    <ShareTicketSheet
+      visible
+      ticketLabel="Ticket 2 · VIP"
+      title="Afrobeats night"
+      when="Tue 20 Oct · 7:00 pm"
+      ownEmails={['me@example.com']}
+      state={state}
+      unsettled={null}
+      onSend={noop}
+      onRecheck={noop}
+      onReset={noop}
+      onClose={noop}
+      {...p}
+    />
+  );
+}
+
+describe('ShareTicketSheet', () => {
+  it('refuses the user’s own email before any call', async () => {
+    const onSend = jest.fn();
+    await render(sheet({ kind: 'idle' }, { onSend }));
+    await fireEvent.changeText(screen.getByTestId('share-email'), ' ME@example.com ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText(/your own email/)).toBeTruthy();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('reviews "Send Ticket n · type to email?" then sends the normalised address', async () => {
+    const onSend = jest.fn();
+    await render(sheet({ kind: 'idle' }, { onSend }));
+    await fireEvent.changeText(screen.getByTestId('share-email'), ' Friend@Example.com ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Send Ticket 2 · VIP to friend@example.com?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledWith('friend@example.com');
+  });
+
+  it('a lost answer opens on Check again and never offers Send', async () => {
+    const onRecheck = jest.fn();
+    await render(
+      sheet({ kind: 'idle' }, { unsettled: { email: 'friend@example.com' }, onRecheck }),
+    );
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    expect(onRecheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 429 is not a refusal', async () => {
+    await render(
+      sheet({ kind: 'rateLimited', retryAfterSec: 5 }, { unsettled: { email: 'a@b.co' } }),
+    );
+    expect(screen.getByText('Too many tries. Wait a moment, then try again.')).toBeTruthy();
+  });
+
+  it('done says who it is waiting for', async () => {
+    await render(sheet({ kind: 'done', value: { toEmail: 'friend@example.com' } }));
+    expect(screen.getByText('Waiting for friend@example.com to accept')).toBeTruthy();
+  });
+
+  it('closing time refusal uses the cutoff copy', async () => {
+    await render(
+      sheet({ kind: 'refused', reason: 'sharingClosed' }, { unsettled: { email: 'a@b.co' } }),
+    );
+    expect(screen.getByText('Sending closes 2 hours before the event')).toBeTruthy();
+  });
+});

@@ -10,7 +10,14 @@ import { sentNotice } from '@/features/customer/hooks/sentNotice';
 import { BookingScreen } from '@/features/customer/screens/BookingScreen';
 import { refreshColors } from '@/shared/ui';
 
-import { ap, ev, ho, TODAY } from '../../hooks/__tests__/customerTestUtils';
+import {
+  ap,
+  ev,
+  ho,
+  makeQueryClient,
+  TODAY,
+  wrapper,
+} from '../../hooks/__tests__/customerTestUtils';
 
 jest.mock('@/features/customer/hooks/useBooking', () => ({ useBooking: jest.fn() }));
 jest.mock('@/shared/api/instance', () => ({
@@ -25,6 +32,10 @@ jest.mock('@/features/customer/ui/BookingActions', () => {
       createElement(Text, null, `manage ${target.kind} ${email}`),
   };
 });
+// Sharing is off on the server here: the tickets list has no send actions.
+jest.mock('@/features/customer/api/ticketSharesApi', () => ({
+  listShares: () => Promise.resolve({ ok: false, error: { kind: 'notFound' } }),
+}));
 jest.mock('expo-web-browser', () => ({
   openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })),
 }));
@@ -87,6 +98,7 @@ const h = {
 async function show(kind: 'event' | 'hotel' | 'apartment') {
   await render(
     <BookingScreen userId="u1" email="me@example.com" booking={{ kind, id: ID }} {...h} />,
+    { wrapper: wrapper(makeQueryClient()) },
   );
 }
 

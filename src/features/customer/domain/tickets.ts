@@ -102,3 +102,36 @@ export function ticketMeta(t: TicketView, holder: string | null): string {
     .filter((p): p is string => typeof p === 'string' && p !== '')
     .join(' · ');
 }
+
+/** Sending closes this long before the event starts (the server's `sharing_closed` is the authority). */
+const SHARING_CLOSES_BEFORE_MS = 2 * 3_600_000;
+
+// A timestamp without a zone ("2026-10-17T00:00:00") is Lagos time (UTC+1, no DST).
+const ZONED = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+/** When sending closes (epoch ms): two hours before the start. NaN when the start is unreadable. */
+export function sharingCutoff(eventDate: string): number {
+  const s = eventDate.trim();
+  const start = Date.parse(s.length > 10 && !ZONED.test(s) ? `${s}+01:00` : s);
+  return start - SHARING_CLOSES_BEFORE_MS;
+}
+
+/**
+ * Whether the row offers "Send to a friend": sharing is on, the ticket is mine and unused, not
+ * already on its way, the booking isn't one I received, and it is before the cutoff. An
+ * unreadable start never hides it: the server decides.
+ */
+export function canSendTicket(p: {
+  ticket: Pick<TicketView, 'admittedAt' | 'away'>;
+  available: boolean;
+  received: boolean;
+  /** `event_time`, else `event_date`. */
+  startsAt: string | null;
+  nowMs: number;
+}): boolean {
+  if (!p.available || p.received) return false;
+  if (p.ticket.admittedAt !== null || p.ticket.away !== null) return false;
+  if (p.startsAt === null) return true;
+  const cutoff = sharingCutoff(p.startsAt);
+  return !Number.isFinite(cutoff) || p.nowMs < cutoff;
+}

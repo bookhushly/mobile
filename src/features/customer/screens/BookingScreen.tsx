@@ -106,6 +106,7 @@ function EventBooking(p: One) {
     <EventDetails
       row={row}
       userId={userId}
+      email={p.email}
       pay={h}
       today={b.today}
       onBack={h.onBack}

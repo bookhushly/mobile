@@ -3,18 +3,20 @@ import type { ReactNode } from 'react';
 
 import { eventWhen, packagesLine } from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
-import { canShowTickets, ticketsOf } from '@/features/customer/domain/tickets';
+import { canShowTickets } from '@/features/customer/domain/tickets';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
 import { DetailRows } from '@/features/customer/ui/DetailRows';
 import { openMaps } from '@/features/customer/ui/links';
-import { TicketList } from '@/features/customer/ui/TicketList';
+import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 import { Banner, Button } from '@/shared/ui';
 
 type Props = {
   /** The signed-in customer (the pending-payment banner, P21). */
   userId: string;
+  /** The session email (a ticket is never sent to it). */
+  email: string;
   /** Pay now / Book again on a pending booking (P21). */
   pay: PayHandlers;
   row: EventBookingRow;
@@ -30,6 +32,7 @@ type Props = {
 export function EventDetails({
   row,
   userId,
+  email,
   pay,
   today,
   onBack,
@@ -81,7 +84,9 @@ export function EventDetails({
           { label: 'Payment', value: b.paid ? 'Paid' : 'Not paid', amount: row.total_amount },
         ]}
       />
-      {tickets === 'show' ? <TicketList tickets={ticketsOf(row)} today={today} /> : null}
+      {tickets === 'show' ? (
+        <TicketShareSection userId={userId} email={email} row={row} today={today} />
+      ) : null}
     </BookingFrame>
   );
 }
