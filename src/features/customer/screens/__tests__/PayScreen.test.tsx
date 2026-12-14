@@ -9,6 +9,7 @@ import { usePayment, type ReviewCancel } from '@/features/customer/hooks/usePaym
 import type { CheckoutEntry } from '@/features/customer/offline/checkoutStore';
 import { eventBookingRow, hotelBookingRow } from '@/features/customer/schemas/bookings';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
+import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import { PayScreen } from '@/features/customer/screens/PayScreen';
 
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
@@ -784,4 +785,37 @@ it('off-shape params read Booking not found', async () => {
     </QueryClientProvider>,
   );
   expect(screen.getByText('Booking not found')).toBeTruthy();
+});
+
+describe('signed out (a deep link to /pay)', () => {
+  async function renderSignedOut() {
+    await render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PayScreen
+          booking={{ kind: 'hotel', id: ID }}
+          free={false}
+          fromSelect={false}
+          userId=""
+          email=""
+          signedOut
+          {...handlers}
+        />
+      </QueryClientProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    useSignInPrompt.setState({ reason: null, pendingSave: null });
+  });
+
+  it('asks for sign-in in the sheet and offers a Sign in action, never a skeleton', async () => {
+    setRow(undefined);
+    await renderSignedOut();
+    expect(useSignInPrompt.getState().reason).toBe('book');
+    expect(screen.getByText('Sign in to pay')).toBeTruthy();
+    expect(screen.queryByLabelText('Loading')).toBeNull();
+    useSignInPrompt.setState({ reason: null });
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(useSignInPrompt.getState().reason).toBe('book');
+  });
 });

@@ -20,6 +20,7 @@ export default function PayRoute() {
       booking={bookingRefParams(params.kind, params.bookingId)}
       free={params.free === '1'}
       fromSelect={params.from === 'select'}
+      signedOut={state.status === 'signedOut'}
       userId={state.status === 'signedIn' ? state.userId : ''}
       email={state.status === 'signedIn' ? state.email : ''}
       onBack={() => {
