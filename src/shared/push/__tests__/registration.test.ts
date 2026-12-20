@@ -239,6 +239,57 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
       expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2);
     });
 
+    it('two SIGNED_OUTs at once (useAuth and Supabase’s event) share one DELETE', async () => {
+      const { reg, calls } = setup();
+      await reg.register();
+      await Promise.all([reg.removeSignedOut(), reg.removeSignedOut()]);
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    });
+
+    it('a later SIGNED_OUT after one that worked sends nothing more', async () => {
+      const { reg, calls } = setup();
+      await reg.register();
+      await reg.removeSignedOut();
+      await reg.removeSignedOut();
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    });
+
+    it('a sign-in while the expiry DELETE is in flight POSTs only after it lands', async () => {
+      let land: (v: unknown) => void = () => undefined;
+      const pending = new Promise((r) => {
+        land = r;
+      });
+      const { reg, calls } = setup({ 'DELETE /api/push/expo-token': [pending] });
+      await reg.register();
+      const removing = reg.removeSignedOut();
+      await Promise.resolve();
+      await Promise.resolve();
+      const registering = reg.register();
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE']);
+      land(ok({ ok: true }));
+      await Promise.all([removing, registering]);
+      expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE', 'POST']);
+    });
+
+    it('a register that starts before the DELETE goes out skips the DELETE (the row is the new account’s)', async () => {
+      let land: (v: unknown) => void = () => undefined;
+      const pending = new Promise((r) => {
+        land = r;
+      });
+      const { reg, calls } = setup({ 'POST /api/push/expo-token': [ok({ ok: true }), pending] });
+      await reg.register();
+      // A register is running (its POST hasn't answered) when the session ends.
+      const first = reg.register();
+      const removing = reg.removeSignedOut();
+      // The next account signs in before the DELETE could go out.
+      const second = reg.register();
+      land(ok({ ok: true }));
+      await Promise.all([first, removing, second]);
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0);
+      expect(calls.at(-1)?.method).toBe('POST');
+    });
+
     it('sends nothing when there is no token or the device id can’t be read', async () => {
       const { reg, calls, setToken } = setup();
       setToken(null);
