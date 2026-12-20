@@ -5,7 +5,8 @@ import type { ApiClient } from '@/shared/api/client';
 // Push token registration (web `docs/mobile/PUSH_API.md`, tier `user`). Register on every start
 // while signed in with permission; a token another account holds answers 202 and waits for a
 // silent `push_token_claim` push, whose nonce is confirmed once (claims last 10 minutes); the token
-// is removed before sign-out drops the session.
+// is removed before sign-out drops the session, and again without one after any sign-out the
+// chosen removal didn't cover (expired or revoked session): `device_id` proves the install (#260).
 
 const registered = z.union([
   z.object({ ok: z.literal(true) }),
@@ -33,6 +34,8 @@ export type RegisterOutcome = 'registered' | 'pending' | 'noToken' | 'failed';
 
 export function createPushRegistration(d: Deps) {
   let lastToken: string | null = null;
+  // The chosen sign-out's DELETE went through: nothing left for the after-sign-out step to do.
+  let removed = false;
   const confirmed = new Map<string, number>();
   // Claims that couldn't be confirmed yet (offline, a locked phone): tried again on the next
   // register, while they last (PUSH_API: keep received nonces for 10 minutes).
@@ -90,6 +93,7 @@ export function createPushRegistration(d: Deps) {
     });
     if (!r.ok) return 'failed';
     lastToken = token;
+    removed = false;
     if ('pending' in r.value) {
       pendingSince = d.now();
       fresh(waiting);
@@ -160,10 +164,39 @@ export function createPushRegistration(d: Deps) {
         // Registered at an earlier launch but not this one (offline, refused): still remove it.
         token ??= await d.token();
         if (token === null) return;
-        const r = await d.api.request(PATH, { method: 'DELETE', body: { token }, schema: done });
-        if (r.ok) lastToken = null;
+        const body = { token, device_id: await d.deviceId() };
+        const r = await d.api.request(PATH, { method: 'DELETE', body, schema: done });
+        if (r.ok) {
+          lastToken = null;
+          removed = true;
+        }
       } catch {
         // Sign-out goes on regardless.
+      }
+    },
+
+    /**
+     * After the session is gone (expired, revoked, or a chosen removal that failed): the same
+     * DELETE with no Authorization, which the server matches by the device id's hash. Tried once,
+     * never throws, never retried; the device id is kept (it proves this install next time).
+     */
+    async removeSignedOut(): Promise<void> {
+      if (removed) return;
+      await running?.catch(() => undefined);
+      try {
+        const token = lastToken ?? (await d.token());
+        if (token === null) return;
+        const body = { token, device_id: await d.deviceId() };
+        const r = await d.api.request(PATH, {
+          method: 'DELETE',
+          body,
+          schema: done,
+          auth: false,
+          maxRetries: 0,
+        });
+        if (r.ok) lastToken = null;
+      } catch {
+        // Best effort.
       }
     },
   };

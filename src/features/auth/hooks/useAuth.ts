@@ -11,6 +11,7 @@ import { queryClient } from '@/shared/api/queryClient';
 import { onceGuard } from '@/shared/lib/once';
 import {
   checkSignOut,
+  runAfterSignedOut,
   runAlwaysWipes,
   runBeforeSignOut,
   runSignOutUndone,
@@ -85,8 +86,10 @@ export const useAuth = create<Store>((set, get) => ({
     set({ state: reduceAuth(get().state, e) });
     // The one place every sign-out passes through (ours, an abandoned reset, a deletion, or the
     // server ending the session). A blocked or cancelled sign-out never dispatches SIGNED_OUT.
-    if (e.type === 'SIGNED_OUT') void runAlwaysWipes();
-    else if (e.type === 'INITIAL_SESSION' && e.session === null) {
+    if (e.type === 'SIGNED_OUT') {
+      void runAlwaysWipes();
+      void runAfterSignedOut();
+    } else if (e.type === 'INITIAL_SESSION' && e.session === null) {
       startupWipe(() => {
         void runAlwaysWipes();
       });

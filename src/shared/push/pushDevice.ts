@@ -4,7 +4,11 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { api, APP_VERSION } from '@/shared/api/instance';
-import { registerBeforeSignOut, registerSignOutUndone } from '@/shared/lib/signOutGuard';
+import {
+  registerAfterSignedOut,
+  registerBeforeSignOut,
+  registerSignOutUndone,
+} from '@/shared/lib/signOutGuard';
 import { readNotificationPermission } from '@/shared/platform/notificationPermission';
 import { secureKv } from '@/shared/platform/secureStore';
 import { claimFromTask, isClaimPush } from '@/shared/push/pushTarget';
@@ -97,6 +101,9 @@ void Notifications.registerTaskAsync(CLAIM_TASK).catch(() => undefined);
 // Before sign-out drops the session, this phone stops getting the account's pushes; a sign-out
 // that couldn't finish leaves the user signed in, so the phone registers again.
 registerBeforeSignOut(() => pushRegistration.remove());
+// A sign-out the app didn't choose (the session expired or was revoked) had no session to remove
+// the token with: it goes without one, by device id. Skipped when the chosen removal worked.
+registerAfterSignedOut(() => pushRegistration.removeSignedOut());
 registerSignOutUndone(async () => {
   await pushRegistration.register();
 });
