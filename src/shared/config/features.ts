@@ -23,8 +23,8 @@ const features: Features = {
   checkoutPayments: true,
   // Vendor mode (DECISION-11): on in all builds since 2026-12-08 for external TestFlight testing
   // (owner's call). Hotel, apartment and event vendors' Today and Earnings are still sample data
-  // until the web ships routes for them (see vendorSource.ts), and withdraw is refused for them
-  // (`wrong_category`); every other vendor screen is live.
+  // until the web ships routes for them (see vendorSource.ts); every other vendor screen is live.
+  // There is no withdraw for anyone (web #274: Bookhushly pays the wallet out).
   vendorMode: true,
   // Vendor mode reads and writes the web's vendor routes (web PR #248) instead of sample data, for
   // car rental, logistics and security companies and the wallet, plus hotel and apartment bookings

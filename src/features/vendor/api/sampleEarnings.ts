@@ -1,17 +1,12 @@
 import { sampleToday } from '@/features/vendor/api/sampleToday';
 import type { Activity, Earnings } from '@/features/vendor/domain/earnings';
 import { isQuoteKind, type ServedKind } from '@/features/vendor/domain/vendorProfile';
-import type { ApiError } from '@/shared/lib/errors';
-import { err, ok, type Result } from '@/shared/lib/result';
 
-// SAMPLE DATA (vendor mode is dev-only until the web vendor routes ship). A withdrawal made in this
-// session moves money out of "to withdraw" and shows as "being checked", as the web's will.
+// SAMPLE DATA (hotel, apartment and event vendors' Earnings, until the web ships routes for them).
+// Quote vendors' sample matches the live shape: no withdraw (web #274), a default payout account.
 
 const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
-
-const madeHere: Activity[] = [];
-let withdrawnHere = 0;
 
 function walletActivity(nowMs: number): Activity[] {
   return [
@@ -78,37 +73,14 @@ export function sampleEarnings(kind: ServedKind, nowMs: number): Earnings {
       rail: 'bank',
       month,
       wallet: null,
-      bank: { name: 'Access Bank', last2: '17' },
+      payoutAccount: { state: 'set', bankName: 'Access Bank', last4: '0417' },
       activity: bankActivity(nowMs),
     };
-  const w = sampleToday(kind, nowMs).wallet;
   return {
     rail: 'wallet',
     month,
-    wallet: { ...w, available: w.available - withdrawnHere },
-    bank: { name: 'GTBank', last2: '42' },
-    activity: [...madeHere, ...walletActivity(nowMs)],
+    wallet: sampleToday(kind, nowMs).wallet,
+    payoutAccount: { state: 'set', bankName: 'GTBank', last4: '0042' },
+    activity: walletActivity(nowMs),
   };
-}
-
-export function sampleWithdraw(
-  kind: ServedKind,
-  amount: number,
-  nowMs: number,
-): Result<Activity, ApiError> {
-  const e = sampleEarnings(kind, nowMs);
-  if (e.wallet === null || e.bank === null)
-    return err({ kind: 'conflict', code: 'no_bank_account' });
-  if (amount > e.wallet.available) return err({ kind: 'conflict', code: 'insufficient_balance' });
-  const a: Activity = {
-    id: `w-${String(madeHere.length + 1)}`,
-    kind: 'withdrawal',
-    title: `To ${e.bank.name} ••${e.bank.last2}`,
-    at: iso(nowMs),
-    amount,
-    status: 'pending',
-  };
-  madeHere.unshift(a);
-  withdrawnHere += amount;
-  return ok(a);
 }

@@ -8,6 +8,14 @@ import type { ApiError } from '@/shared/lib/errors';
 export function otherRefusal(
   a: ApiError | null,
 ): { title: string; message: string; transient: false } | null {
+  // Web #274 retired the vendor withdraw: Bookhushly pays out (automatically or by its admins). A
+  // 409 saying so is the answer, never "couldn't reach".
+  if (a?.kind === 'conflict' && (a.code === 'auto_payout' || a.code === 'manual_payout_admin'))
+    return {
+      title: 'Bookhushly pays you out',
+      message: 'Bookhushly sends your earnings to your bank account.',
+      transient: false,
+    };
   if (
     a === null ||
     a.kind !== 'unknown' ||

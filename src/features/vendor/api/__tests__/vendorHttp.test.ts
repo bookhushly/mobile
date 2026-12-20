@@ -224,17 +224,52 @@ describe('vendorHttp', () => {
     });
   });
 
-  it('withdraw money: sends the key and lets the client retry (the server stores the key)', async () => {
-    const { http, calls } = fake([
-      [/\/wallet\/withdraw$/, ok({ withdrawal: { id: 'w1', status: 'pending', amount: 20_000 } })],
-    ]);
-    expect(await http.withdraw(20_000, 'key-12345678')).toMatchObject({
-      ok: true,
-      value: { status: 'pending', amount: 20_000 },
+  describe('earnings', () => {
+    const wallet = [/\/api\/wallet$/, ok({ data: { balance: 326_500 } })] as const;
+    const txs = [/\/api\/wallet\/transactions/, ok({ data: [] })] as const;
+    const jobs = [/\/api\/vendor\/rfq\/jobs/, ok({ jobs: [] })] as const;
+
+    it('reads the payout account from /api/wallet/bank-accounts, never the legacy bank-details', async () => {
+      const { http, calls } = fake([
+        [
+          /\/api\/wallet\/bank-accounts$/,
+          ok({
+            data: [
+              {
+                id: 'ba1',
+                bank_name: 'GTBank',
+                bank_code: '058',
+                account_number: '0123451234',
+                account_name: 'SWIFT',
+                is_default: true,
+              },
+            ],
+          }),
+        ],
+        [...wallet],
+        [...txs],
+        [...jobs],
+      ]);
+      const r = await http.earnings(Date.parse('2026-11-29T07:20:00Z'));
+      expect(r).toMatchObject({
+        ok: true,
+        value: { payoutAccount: { state: 'set', bankName: 'GTBank', last4: '1234' } },
+      });
+      expect(calls.some((c) => c.path.includes('bank-details'))).toBe(false);
+      expect(JSON.stringify(r)).not.toContain('0123451234');
     });
-    expect(calls[0]).toMatchObject({
-      body: { amount: 20_000, idempotency_key: 'key-12345678' },
-      idempotent: true,
+
+    it('a failed payout-account read keeps the money on screen and says it couldn’t load', async () => {
+      const { http } = fake([
+        [/\/api\/wallet\/bank-accounts$/, err<ApiError>({ kind: 'unavailable', status: 500 })],
+        [...wallet],
+        [...txs],
+        [...jobs],
+      ]);
+      expect(await http.earnings(Date.parse('2026-11-29T07:20:00Z'))).toMatchObject({
+        ok: true,
+        value: { wallet: { available: 326_500 }, payoutAccount: { state: 'unknown' } },
+      });
     });
   });
 

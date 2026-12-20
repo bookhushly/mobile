@@ -4,6 +4,7 @@ import {
   jobFrom,
   monthFrom,
   offerRequestFrom,
+  payoutAccountFrom,
   requestDetailFrom,
   requestFrom,
   stayFrom,
@@ -228,11 +229,11 @@ describe('earningsFrom', () => {
           metadata: { bank_name: 'GTBank', account_number_last2: '42' },
         }),
       ],
-      bank: { bank_name: 'GTBank', bank_account_name: 'Swift', account_number_last2: '42' },
+      payoutAccount: { state: 'set', bankName: 'GTBank', last4: '1234' },
       nowMs: NOW,
     });
     expect(e.wallet).toEqual({ available: 326_500, held: 86_000, heldJobs: 2 });
-    expect(e.bank).toEqual({ name: 'GTBank', last2: '42' });
+    expect(e.payoutAccount).toEqual({ state: 'set', bankName: 'GTBank', last4: '1234' });
     expect(e.activity).toEqual([
       {
         id: 'p',
@@ -292,5 +293,45 @@ describe('stayFrom (/api/vendor/bookings)', () => {
     expect(stayFrom(stay({ status: 'completed' }))?.status).toBe('checked_out');
     expect(stayFrom(stay({ booking_type: 'event' }))).toBeNull();
     expect(stayFrom(stay({ check_out_date: null }))).toBeNull();
+  });
+});
+
+describe('payoutAccountFrom (GET /api/wallet/bank-accounts, web #274)', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 'ba1',
+    user_id: 'u1',
+    bank_name: 'GTBank',
+    bank_code: '058',
+    account_number: '0123451234',
+    account_name: 'SWIFT MOVERS',
+    is_verified: true,
+    is_default: true,
+    ...over,
+  });
+
+  it('the default account, by bank and last four digits only', () => {
+    expect(payoutAccountFrom([row({ is_default: false, bank_name: 'Zenith' }), row()])).toEqual({
+      state: 'set',
+      bankName: 'GTBank',
+      last4: '1234',
+    });
+  });
+
+  it('no account saved', () => {
+    expect(payoutAccountFrom([])).toEqual({ state: 'none' });
+  });
+
+  it('accounts saved but none is the default', () => {
+    expect(payoutAccountFrom([row({ is_default: false })])).toEqual({ state: 'noDefault' });
+  });
+
+  it('a failed read is “couldn’t load”, never “no account”', () => {
+    expect(payoutAccountFrom(null)).toEqual({ state: 'unknown' });
+  });
+
+  it('one odd row is dropped, not the whole list', () => {
+    expect(
+      payoutAccountFrom([{ is_default: true, bank_name: 7 }, row({ account_number: '12' }), row()]),
+    ).toEqual({ state: 'set', bankName: 'GTBank', last4: '1234' });
   });
 });

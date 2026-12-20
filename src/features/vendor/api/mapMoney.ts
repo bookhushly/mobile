@@ -1,6 +1,10 @@
-import type { Activity, Earnings } from '@/features/vendor/domain/earnings';
+import type { Activity, Earnings, PayoutAccount } from '@/features/vendor/domain/earnings';
 
-import type { ApiJob, ApiTransaction } from '@/features/vendor/schemas/vendorApi';
+import {
+  bankAccountRow,
+  type ApiJob,
+  type ApiTransaction,
+} from '@/features/vendor/schemas/vendorApi';
 import { lagosToday } from '@/shared/lib/lagosDay';
 
 /** Completed payouts, day by day: this month so far and the same days of last month. */
@@ -38,11 +42,7 @@ export function earningsFrom(i: {
   balance: number;
   jobs: readonly ApiJob[];
   transactions: readonly ApiTransaction[];
-  bank: {
-    bank_name?: string | null;
-    bank_account_name?: string | null;
-    account_number_last2?: string | null;
-  } | null;
+  payoutAccount: PayoutAccount;
   nowMs: number;
 }): Earnings {
   let held = 0;
@@ -77,13 +77,28 @@ export function earningsFrom(i: {
       });
     }
   }
-  const bankName = i.bank?.bank_name ?? null;
-  const last2 = i.bank?.account_number_last2 ?? null;
   return {
     rail: 'wallet',
     month: monthFrom(i.transactions, i.nowMs),
     wallet: { available: i.balance, held, heldJobs },
-    bank: bankName !== null && last2 !== null ? { name: bankName, last2 } : null,
+    payoutAccount: i.payoutAccount,
     activity,
   };
+}
+
+/**
+ * `GET /api/wallet/bank-accounts` rows (`user_bank_accounts`, default first) → the account the
+ * payout goes to: the default one, as bank and last four digits (the full number stops here). An
+ * odd row is dropped, not the list; `null` (the read failed) is `unknown`, never "no account".
+ */
+export function payoutAccountFrom(rows: readonly unknown[] | null): PayoutAccount {
+  if (rows === null) return { state: 'unknown' };
+  const ok = rows.flatMap((r) => {
+    const p = bankAccountRow.safeParse(r);
+    return p.success ? [p.data] : [];
+  });
+  if (ok.length === 0) return { state: 'none' };
+  const d = ok.find((r) => r.is_default === true);
+  if (d === undefined) return { state: 'noDefault' };
+  return { state: 'set', bankName: d.bank_name.trim(), last4: d.account_number.slice(-4) };
 }

@@ -1,14 +1,15 @@
-import { formatNaira } from '@/shared/lib/formatNaira';
 import { lagosToday, shortDate } from '@/shared/lib/lagosDay';
 
-// Earnings (plan slice 5). Request-for-quote vendors are paid into a Bookhushly wallet and withdraw
-// from it; hotels, apartments and events are paid to their bank by Paystack (web RAIL_A).
+// Earnings (plan slice 5). Request-for-quote vendors are paid into a Bookhushly wallet, and
+// Bookhushly pays the wallet out to their default payout account (the in-app withdraw was retired
+// by web #274); hotels, apartments and events are paid to their bank by Paystack (web RAIL_A).
 
 export type ActivityStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
 export type Activity = {
   id: string;
-  /** payout: a job's money into the wallet; withdrawal: out to the bank; bankPayout: Paystack. */
+  /** payout: a job's money into the wallet; withdrawal: out to the bank (past ones, or Bookhushly's
+   * payouts); bankPayout: Paystack. */
   kind: 'payout' | 'withdrawal' | 'bankPayout';
   title: string;
   at: string;
@@ -17,31 +18,28 @@ export type Activity = {
   status: ActivityStatus;
 };
 
+/**
+ * The account the money goes to. Only the bank and the last four digits ever leave the API layer.
+ * `unknown`: it couldn't be read (try again), which is never shown as "no account".
+ */
+export type PayoutAccount =
+  | { state: 'set'; bankName: string; last4: string }
+  | { state: 'none' }
+  | { state: 'noDefault' }
+  | { state: 'unknown' };
+
 export type Earnings = {
   rail: 'wallet' | 'bank';
   month: { now: number[]; then: number[]; daysInMonth: number };
   wallet: { available: number; held: number; heldJobs: number } | null;
-  /** Where withdrawals go (wallet) or payouts land (bank); null when none is on file. */
-  bank: { name: string; last2: string } | null;
+  /** Where Bookhushly pays the wallet out (wallet) or Paystack pays (bank). */
+  payoutAccount: PayoutAccount;
   activity: Activity[];
 };
 
-/** The web's minimum (`walletService.requestWithdrawalDirect`). */
-export const WITHDRAW_MIN = 500;
-
-export function withdrawProblem(raw: string, available: number): string | null {
-  if (available < WITHDRAW_MIN) return 'You have nothing to withdraw yet';
-  const t = raw.replace(/[,\s]/g, '');
-  if (t === '') return 'Enter an amount';
-  if (!/^\d+$/.test(t)) return 'Enter a whole amount in naira';
-  const n = Number(t);
-  if (n < WITHDRAW_MIN) return `The smallest withdrawal is ${formatNaira(WITHDRAW_MIN)}`;
-  if (n > available) return `You have ${formatNaira(available)} to withdraw`;
-  return null;
-}
-
-/** "GTBank ••42": only the last two digits ever reach the app. */
-export const bankLabel = (b: { name: string; last2: string }) => `${b.name} ••${b.last2}`;
+/** "GTBank •••• 1234". */
+export const accountLabel = (a: { bankName: string; last4: string }) =>
+  `${a.bankName} •••• ${a.last4}`;
 
 export function activityLine(a: Activity): string {
   const day = shortDate(lagosToday(Date.parse(a.at)));

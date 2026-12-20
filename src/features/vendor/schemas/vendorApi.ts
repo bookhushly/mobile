@@ -154,12 +154,16 @@ export const apiTransaction = z.object({
 export type ApiTransaction = z.infer<typeof apiTransaction>;
 export const transactionsBody = z.object({ data: z.array(apiTransaction) });
 
-export const bankBody = z.object({
-  data: z.object({ bank_name: str, bank_account_name: str, account_number_last2: str }),
-});
-
-export const withdrawBody = z.object({
-  withdrawal: z.object({ id: z.string(), status: z.string(), amount: z.coerce.number() }),
+/**
+ * `GET /api/wallet/bank-accounts` (web `lib/wallet/bank-accounts.js`, #274): `select *` on
+ * `user_bank_accounts`, default first. Rows are checked one by one (`bankAccountRow`), so one odd
+ * row can't hide the rest; only the bank name, the number's last digits and `is_default` are used.
+ */
+export const bankAccountsBody = z.object({ data: z.array(z.unknown()) });
+export const bankAccountRow = z.object({
+  bank_name: z.string().trim().min(1),
+  account_number: z.string().regex(/^\d{4,}$/),
+  is_default: z.boolean().nullable().optional(),
 });
 
 /** `GET /api/vendor/bookings` (older route, no contract doc): hotel, apartment and event bookings. */

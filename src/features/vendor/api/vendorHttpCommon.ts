@@ -9,8 +9,8 @@ import type { ApiError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 // The vendor routes (web `docs/mobile/VENDOR_API.md`, PR #248): what every part of the live layer
-// shares. Writes are never retried by the client except withdraw, whose key the server stores; a
-// lost quote is settled by the one-pending-offer rule (409).
+// shares. Writes are never retried by the client; a lost quote is settled by the one-pending-offer
+// rule (409). (Withdraw, the one retried write, was retired by web #274.)
 
 export type Requester = Pick<ApiClient, 'request'>;
 export type R<T> = Promise<Result<T, ApiError>>;
