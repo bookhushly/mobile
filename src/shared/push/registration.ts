@@ -25,12 +25,14 @@ type Deps = {
   token: () => Promise<string | null>;
   /** A random per-install secret (the server keeps only its hash). */
   deviceId: () => Promise<string>;
+  /** Signed in for real: nothing registers without a session (a stray listener or primer call). */
+  signedIn: () => boolean;
   platform: 'ios' | 'android';
   appVersion: string;
   now: () => number;
 };
 
-export type RegisterOutcome = 'registered' | 'pending' | 'noToken' | 'failed';
+export type RegisterOutcome = 'registered' | 'pending' | 'noToken' | 'failed' | 'signedOut';
 
 export function createPushRegistration(d: Deps) {
   let lastToken: string | null = null;
@@ -64,6 +66,7 @@ export function createPushRegistration(d: Deps) {
   // whose next attempt may itself be waiting on the DELETE.
   let attempt: Promise<RegisterOutcome> | null = null;
   function register(): Promise<RegisterOutcome> {
+    if (!d.signedIn()) return Promise.resolve('signedOut');
     asked += 1;
     if (running) return running;
     const run = async (): Promise<RegisterOutcome> => {
@@ -81,6 +84,7 @@ export function createPushRegistration(d: Deps) {
 
   async function registerOnce(): Promise<RegisterOutcome> {
     if (signedOutRemoval !== null) await signedOutRemoval;
+    if (!d.signedIn()) return 'signedOut';
     const p = registerAttempt();
     attempt = p;
     try {
@@ -124,13 +128,11 @@ export function createPushRegistration(d: Deps) {
   }
 
   async function removeWithoutSession(): Promise<void> {
-    const since = asked;
     await attempt?.catch(() => undefined);
     try {
       const token = lastToken ?? (await d.token());
       if (token === null) return;
       const body = { token, device_id: await d.deviceId() };
-      if (asked !== since) return;
       const r = await d.api.request(PATH, {
         method: 'DELETE',
         body,
@@ -138,7 +140,7 @@ export function createPushRegistration(d: Deps) {
         auth: false,
         maxRetries: 0,
       });
-      if (r.ok && asked === since) {
+      if (r.ok) {
         lastToken = null;
         removed = true;
       }
@@ -221,8 +223,9 @@ export function createPushRegistration(d: Deps) {
      * After the session is gone (expired, revoked, or a chosen removal that failed): the same
      * DELETE with no Authorization, which the server matches by the device id's hash. Tried once,
      * never throws, never retried; the device id is kept (it proves this install next time). Calls
-     * while one runs share it; a register asked for since it began skips it, because the row is
-     * then the next account's.
+     * while one runs share it. It is always sent: the next account's register waits for it, so it
+     * can never remove that account's row, and nothing cancels it (a failed or stray register would
+     * otherwise leave the old account's token bound).
      */
     removeSignedOut(): Promise<void> {
       if (removed) return Promise.resolve();

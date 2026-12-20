@@ -7,6 +7,7 @@ function setup(replies: Record<string, unknown[]> = {}) {
   const calls: Call[] = [];
   let now = 0;
   let token: string | null = 'ExponentPushToken[abc]';
+  let signedIn = true;
   const request = jest.fn(
     (path: string, opts: { method?: string; body?: unknown; auth?: false }) => {
       calls.push({
@@ -24,6 +25,7 @@ function setup(replies: Record<string, unknown[]> = {}) {
     api: { request } as never,
     token: () => Promise.resolve(token),
     deviceId: () => Promise.resolve('device-secret'),
+    signedIn: () => signedIn,
     platform: 'ios',
     appVersion: '1.2.0',
     now: () => now,
@@ -33,6 +35,9 @@ function setup(replies: Record<string, unknown[]> = {}) {
     calls,
     later: (ms: number) => {
       now += ms;
+    },
+    setSignedIn: (v: boolean) => {
+      signedIn = v;
     },
     setToken: (next: string | null) => {
       token = next;
@@ -149,6 +154,13 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
     expect(await reg.confirm('nonce-0010')).toBe(false);
     expect(await reg.register()).toBe('registered');
     expect(calls.filter((c) => c.path.endsWith('/confirm'))).toHaveLength(1);
+  });
+
+  it('register while signed out sends nothing (a stray listener or permission call)', async () => {
+    const { reg, calls, setSignedIn } = setup();
+    setSignedIn(false);
+    expect(await reg.register()).toBe('signedOut');
+    expect(calls).toHaveLength(0);
   });
 
   it('removes the registered token on sign-out, and never throws', async () => {
@@ -272,22 +284,35 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
       expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE', 'POST']);
     });
 
-    it('a register that starts before the DELETE goes out skips the DELETE (the row is the new account’s)', async () => {
+    it('the DELETE is still sent when a register attempt started and failed in between', async () => {
       let land: (v: unknown) => void = () => undefined;
       const pending = new Promise((r) => {
         land = r;
       });
-      const { reg, calls } = setup({ 'POST /api/push/expo-token': [ok({ ok: true }), pending] });
+      const { reg, calls } = setup({
+        'POST /api/push/expo-token': [ok({ ok: true }), pending],
+      });
       await reg.register();
-      // A register is running (its POST hasn't answered) when the session ends.
+      // A register is running (its POST hasn't answered) when the session ends; then it fails.
       const first = reg.register();
       const removing = reg.removeSignedOut();
-      // The next account signs in before the DELETE could go out.
-      const second = reg.register();
-      land(ok({ ok: true }));
-      await Promise.all([first, removing, second]);
-      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0);
-      expect(calls.at(-1)?.method).toBe('POST');
+      land(err({ kind: 'unavailable', status: 503 }));
+      await Promise.all([first, removing]);
+      expect(calls.map((c) => `${c.method ?? ''}${c.auth === false ? ' no-auth' : ''}`)).toEqual([
+        'POST',
+        'POST',
+        'DELETE no-auth',
+      ]);
+    });
+
+    it('a stray register while signed out never cancels the DELETE', async () => {
+      const { reg, calls, setSignedIn } = setup();
+      await reg.register();
+      setSignedIn(false);
+      const removing = reg.removeSignedOut();
+      await reg.register();
+      await removing;
+      expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE']);
     });
 
     it('sends nothing when there is no token or the device id can’t be read', async () => {
@@ -327,6 +352,7 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
       } as never,
       token: () => Promise.resolve('ExponentPushToken[abc]'),
       deviceId: () => Promise.reject(new Error('locked')),
+      signedIn: () => true,
       platform: 'ios',
       appVersion: '1.0.0',
       now: () => 0,
@@ -341,6 +367,7 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
       api: { request: (p: string) => (calls.push({ path: p }), Promise.resolve(ok({}))) } as never,
       token: () => Promise.resolve(null),
       deviceId: () => Promise.resolve('d'),
+      signedIn: () => true,
       platform: 'android',
       appVersion: '1.0.0',
       now: () => 0,
