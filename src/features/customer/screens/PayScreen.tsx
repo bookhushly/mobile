@@ -6,6 +6,7 @@ import { BackHandler } from 'react-native';
 
 import { rowPayState, type FlowState } from '@/features/customer/domain/checkout/paymentFlow';
 import type { StartErrorAction } from '@/features/customer/domain/checkout/paymentStatus';
+import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import {
   chargeEstimate,
   priceLines,
@@ -37,6 +38,8 @@ type Props = {
   /** `?from=select`: reached straight from Select in this session; only then may leaving cancel (A2a). */
   fromSelect: boolean;
   userId: string;
+  /** Signed out for certain (not still restoring a session): paying needs an account. */
+  signedOut?: boolean;
   /** The signed-in email: the receipt address when no checkout entry is cached. */
   email: string;
   onBack: () => void;
@@ -98,7 +101,31 @@ export function PayScreen(props: Props) {
       />
     );
   }
+  if (props.signedOut === true) return <SignedOutPay onBack={props.onBack} />;
   return <Pay {...props} booking={props.booking} />;
+}
+
+// A deep link can reach /pay without a session: ask for one, and keep a way to ask again.
+function SignedOutPay({ onBack }: { onBack: () => void }) {
+  const ask = useSignInPrompt((s) => s.ask);
+  useEffect(() => {
+    ask('book');
+  }, [ask]);
+  return (
+    <NoticeScreen
+      title="Payment"
+      icon={ReceiptText}
+      heading="Sign in to pay"
+      message="Your booking is in your account. Sign in to review and pay."
+      onBack={onBack}
+      action={{
+        label: 'Sign in',
+        onPress: () => {
+          ask('book');
+        },
+      }}
+    />
+  );
 }
 
 function Pay({

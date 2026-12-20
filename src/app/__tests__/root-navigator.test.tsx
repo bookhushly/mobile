@@ -81,9 +81,10 @@ const declared = () =>
     .map((s) => String(s.props.children));
 
 beforeEach(async () => {
+  jest.restoreAllMocks();
   await kv.delete('bh.browse');
   mockMode = { status: 'loading' };
-  useBrowseChoice.setState({ browsing: null });
+  useBrowseChoice.setState({ browsing: null, clearing: false });
   useAuth.setState({ state: { status: 'signedOut' }, recovery: false });
   resetLaunchIntroForTests();
 });
@@ -203,6 +204,16 @@ describe('signing out ends browsing', () => {
     await signOut();
     expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
     expect(kv.dump()['bh.browse']).toBeUndefined();
+    expect(mockRendered).not.toContain('(customer)');
+  });
+
+  it('while the stored choice is still being deleted, never renders customer', async () => {
+    await signIn();
+    // A slow disk: the delete has not landed when the sign-out renders.
+    jest.spyOn(kv, 'delete').mockImplementation(() => new Promise<void>(() => undefined));
+    await signOut();
+    expect(useBrowseChoice.getState().clearing).toBe(true);
+    expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
     expect(mockRendered).not.toContain('(customer)');
   });
 

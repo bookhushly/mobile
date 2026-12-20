@@ -144,7 +144,7 @@ const sampleSource: VendorSource = {
   events: (nowMs) => Promise.resolve(ok(sampleEvents(nowMs))),
 };
 
-/** Live routes where they exist; sample data for hotels' Today and Earnings. */
+/** Live routes where they exist; sample data for hotel, apartment and event vendors' Today and Earnings. */
 function liveSource(): VendorSource {
   const http = createVendorHttp(api);
   return {
@@ -164,7 +164,7 @@ function liveSource(): VendorSource {
     completeJob: (kind, id) => http.completeJob(kind, id),
     earnings: (kind, nowMs) =>
       isQuoteKind(kind) ? http.earnings(nowMs) : sampleSource.earnings(kind, nowMs),
-    // Only wallet vendors withdraw here; a hotel's Earnings is still sample data, so no real debit.
+    // Only wallet vendors withdraw here; hotel, apartment and event Earnings are still sample data, so no real debit.
     withdraw: (kind, amount, key) =>
       isQuoteKind(kind)
         ? http.withdraw(amount, key)

@@ -23,13 +23,14 @@ const features: Features = {
   checkoutPayments: true,
   // Vendor mode (DECISION-11): on in all builds since 2026-12-08 for external TestFlight testing
   // (owner's call). Hotel, apartment and event vendors' Today and Earnings are still sample data
-  // until the web ships routes for them (see vendorSource.ts); every other vendor screen is live.
+  // until the web ships routes for them (see vendorSource.ts), and withdraw is refused for them
+  // (`wrong_category`); every other vendor screen is live.
   vendorMode: true,
   // Vendor mode reads and writes the web's vendor routes (web PR #248) instead of sample data, for
   // car rental, logistics and security companies and the wallet, plus hotel and apartment bookings
-  // (`/api/vendor/bookings`) and apartment status changes. On since 2026-11-26, when the PR #248
-  // routes went live on production (probe: JSON 401 `unauthorized`). Events, the apartment calendar
-  // and the fleet stay on sample data until their routes are wired.
+  // (`/api/vendor/bookings`), apartment status changes, events, the apartment calendar and the
+  // fleet. On since 2026-11-26, when the PR #248 routes went live on production (probe: JSON 401
+  // `unauthorized`).
   vendorLiveData: true,
 };
 

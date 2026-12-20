@@ -97,7 +97,8 @@ function Navigator() {
   // No mode lookup mid-reset: the user is signed in by a code only until the new password is saved.
   const userId = auth.status === 'signedIn' && !recovery ? auth.userId : null;
   const { state: mode, chosen } = useModeState(userId);
-  const browsing = useBrowseChoice((s) => s.browsing);
+  // A clear in flight already counts as over, so signing out never renders back on customer.
+  const browsing = useBrowseChoice((s) => (s.clearing ? false : s.browsing));
   const loadBrowsing = useBrowseChoice((s) => s.load);
   const clearBrowsing = useBrowseChoice((s) => s.clear);
   const clearPending = useSignInPrompt((s) => s.clearPending);
@@ -108,7 +109,7 @@ function Navigator() {
   const modeSettled =
     auth.status === 'signedIn' && (mode.status === 'ready' || mode.status === 'error');
   useEffect(() => {
-    if (modeSettled) clearBrowsing();
+    if (modeSettled) void clearBrowsing();
   }, [modeSettled, clearBrowsing]);
   // Signing out before it settles (Account is reachable while customer is held). A store listener,
   // so the choice is gone before the render that would put a signed-out person back on customer.
@@ -118,7 +119,7 @@ function Navigator() {
       useAuth.subscribe((now, before) => {
         const wasSignedIn = before.state.status === 'signedIn' && !before.recovery;
         if (wasSignedIn && now.state.status === 'signedOut' && !now.recovery) {
-          clearBrowsing();
+          void clearBrowsing();
           // Whoever signs in next is not who asked.
           clearPending();
         }

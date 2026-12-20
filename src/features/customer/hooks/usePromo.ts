@@ -53,6 +53,12 @@ export function usePromo(
   remove: () => void;
 } {
   const [state, setState] = useState<PromoState>(IDLE);
+  // The latest state, readable inside `apply` after an await.
+  const current = useRef<PromoState>(IDLE);
+  const put = (next: PromoState) => {
+    current.current = next;
+    setState(next);
+  };
   const inFlight = useRef(false);
   // Each request's number; Remove (or unmount) moves it on, so a late answer is dropped.
   const latest = useRef(0);
@@ -69,7 +75,9 @@ export function usePromo(
     inFlight.current = true;
     latest.current += 1;
     const mine = latest.current;
-    setState({ phase: 'checking' });
+    // A code already applied survives a check that couldn't be answered.
+    const before = current.current;
+    put({ phase: 'checking' });
     const r = await validatePromo(api, {
       code,
       service_type: serviceType,
@@ -79,7 +87,7 @@ export function usePromo(
     inFlight.current = false;
     if (mine !== latest.current) return;
     if (r.ok) {
-      setState(
+      put(
         r.value.valid
           ? {
               phase: 'applied',
@@ -103,9 +111,17 @@ export function usePromo(
         : e.kind === 'unknown' && e.status === 400
           ? errorText(e.body)
           : null;
-    setState(
-      words === null ? { phase: 'error', words: COULD_NOT_CHECK } : { phase: 'invalid', words },
-    );
+    if (
+      words === null &&
+      before.phase === 'applied' &&
+      before.promo.forAmount === amount &&
+      before.promo.code.toLowerCase() === code.toLowerCase()
+    ) {
+      // Keep it; the server re-validates and prices the code at create, never this preview.
+      put(before);
+      return;
+    }
+    put(words === null ? { phase: 'error', words: COULD_NOT_CHECK } : { phase: 'invalid', words });
   };
 
   return {
@@ -114,7 +130,7 @@ export function usePromo(
     remove: () => {
       latest.current += 1;
       inFlight.current = false;
-      setState(IDLE);
+      put(IDLE);
     },
   };
 }
