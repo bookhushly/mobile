@@ -169,12 +169,26 @@ describe('listShares', () => {
     },
   );
 
-  it('an unknown status or a malformed row is a validation error', async () => {
-    for (const bad of [
-      { shares: [{ ...serverShare, status: 'weird' }] },
-      { shares: [{ id: S }] },
-      {},
-    ]) {
+  it('one odd row (unknown status, no event, a null booking) is dropped, not the whole list', async () => {
+    const good = { ...serverShare, id: 'good' };
+    const { client } = fakeRequester({
+      body: {
+        shares: [
+          { ...serverShare, id: 'x1', status: 'weird' },
+          { id: 'x2' },
+          { ...serverShare, id: 'x3', event: null },
+          { ...serverShare, id: 'x4', booking_id: null },
+          { ...serverShare, id: 'x5', ticket: { ticket_type: null, ticket_index: 1, seat: null } },
+          good,
+        ],
+      },
+    });
+    const r = await listShares(client, 'outgoing');
+    expect(r.ok && r.value.map((s) => s.id)).toEqual(['good']);
+  });
+
+  it('a body without a shares list is a validation error', async () => {
+    for (const bad of [{}, { shares: null }]) {
       const { client } = fakeRequester({ body: bad });
       expect(await listShares(client, 'incoming')).toEqual({
         ok: false,

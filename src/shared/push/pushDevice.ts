@@ -4,7 +4,11 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { api, APP_VERSION } from '@/shared/api/instance';
-import { registerBeforeSignOut, registerSignOutUndone } from '@/shared/lib/signOutGuard';
+import {
+  registerAfterSignedOut,
+  registerBeforeSignOut,
+  registerSignOutUndone,
+} from '@/shared/lib/signOutGuard';
 import { readNotificationPermission } from '@/shared/platform/notificationPermission';
 import { secureKv } from '@/shared/platform/secureStore';
 import { claimFromTask, isClaimPush } from '@/shared/push/pushTarget';
@@ -48,20 +52,23 @@ async function token(): Promise<string | null> {
   }
 }
 
-export const pushRegistration = createPushRegistration({
-  api,
-  token,
-  deviceId,
-  platform: Platform.OS === 'ios' ? 'ios' : 'android',
-  appVersion: APP_VERSION,
-  now: () => Date.now(),
-});
-
-/** Set by `usePush`: nothing is shown on screen while nobody is signed in. */
+/**
+ * Set by `usePush`: nothing is shown on screen, and nothing registers, while nobody is signed in.
+ */
 let signedIn = false;
 export function setPushSignedIn(v: boolean): void {
   signedIn = v;
 }
+
+export const pushRegistration = createPushRegistration({
+  api,
+  token,
+  deviceId,
+  signedIn: () => signedIn,
+  platform: Platform.OS === 'ios' ? 'ios' : 'android',
+  appVersion: APP_VERSION,
+  now: () => Date.now(),
+});
 
 // Foreground: show every push except the silent claim, which is answered, never shown; and
 // nothing at all while signed out (a token the server didn't drop must not show account news).
@@ -97,6 +104,10 @@ void Notifications.registerTaskAsync(CLAIM_TASK).catch(() => undefined);
 // Before sign-out drops the session, this phone stops getting the account's pushes; a sign-out
 // that couldn't finish leaves the user signed in, so the phone registers again.
 registerBeforeSignOut(() => pushRegistration.remove());
+// A sign-out the app didn't choose (the session expired or was revoked) had no session to remove
+// the token with: it goes without one, by device id. Skipped when the chosen removal worked; a
+// register (a sign-in) waits for it, and nothing registers while signed out.
+registerAfterSignedOut(() => pushRegistration.removeSignedOut());
 registerSignOutUndone(async () => {
   await pushRegistration.register();
 });

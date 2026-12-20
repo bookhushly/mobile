@@ -13,10 +13,7 @@ import {
   sampleMilestone,
   sampleStart,
 } from '@/features/vendor/api/sampleJobs';
-import {
-  sampleEarnings,
-  sampleWithdraw as sampleWithdrawMoney,
-} from '@/features/vendor/api/sampleEarnings';
+import { sampleEarnings } from '@/features/vendor/api/sampleEarnings';
 import {
   sampleBooking,
   sampleBookings,
@@ -29,7 +26,7 @@ import {
 import { sampleToday } from '@/features/vendor/api/sampleToday';
 import type { ListingBooking, StayStatus, VendorEvent } from '@/features/vendor/domain/listings';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import type { Activity, Earnings } from '@/features/vendor/domain/earnings';
+import type { Earnings } from '@/features/vendor/domain/earnings';
 import type { Milestone, VendorJob } from '@/features/vendor/domain/jobs';
 import type {
   MyOffer,
@@ -46,7 +43,7 @@ import { isQuoteKind } from '@/features/vendor/domain/vendorProfile';
 import { api } from '@/shared/api/instance';
 import { VENDOR_LIVE_DATA } from '@/shared/config/features';
 import type { ApiError } from '@/shared/lib/errors';
-import { err, ok, type Result } from '@/shared/lib/result';
+import { ok, type Result } from '@/shared/lib/result';
 
 /**
  * Every vendor read goes through here. Today it's sample data (vendor mode is dev-only); each read
@@ -81,13 +78,6 @@ export type VendorSource = {
   ): Promise<Result<VendorJob, ApiError>>;
   completeJob(kind: ServedKind, id: string, nowMs: number): Promise<Result<VendorJob, ApiError>>;
   earnings(kind: ServedKind, nowMs: number): Promise<Result<Earnings, ApiError>>;
-  /** A request Bookhushly checks before sending; `idempotencyKey` stops a retry paying out twice. */
-  withdraw(
-    kind: ServedKind,
-    amount: number,
-    idempotencyKey: string,
-    nowMs: number,
-  ): Promise<Result<Activity, ApiError>>;
   /** Hotels and apartments (`GET /api/vendor/bookings` on the web). */
   bookings(kind: ServedKind, nowMs: number): Promise<Result<ListingBooking[], ApiError>>;
   booking(kind: ServedKind, id: string, nowMs: number): Promise<Result<ListingBooking, ApiError>>;
@@ -132,8 +122,6 @@ const sampleSource: VendorSource = {
     Promise.resolve(sampleMilestone(kind, id, m, photoUri, nowMs)),
   completeJob: (kind, id, nowMs) => Promise.resolve(sampleComplete(kind, id, nowMs)),
   earnings: (kind, nowMs) => Promise.resolve(ok(sampleEarnings(kind, nowMs))),
-  withdraw: (kind, amount, _key, nowMs) =>
-    Promise.resolve(sampleWithdrawMoney(kind, amount, nowMs)),
   bookings: (kind, nowMs) => Promise.resolve(ok(sampleBookings(kind, nowMs))),
   booking: (kind, id, nowMs) => Promise.resolve(sampleBooking(kind, id, nowMs)),
   moveBooking: (kind, id, from, to, nowMs) =>
@@ -164,11 +152,6 @@ function liveSource(): VendorSource {
     completeJob: (kind, id) => http.completeJob(kind, id),
     earnings: (kind, nowMs) =>
       isQuoteKind(kind) ? http.earnings(nowMs) : sampleSource.earnings(kind, nowMs),
-    // Only wallet vendors withdraw here; hotel, apartment and event Earnings are still sample data, so no real debit.
-    withdraw: (kind, amount, key) =>
-      isQuoteKind(kind)
-        ? http.withdraw(amount, key)
-        : Promise.resolve(err({ kind: 'forbidden', code: 'wrong_category' })),
     bookings: (kind) => http.bookings(kind),
     booking: (kind, id) => http.booking(kind, id),
     moveBooking: (kind, id, from, to) => http.moveBooking(kind, id, from, to),

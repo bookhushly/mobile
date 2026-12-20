@@ -114,6 +114,23 @@ export async function runBeforeSignOut(limitMs = BEFORE_SIGN_OUT_MS): Promise<vo
   clearTimeout(timer);
 }
 
+// Work for after the session is gone, on every real sign-out (chosen, expired, revoked, deletion)
+// but not a signed-out cold start: removing this phone's push token without a session (web #260).
+// Best effort: each step is tried once and a failure never reaches sign-out.
+const afterSignedOut: (() => Promise<void>)[] = [];
+
+export function registerAfterSignedOut(step: () => Promise<void>): void {
+  if (!afterSignedOut.includes(step)) afterSignedOut.push(step);
+}
+
+export async function runAfterSignedOut(): Promise<void> {
+  await Promise.allSettled(
+    afterSignedOut.map(async (s) => {
+      await s();
+    }),
+  );
+}
+
 // A sign-out that couldn't finish (the session is still here): undo what ran before it.
 const undone: (() => Promise<void>)[] = [];
 

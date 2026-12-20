@@ -154,12 +154,16 @@ export const apiTransaction = z.object({
 export type ApiTransaction = z.infer<typeof apiTransaction>;
 export const transactionsBody = z.object({ data: z.array(apiTransaction) });
 
-export const bankBody = z.object({
-  data: z.object({ bank_name: str, bank_account_name: str, account_number_last2: str }),
-});
-
-export const withdrawBody = z.object({
-  withdrawal: z.object({ id: z.string(), status: z.string(), amount: z.coerce.number() }),
+/**
+ * `GET /api/wallet/bank-accounts` (web `lib/wallet/bank-accounts.js`, #274): `select *` on
+ * `user_bank_accounts`, default first. Rows are checked one by one (`bankAccountRow`), so one odd
+ * row can't hide the rest; only the bank name, the number's last digits and `is_default` are used.
+ */
+export const bankAccountsBody = z.object({ data: z.array(z.unknown()) });
+export const bankAccountRow = z.object({
+  bank_name: z.string().trim().min(1),
+  account_number: z.string().regex(/^\d{4,}$/),
+  is_default: z.boolean().nullable().optional(),
 });
 
 /** `GET /api/vendor/bookings` (older route, no contract doc): hotel, apartment and event bookings. */
@@ -188,15 +192,17 @@ export const moveBody = z.object({
 });
 
 /**
- * `GET /api/vendor/apartments/blocked-dates?apartment_id&year&month` (older route, no contract doc,
- * no `code`s): the vendor's blocks (both ends included) and the guests' stays around that month.
+ * `GET /api/vendor/apartments/blocked-dates?apartment_id&year&month` (web `docs/mobile/VENDOR_API.md`,
+ * #261): the vendor's blocks (both ends included) and the guests' stays from the month before to the
+ * month after. A failed read is a 503 `lookup_failed`, never an empty 200.
  */
 export const blockedDatesBody = z.object({
   blocked: z.array(z.object({ id: z.string(), start_date: z.string(), end_date: z.string() })),
   booked: z.array(z.object({ check_in_date: z.string(), check_out_date: z.string() })),
 });
 export const blockCreatedBody = z.object({ data: z.object({ id: z.string() }) });
-export const blockDeletedBody = z.object({ success: z.literal(true) });
+/** `PATCH …/blocked-dates {apartment_id, date}`: the night is open (`changed: false` if it already was). */
+export const nightOpenedBody = z.object({ success: z.literal(true), changed: z.boolean() });
 
 /** The vendor's own apartments (RLS lets an owner read them whatever their status). */
 export const apartmentRow = z.object({

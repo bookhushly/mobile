@@ -1,5 +1,7 @@
 import {
   checkSignOut,
+  registerAfterSignedOut,
+  runAfterSignedOut,
   registerSignOutGuard,
   registerAlwaysWipe,
   registerBeforeSignOut,
@@ -101,5 +103,17 @@ describe('runBeforeSignOut (needs the session, so it runs before sign-out drops 
     const started = Date.now();
     await runBeforeSignOut(30);
     expect(Date.now() - started).toBeLessThan(1_000);
+  });
+});
+
+describe('runAfterSignedOut (the session is already gone)', () => {
+  it('runs every step, and one failing doesn’t stop the others or reject', async () => {
+    const a = jest.fn(() => Promise.reject(new Error('offline')));
+    const b = jest.fn(() => Promise.resolve());
+    registerAfterSignedOut(a);
+    registerAfterSignedOut(b);
+    await expect(runAfterSignedOut()).resolves.toBeUndefined();
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).toHaveBeenCalledTimes(1);
   });
 });

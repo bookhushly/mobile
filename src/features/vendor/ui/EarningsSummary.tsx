@@ -1,7 +1,7 @@
 import { Landmark } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { bankLabel, type Earnings } from '@/features/vendor/domain/earnings';
+import { accountLabel, type Earnings, type PayoutAccount } from '@/features/vendor/domain/earnings';
 import { MonthCard } from '@/features/vendor/ui/MonthCard';
 import { borderWidth, color, radius, space } from '@/shared/theme';
 import { Banner, Button, formatNaira, Icon, Text } from '@/shared/ui';
@@ -45,14 +45,65 @@ function MoneyRow({
   );
 }
 
+/** Where Bookhushly pays the wallet out. A failed read says so; it is never "no account". */
+function PayoutAccountRow({
+  account,
+  onOpenWeb,
+  onRetry,
+}: {
+  account: PayoutAccount;
+  onOpenWeb: () => void;
+  onRetry: () => void;
+}) {
+  if (account.state === 'set')
+    return (
+      <View style={{ flexDirection: 'row', gap: space.s4, alignItems: 'center' }}>
+        <Icon as={Landmark} size="md" />
+        <Text variant="bodySm" style={{ flex: 1 }}>
+          {`Paid to ${accountLabel(account)}`}
+        </Text>
+      </View>
+    );
+  if (account.state === 'unknown')
+    return (
+      <View style={{ gap: space.s3 }}>
+        <Text variant="bodySm" tone="textSecondary">
+          Couldn’t load your payout account. Try again.
+        </Text>
+        <Button label="Try again" variant="secondary" onPress={onRetry} />
+      </View>
+    );
+  if (account.state === 'refused')
+    return (
+      <View style={{ gap: space.s3 }}>
+        <Text variant="bodySm">
+          Your vendor account isn’t active, so payouts are paused. Check bookhushly.com.
+        </Text>
+        <Button label="Open bookhushly.com" variant="secondary" onPress={onOpenWeb} />
+      </View>
+    );
+  return (
+    <View style={{ gap: space.s3 }}>
+      <Text variant="bodySm">
+        {account.state === 'none'
+          ? 'Add a payout account on bookhushly.com'
+          : 'Choose a default payout account on bookhushly.com'}
+      </Text>
+      <Button label="Open bookhushly.com" variant="secondary" onPress={onOpenWeb} />
+    </View>
+  );
+}
+
 type Props = {
   earnings: Earnings;
   labels: { thisMonth: string; lastMonth: string };
   onOpenWeb: () => void;
+  /** Reads Earnings again (the payout account couldn't be read). */
+  onRetry: () => void;
 };
 
-/** The top of Earnings: the month, the money you can take out and what's held, where it's paid. */
-export function EarningsSummary({ earnings: e, labels, onOpenWeb }: Props) {
+/** The top of Earnings: the month, the balance and what's held, where it's paid. */
+export function EarningsSummary({ earnings: e, labels, onOpenWeb, onRetry }: Props) {
   const w = e.wallet;
   return (
     <View style={{ gap: space.s6, paddingBottom: space.s4 }}>
@@ -74,7 +125,7 @@ export function EarningsSummary({ earnings: e, labels, onOpenWeb }: Props) {
             paddingHorizontal: space.s5,
           }}
         >
-          <MoneyRow label="To withdraw" detail="Yours now" value={w.available} first />
+          <MoneyRow label="Balance" detail="Yours now" value={w.available} first />
           <MoneyRow
             label="On hold"
             detail={
@@ -87,7 +138,12 @@ export function EarningsSummary({ earnings: e, labels, onOpenWeb }: Props) {
           />
         </View>
       )}
-      {e.rail !== 'bank' ? null : e.bank === null ? (
+      {e.rail === 'wallet' ||
+      e.payoutAccount.state === 'unknown' ||
+      e.payoutAccount.state === 'refused' ? (
+        // A failed or refused read says so on either rail; never "add your bank details".
+        <PayoutAccountRow account={e.payoutAccount} onOpenWeb={onOpenWeb} onRetry={onRetry} />
+      ) : e.payoutAccount.state !== 'set' ? (
         <>
           <Banner
             tone="neutral"
@@ -100,7 +156,7 @@ export function EarningsSummary({ earnings: e, labels, onOpenWeb }: Props) {
         <View style={{ flexDirection: 'row', gap: space.s4, alignItems: 'center' }}>
           <Icon as={Landmark} size="md" />
           <Text variant="bodySm" style={{ flex: 1 }}>
-            {`Paystack pays your share to ${bankLabel(e.bank)} after each booking.`}
+            {`Paystack pays your share to ${accountLabel(e.payoutAccount)} after each booking.`}
           </Text>
         </View>
       )}

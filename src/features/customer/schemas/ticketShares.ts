@@ -97,7 +97,14 @@ const shareRow = z
     },
   }));
 
-export const sharesBody = z.object({ shares: z.array(shareRow) }).transform((b) => b.shares);
+/**
+ * One odd row (an unknown status, a ticket or event the server couldn't join) is dropped on its
+ * own, as the received groups are: the rest of the list still shows. A share without its booking,
+ * ticket or event couldn't be drawn honestly, so it isn't made nullable.
+ */
+export const sharesBody = z
+  .object({ shares: z.array(shareRow.nullable().catch(null)) })
+  .transform((b) => b.shares.filter((s): s is TicketShare => s !== null));
 
 export type RespondResult = {
   status: 'accepted' | 'declined';

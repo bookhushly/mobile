@@ -1,6 +1,7 @@
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAuthNotice } from '@/features/auth/hooks/useAuthNotice';
 import {
+  registerAfterSignedOut,
   registerAlwaysWipe,
   registerSignOutGuard,
   type SignOutCheck,
@@ -30,10 +31,12 @@ const signedIn = { status: 'signedIn', userId: 'u1', email: 'a@b.co' } as const;
 const gateCheck = jest.fn<Promise<SignOutCheck>, [string]>();
 const gateWipe = jest.fn<Promise<void>, [string]>();
 const walletWipe = jest.fn<Promise<void>, []>();
+const pushUnregister = jest.fn<Promise<void>, []>();
 
 beforeAll(() => {
   registerSignOutGuard({ check: gateCheck, syncNow: () => Promise.resolve(), wipe: gateWipe });
   registerAlwaysWipe(walletWipe);
+  registerAfterSignedOut(pushUnregister);
 });
 
 beforeEach(() => {
@@ -45,6 +48,7 @@ beforeEach(() => {
   gateCheck.mockResolvedValue({ unsynced: 0, unsyncable: 0 });
   gateWipe.mockResolvedValue(undefined);
   walletWipe.mockResolvedValue(undefined);
+  pushUnregister.mockResolvedValue(undefined);
 });
 
 const signedOut = () => {
@@ -140,4 +144,28 @@ it('a cold start with a session wipes nothing', () => {
   useAuth.setState({ state: { status: 'loading' } });
   useAuth.getState().dispatch({ type: 'INITIAL_SESSION', session: { userId: 'u1', email: '' } });
   expect(walletWipe).not.toHaveBeenCalled();
+});
+
+describe('after-signed-out steps (push unregister without a session, web #260)', () => {
+  it('run when the server ends the session', () => {
+    useAuth.getState().dispatch({ type: 'SIGNED_OUT' });
+    expect(pushUnregister).toHaveBeenCalledTimes(1);
+  });
+
+  it('run after a chosen sign-out too (the step itself skips what is already done)', async () => {
+    await useAuth.getState().signOut();
+    expect(pushUnregister).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failing step never keeps the user signed in', async () => {
+    pushUnregister.mockRejectedValue(new Error('offline'));
+    await useAuth.getState().signOut();
+    signedOut();
+  });
+
+  it('do not run at a cold start with no session (nothing was signed out)', () => {
+    useAuth.setState({ state: { status: 'loading' } });
+    useAuth.getState().dispatch({ type: 'INITIAL_SESSION', session: null });
+    expect(pushUnregister).not.toHaveBeenCalled();
+  });
 });

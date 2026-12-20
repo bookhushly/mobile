@@ -1,22 +1,31 @@
 import { createPushRegistration } from '@/shared/push/registration';
 import { err, ok } from '@/shared/lib/result';
 
-type Call = { path: string; method?: string; body?: unknown };
+type Call = { path: string; method?: string; body?: unknown; auth?: false };
 
 function setup(replies: Record<string, unknown[]> = {}) {
   const calls: Call[] = [];
   let now = 0;
-  let token = 'ExponentPushToken[abc]';
-  const request = jest.fn((path: string, opts: { method?: string; body?: unknown }) => {
-    calls.push({ path, method: opts.method, body: opts.body });
-    const key = `${opts.method ?? 'GET'} ${path}`;
-    const next = replies[key]?.shift();
-    return Promise.resolve(next ?? ok({ ok: true }));
-  });
+  let token: string | null = 'ExponentPushToken[abc]';
+  let signedIn = true;
+  const request = jest.fn(
+    (path: string, opts: { method?: string; body?: unknown; auth?: false }) => {
+      calls.push({
+        path,
+        method: opts.method,
+        body: opts.body,
+        ...(opts.auth === false ? { auth: false as const } : {}),
+      });
+      const key = `${opts.method ?? 'GET'} ${path}`;
+      const next = replies[key]?.shift();
+      return Promise.resolve(next ?? ok({ ok: true }));
+    },
+  );
   const reg = createPushRegistration({
     api: { request } as never,
     token: () => Promise.resolve(token),
     deviceId: () => Promise.resolve('device-secret'),
+    signedIn: () => signedIn,
     platform: 'ios',
     appVersion: '1.2.0',
     now: () => now,
@@ -27,7 +36,10 @@ function setup(replies: Record<string, unknown[]> = {}) {
     later: (ms: number) => {
       now += ms;
     },
-    setToken: (next: string) => {
+    setSignedIn: (v: boolean) => {
+      signedIn = v;
+    },
+    setToken: (next: string | null) => {
       token = next;
     },
   };
@@ -144,6 +156,13 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
     expect(calls.filter((c) => c.path.endsWith('/confirm'))).toHaveLength(1);
   });
 
+  it('register while signed out sends nothing (a stray listener or permission call)', async () => {
+    const { reg, calls, setSignedIn } = setup();
+    setSignedIn(false);
+    expect(await reg.register()).toBe('signedOut');
+    expect(calls).toHaveLength(0);
+  });
+
   it('removes the registered token on sign-out, and never throws', async () => {
     const { reg, calls } = setup({
       'DELETE /api/push/expo-token': [err({ kind: 'network' })],
@@ -153,7 +172,7 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
     expect(calls.at(-1)).toEqual({
       path: '/api/push/expo-token',
       method: 'DELETE',
-      body: { token: 'ExponentPushToken[abc]' },
+      body: { token: 'ExponentPushToken[abc]', device_id: 'device-secret' },
     });
   });
 
@@ -170,8 +189,138 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
     const { reg, calls } = setup();
     await reg.remove();
     expect(calls).toEqual([
-      { path: '/api/push/expo-token', method: 'DELETE', body: { token: 'ExponentPushToken[abc]' } },
+      {
+        path: '/api/push/expo-token',
+        method: 'DELETE',
+        body: { token: 'ExponentPushToken[abc]', device_id: 'device-secret' },
+      },
     ]);
+  });
+
+  describe('after a sign-out the app didn’t choose (web #260: device_id works without a session)', () => {
+    it('sends the DELETE with the device id and no Authorization', async () => {
+      const { reg, calls } = setup();
+      await reg.register();
+      await reg.removeSignedOut();
+      expect(calls.at(-1)).toEqual({
+        path: '/api/push/expo-token',
+        method: 'DELETE',
+        body: { token: 'ExponentPushToken[abc]', device_id: 'device-secret' },
+        auth: false,
+      });
+    });
+
+    it('is tried once, never throws, and a failure doesn’t retry', async () => {
+      const { reg, calls } = setup({
+        'DELETE /api/push/expo-token': [
+          err({ kind: 'unavailable', status: 503, code: 'remove_failed' }),
+        ],
+      });
+      await reg.register();
+      await expect(reg.removeSignedOut()).resolves.toBeUndefined();
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    });
+
+    it('is skipped when the chosen sign-out already removed the token', async () => {
+      const { reg, calls } = setup();
+      await reg.register();
+      await reg.remove();
+      await reg.removeSignedOut();
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    });
+
+    it('runs again after the chosen removal failed', async () => {
+      const { reg, calls } = setup({
+        'DELETE /api/push/expo-token': [err({ kind: 'network' })],
+      });
+      await reg.register();
+      await reg.remove();
+      await reg.removeSignedOut();
+      expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.auth)).toEqual([
+        undefined,
+        false,
+      ]);
+    });
+
+    it('a register after a removal arms it again', async () => {
+      const { reg, calls } = setup();
+      await reg.register();
+      await reg.remove();
+      await reg.register();
+      await reg.removeSignedOut();
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2);
+    });
+
+    it('two SIGNED_OUTs at once (useAuth and Supabase’s event) share one DELETE', async () => {
+      const { reg, calls } = setup();
+      await reg.register();
+      await Promise.all([reg.removeSignedOut(), reg.removeSignedOut()]);
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    });
+
+    it('a later SIGNED_OUT after one that worked sends nothing more', async () => {
+      const { reg, calls } = setup();
+      await reg.register();
+      await reg.removeSignedOut();
+      await reg.removeSignedOut();
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    });
+
+    it('a sign-in while the expiry DELETE is in flight POSTs only after it lands', async () => {
+      let land: (v: unknown) => void = () => undefined;
+      const pending = new Promise((r) => {
+        land = r;
+      });
+      const { reg, calls } = setup({ 'DELETE /api/push/expo-token': [pending] });
+      await reg.register();
+      const removing = reg.removeSignedOut();
+      await Promise.resolve();
+      await Promise.resolve();
+      const registering = reg.register();
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE']);
+      land(ok({ ok: true }));
+      await Promise.all([removing, registering]);
+      expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE', 'POST']);
+    });
+
+    it('the DELETE is still sent when a register attempt started and failed in between', async () => {
+      let land: (v: unknown) => void = () => undefined;
+      const pending = new Promise((r) => {
+        land = r;
+      });
+      const { reg, calls } = setup({
+        'POST /api/push/expo-token': [ok({ ok: true }), pending],
+      });
+      await reg.register();
+      // A register is running (its POST hasn't answered) when the session ends; then it fails.
+      const first = reg.register();
+      const removing = reg.removeSignedOut();
+      land(err({ kind: 'unavailable', status: 503 }));
+      await Promise.all([first, removing]);
+      expect(calls.map((c) => `${c.method ?? ''}${c.auth === false ? ' no-auth' : ''}`)).toEqual([
+        'POST',
+        'POST',
+        'DELETE no-auth',
+      ]);
+    });
+
+    it('a stray register while signed out never cancels the DELETE', async () => {
+      const { reg, calls, setSignedIn } = setup();
+      await reg.register();
+      setSignedIn(false);
+      const removing = reg.removeSignedOut();
+      await reg.register();
+      await removing;
+      expect(calls.map((c) => c.method)).toEqual(['POST', 'DELETE']);
+    });
+
+    it('sends nothing when there is no token or the device id can’t be read', async () => {
+      const { reg, calls, setToken } = setup();
+      setToken(null);
+      await reg.removeSignedOut();
+      expect(calls).toHaveLength(0);
+    });
   });
 
   it('a claim that couldn’t be confirmed is tried again when the server next says 202', async () => {
@@ -203,6 +352,7 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
       } as never,
       token: () => Promise.resolve('ExponentPushToken[abc]'),
       deviceId: () => Promise.reject(new Error('locked')),
+      signedIn: () => true,
       platform: 'ios',
       appVersion: '1.0.0',
       now: () => 0,
@@ -217,6 +367,7 @@ describe('push registration (web docs/mobile/PUSH_API.md)', () => {
       api: { request: (p: string) => (calls.push({ path: p }), Promise.resolve(ok({}))) } as never,
       token: () => Promise.resolve(null),
       deviceId: () => Promise.resolve('d'),
+      signedIn: () => true,
       platform: 'android',
       appVersion: '1.0.0',
       now: () => 0,

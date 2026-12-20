@@ -5,7 +5,8 @@ import type { ApiClient } from '@/shared/api/client';
 // Push token registration (web `docs/mobile/PUSH_API.md`, tier `user`). Register on every start
 // while signed in with permission; a token another account holds answers 202 and waits for a
 // silent `push_token_claim` push, whose nonce is confirmed once (claims last 10 minutes); the token
-// is removed before sign-out drops the session.
+// is removed before sign-out drops the session, and again without one after any sign-out the
+// chosen removal didn't cover (expired or revoked session): `device_id` proves the install (#260).
 
 const registered = z.union([
   z.object({ ok: z.literal(true) }),
@@ -24,15 +25,19 @@ type Deps = {
   token: () => Promise<string | null>;
   /** A random per-install secret (the server keeps only its hash). */
   deviceId: () => Promise<string>;
+  /** Signed in for real: nothing registers without a session (a stray listener or primer call). */
+  signedIn: () => boolean;
   platform: 'ios' | 'android';
   appVersion: string;
   now: () => number;
 };
 
-export type RegisterOutcome = 'registered' | 'pending' | 'noToken' | 'failed';
+export type RegisterOutcome = 'registered' | 'pending' | 'noToken' | 'failed' | 'signedOut';
 
 export function createPushRegistration(d: Deps) {
   let lastToken: string | null = null;
+  // The chosen sign-out's DELETE went through: nothing left for the after-sign-out step to do.
+  let removed = false;
   const confirmed = new Map<string, number>();
   // Claims that couldn't be confirmed yet (offline, a locked phone): tried again on the next
   // register, while they last (PUSH_API: keep received nonces for 10 minutes).
@@ -53,7 +58,15 @@ export function createPushRegistration(d: Deps) {
   // than one, and the listener drops the repeat event that run's own token fetch fires.
   let running: Promise<RegisterOutcome> | null = null;
   let asked = 0;
+  // The after-sign-out DELETE in flight, shared by every SIGNED_OUT that lands meanwhile (the app's
+  // own and Supabase's event). A register waits for it, so the next account's POST always lands
+  // after the old account's DELETE.
+  let signedOutRemoval: Promise<void> | null = null;
+  // The register attempt in flight (one POST), which that DELETE waits for: never the whole run,
+  // whose next attempt may itself be waiting on the DELETE.
+  let attempt: Promise<RegisterOutcome> | null = null;
   function register(): Promise<RegisterOutcome> {
+    if (!d.signedIn()) return Promise.resolve('signedOut');
     asked += 1;
     if (running) return running;
     const run = async (): Promise<RegisterOutcome> => {
@@ -70,6 +83,18 @@ export function createPushRegistration(d: Deps) {
   }
 
   async function registerOnce(): Promise<RegisterOutcome> {
+    if (signedOutRemoval !== null) await signedOutRemoval;
+    if (!d.signedIn()) return 'signedOut';
+    const p = registerAttempt();
+    attempt = p;
+    try {
+      return await p;
+    } finally {
+      if (attempt === p) attempt = null;
+    }
+  }
+
+  async function registerAttempt(): Promise<RegisterOutcome> {
     let token: string | null;
     try {
       token = await d.token();
@@ -90,6 +115,7 @@ export function createPushRegistration(d: Deps) {
     });
     if (!r.ok) return 'failed';
     lastToken = token;
+    removed = false;
     if ('pending' in r.value) {
       pendingSince = d.now();
       fresh(waiting);
@@ -99,6 +125,28 @@ export function createPushRegistration(d: Deps) {
     }
     pendingSince = null;
     return 'registered';
+  }
+
+  async function removeWithoutSession(): Promise<void> {
+    await attempt?.catch(() => undefined);
+    try {
+      const token = lastToken ?? (await d.token());
+      if (token === null) return;
+      const body = { token, device_id: await d.deviceId() };
+      const r = await d.api.request(PATH, {
+        method: 'DELETE',
+        body,
+        schema: done,
+        auth: false,
+        maxRetries: 0,
+      });
+      if (r.ok) {
+        lastToken = null;
+        removed = true;
+      }
+    } catch {
+      // Best effort.
+    }
   }
 
   /** One confirm of `nonce` for `token`; remembered either way so it's tried once per claim. */
@@ -160,11 +208,31 @@ export function createPushRegistration(d: Deps) {
         // Registered at an earlier launch but not this one (offline, refused): still remove it.
         token ??= await d.token();
         if (token === null) return;
-        const r = await d.api.request(PATH, { method: 'DELETE', body: { token }, schema: done });
-        if (r.ok) lastToken = null;
+        const body = { token, device_id: await d.deviceId() };
+        const r = await d.api.request(PATH, { method: 'DELETE', body, schema: done });
+        if (r.ok) {
+          lastToken = null;
+          removed = true;
+        }
       } catch {
         // Sign-out goes on regardless.
       }
+    },
+
+    /**
+     * After the session is gone (expired, revoked, or a chosen removal that failed): the same
+     * DELETE with no Authorization, which the server matches by the device id's hash. Tried once,
+     * never throws, never retried; the device id is kept (it proves this install next time). Calls
+     * while one runs share it. It is always sent: the next account's register waits for it, so it
+     * can never remove that account's row, and nothing cancels it (a failed or stray register would
+     * otherwise leave the old account's token bound).
+     */
+    removeSignedOut(): Promise<void> {
+      if (removed) return Promise.resolve();
+      signedOutRemoval ??= removeWithoutSession().finally(() => {
+        signedOutRemoval = null;
+      });
+      return signedOutRemoval;
     },
   };
 }

@@ -1,20 +1,11 @@
 import { Wallet } from 'lucide-react-native';
 import { FlatList, RefreshControl, View } from 'react-native';
 
-import { WITHDRAW_MIN, type Earnings } from '@/features/vendor/domain/earnings';
+import type { Earnings } from '@/features/vendor/domain/earnings';
 import { ActivityRow } from '@/features/vendor/ui/ActivityRow';
 import { EarningsSummary } from '@/features/vendor/ui/EarningsSummary';
 import { space } from '@/shared/theme';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  formatNaira,
-  refreshColors,
-  Screen,
-  SkeletonRows,
-  Text,
-} from '@/shared/ui';
+import { EmptyState, ErrorState, refreshColors, Screen, SkeletonRows, Text } from '@/shared/ui';
 
 type Props = {
   labels: { thisMonth: string; lastMonth: string };
@@ -22,12 +13,14 @@ type Props = {
     | { status: 'loading' }
     | { status: 'error'; retry: () => void }
     | { status: 'ready'; earnings: Earnings; refreshing: boolean; refresh: () => void };
-  onWithdraw: () => void;
   onOpenWeb: () => void;
 };
 
-/** Earnings (design v13): the month against last month, the money you can take out, every payment. */
-export function EarningsScreen({ labels, state, onWithdraw, onOpenWeb }: Props) {
+/**
+ * Earnings (design v13): the month against last month, the balance and where Bookhushly pays it,
+ * every payment. No withdraw: Bookhushly pays the wallet out (web #274).
+ */
+export function EarningsScreen({ labels, state, onOpenWeb }: Props) {
   if (state.status !== 'ready')
     return (
       <Screen scroll>
@@ -49,27 +42,12 @@ export function EarningsScreen({ labels, state, onWithdraw, onOpenWeb }: Props) 
     );
 
   const e = state.earnings;
-  const w = e.wallet;
-  const canWithdraw = w !== null && e.bank !== null && w.available >= WITHDRAW_MIN;
+  // True in both payout modes (automatic, or Bookhushly's admins); no promise of when.
   const footer =
     e.rail !== 'wallet' ? undefined : (
-      <View style={{ gap: space.s3 }}>
-        {e.bank === null ? (
-          <Text variant="caption" tone="textSecondary" align="center">
-            Add a bank account on bookhushly.com to withdraw.
-          </Text>
-        ) : w !== null && w.available < WITHDRAW_MIN ? (
-          <Text variant="caption" tone="textSecondary" align="center">
-            {`You can withdraw once you have ${formatNaira(WITHDRAW_MIN)}.`}
-          </Text>
-        ) : null}
-        <Button
-          label="Withdraw"
-          disabled={!canWithdraw}
-          onPress={onWithdraw}
-          testID="vendor-withdraw"
-        />
-      </View>
+      <Text variant="bodySm" tone="textSecondary">
+        Bookhushly sends your earnings to your bank account.
+      </Text>
     );
 
   // Activity holds up to 100 payments: a list that draws only what's on screen.
@@ -81,7 +59,14 @@ export function EarningsScreen({ labels, state, onWithdraw, onOpenWeb }: Props) 
         keyExtractor={(a) => a.id}
         initialNumToRender={8}
         windowSize={7}
-        ListHeaderComponent={<EarningsSummary earnings={e} labels={labels} onOpenWeb={onOpenWeb} />}
+        ListHeaderComponent={
+          <EarningsSummary
+            earnings={e}
+            labels={labels}
+            onOpenWeb={onOpenWeb}
+            onRetry={state.refresh}
+          />
+        }
         renderItem={({ item }) => <ActivityRow activity={item} />}
         ListEmptyComponent={
           <EmptyState

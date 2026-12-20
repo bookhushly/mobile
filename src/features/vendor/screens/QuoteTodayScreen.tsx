@@ -134,11 +134,11 @@ export function QuoteTodayScreen(p: QuoteTodayProps) {
               testID: 'vendor-row-requests',
             },
             {
-              label: 'To withdraw',
+              label: 'Balance',
               detail: data.wallet.held > 0 ? `${formatNaira(data.wallet.held)} on hold` : '',
               value: formatNaira(data.wallet.available),
               onPress: p.onOpenEarnings,
-              testID: 'vendor-row-withdraw',
+              testID: 'vendor-row-balance',
             },
           ]}
         />

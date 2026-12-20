@@ -46,11 +46,9 @@ describe('QuoteTodayScreen', () => {
     expect(
       screen.getByRole('button', { name: 'New requests, 3. First one closes in 5 h' }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'To withdraw, ₦326,500. ₦86,000 on hold' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Balance, ₦326,500. ₦86,000 on hold' })).toBeTruthy();
     await fireEvent.press(screen.getByTestId('vendor-row-requests'));
-    await fireEvent.press(screen.getByTestId('vendor-row-withdraw'));
+    await fireEvent.press(screen.getByTestId('vendor-row-balance'));
     expect(onOpenRequests).toHaveBeenCalled();
     expect(onOpenEarnings).toHaveBeenCalled();
   });
