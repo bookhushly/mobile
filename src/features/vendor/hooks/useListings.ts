@@ -108,6 +108,13 @@ export type StayProblem = { title: string; message: string; transient: boolean }
 /** The calendar's own words: a night, not a booking. */
 export function calendarErrorWords(e: unknown): StayProblem {
   const a = e instanceof VendorError ? e.apiError : null;
+  // Another device blocked or opened these nights first; the toggle's settle redraws the month.
+  if (a?.kind === 'conflict' && a.code === 'calendar_changed')
+    return {
+      title: 'This calendar just changed',
+      message: 'These nights were changed somewhere else. We’ve refreshed the calendar.',
+      transient: false,
+    };
   if (a?.kind === 'conflict')
     return {
       title: 'A guest has that night',

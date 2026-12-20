@@ -2,16 +2,16 @@ import {
   blockedNights,
   bookedNights,
   planToggle,
-  routeMonth,
   type Block,
   type Stay,
 } from '@/features/vendor/domain/calendarBlocks';
 import type { R, Requester } from '@/features/vendor/api/vendorHttpCommon';
 import {
   blockCreatedBody,
-  blockDeletedBody,
   blockedDatesBody,
+  nightOpenedBody,
 } from '@/features/vendor/schemas/vendorApi';
+import type { ApiError } from '@/shared/lib/errors';
 import { isIsoDate, type IsoDate } from '@/shared/lib/lagosDay';
 import { err, ok } from '@/shared/lib/result';
 
@@ -19,12 +19,25 @@ const ROUTE = '/api/vendor/apartments/blocked-dates';
 
 export type CalendarMonth = { booked: IsoDate[]; blocked: IsoDate[] };
 
+/**
+ * The route's 409s by code (web #261): `dates_booked` is a guest's stay, a refusal; `dates_blocked`
+ * (POST: a block already covers the night) and `conflict` (PATCH: the block changed mid-request)
+ * mean another device got there first, so the calendar is redrawn, never shown as "booked".
+ * Anything else (503 `lookup_failed`/`write_failed`, 429, network) comes back unchanged: try again.
+ */
+function byCode(e: ApiError): ApiError {
+  if (e.kind !== 'conflict') return e;
+  if (e.code === 'dates_booked') return { kind: 'conflict', code: 'date_booked' };
+  return { kind: 'conflict', code: 'calendar_changed' };
+}
+
 /** The apartment calendar (`/api/vendor/apartments/blocked-dates`). */
 export function createCalendarHttp(c: Requester, clear: () => void) {
   async function read(apartmentId: string, month: IsoDate): R<{ blocks: Block[]; stays: Stay[] }> {
-    const q = routeMonth(month);
+    // The route reads the month before to the month after (January included, since web #261).
+    const [y = '', m = ''] = month.split('-');
     const r = await c.request(
-      `${ROUTE}?apartment_id=${encodeURIComponent(apartmentId)}&year=${String(q.year)}&month=${String(q.month)}`,
+      `${ROUTE}?apartment_id=${encodeURIComponent(apartmentId)}&year=${y}&month=${String(Number(m))}`,
       { schema: blockedDatesBody },
     );
     if (!r.ok) return r;
@@ -59,38 +72,27 @@ export function createCalendarHttp(c: Requester, clear: () => void) {
       const fresh = await read(apartmentId, date);
       if (!fresh.ok) return fresh;
       const plan = planToggle(fresh.value.blocks, date);
-      const create = (start: IsoDate, end: IsoDate) =>
-        c.request(ROUTE, {
-          method: 'POST',
-          body: { apartment_id: apartmentId, start_date: start, end_date: end },
-          schema: blockCreatedBody,
-        });
       if (plan.kind === 'block') {
         // A guest's stay, paid or still being paid for (the route lists pending holds too), can't
         // be blocked over. Opening a blocked night is never refused for it.
         if (bookedNights(fresh.value.stays, date).includes(date))
           return err({ kind: 'conflict', code: 'date_booked' });
-        const r = await create(plan.start, plan.end);
-        // The route's only 409 is a confirmed stay over those dates.
-        if (!r.ok)
-          return r.error.kind === 'conflict' ? err({ kind: 'conflict', code: 'date_booked' }) : r;
-        return ok(true);
-      }
-      // The nights either side go back first: if anything fails after this, a night stays blocked
-      // (safe, and the vendor sees it), never opened by mistake.
-      for (const piece of plan.create) {
-        const r = await create(piece.start, piece.end);
-        if (!r.ok)
-          return r.error.kind === 'conflict' ? err({ kind: 'conflict', code: 'date_booked' }) : r;
-      }
-      for (const id of plan.remove) {
-        const r = await c.request(`${ROUTE}?id=${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          schema: blockDeletedBody,
+        const r = await c.request(ROUTE, {
+          method: 'POST',
+          body: { apartment_id: apartmentId, start_date: plan.start, end_date: plan.end },
+          schema: blockCreatedBody,
         });
-        if (!r.ok) return r;
+        return r.ok ? ok(true) : err(byCode(r.error));
       }
-      return ok(false);
+      // One call opens the night: the route removes, shortens or splits the blocks holding it, and
+      // orders its writes so a failure leaves the night still blocked. `changed: false` (already
+      // open) is the same outcome, so a retry is harmless.
+      const r = await c.request(ROUTE, {
+        method: 'PATCH',
+        body: { apartment_id: apartmentId, date: plan.date },
+        schema: nightOpenedBody,
+      });
+      return r.ok ? ok(false) : err(byCode(r.error));
     },
   };
 }

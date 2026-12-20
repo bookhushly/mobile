@@ -65,10 +65,10 @@ describe('calendarHttp', () => {
     });
   });
 
-  it('January is asked as February (the route misses January otherwise)', async () => {
+  it('asks for the month as it is, January included', async () => {
     const { http, calls } = fake([['GET', /blocked-dates/, month([])]]);
     await http.calendar('a1', '2027-01-01');
-    expect(calls[0]?.path).toMatch(/year=2027&month=2$/);
+    expect(calls[0]?.path).toMatch(/year=2027&month=1$/);
   });
 
   it('blocking a free night sends one one-day block, after a fresh read', async () => {
@@ -101,66 +101,106 @@ describe('calendarHttp', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('the route’s 409 (a confirmed stay over the night) reads as booked', async () => {
+  it('a 409 dates_booked (a stay over the night) reads as booked', async () => {
     const { http } = fake([
       ['GET', /blocked-dates/, month([])],
-      ['POST', /blocked-dates$/, err<ApiError>({ kind: 'conflict', code: 'conflict' })],
+      ['POST', /blocked-dates$/, err<ApiError>({ kind: 'conflict', code: 'dates_booked' })],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-14')).toMatchObject({
+    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual({
       ok: false,
-      error: { code: 'date_booked' },
+      error: { kind: 'conflict', code: 'date_booked' },
     });
   });
 
-  it('opening one night of a longer block recreates the rest first, then removes the old block', async () => {
+  it('a 409 dates_blocked (another block got there first) asks for a redraw, not “booked”', async () => {
+    const { http } = fake([
+      ['GET', /blocked-dates/, month([])],
+      ['POST', /blocked-dates$/, err<ApiError>({ kind: 'conflict', code: 'dates_blocked' })],
+    ]);
+    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual({
+      ok: false,
+      error: { kind: 'conflict', code: 'calendar_changed' },
+    });
+  });
+
+  it('opening a night of a block is one PATCH of that night', async () => {
     const { http, calls } = fake([
       [
         'GET',
         /blocked-dates/,
         month([{ id: 'b1', start_date: '2026-12-10', end_date: '2026-12-15' }]),
       ],
-      ['POST', /blocked-dates$/, ok({ data: { id: 'n' } })],
-      ['DELETE', /blocked-dates\?id=b1$/, ok({ success: true })],
+      [
+        'PATCH',
+        /blocked-dates$/,
+        ok({ success: true, changed: true, date: '2026-12-12', blocks: [] }),
+      ],
     ]);
     expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual({ ok: true, value: false });
     expect(calls.map((c) => `${c.method ?? ''} ${JSON.stringify(c.body ?? null)}`)).toEqual([
       'GET null',
-      'POST {"apartment_id":"a1","start_date":"2026-12-10","end_date":"2026-12-11"}',
-      'POST {"apartment_id":"a1","start_date":"2026-12-13","end_date":"2026-12-15"}',
-      'DELETE null',
+      'PATCH {"apartment_id":"a1","date":"2026-12-12"}',
     ]);
   });
 
-  it('if recreating fails, the old block is left alone (the night stays blocked, never opened)', async () => {
-    const { http, calls } = fake([
-      [
-        'GET',
-        /blocked-dates/,
-        month([{ id: 'b1', start_date: '2026-12-10', end_date: '2026-12-15' }]),
-      ],
-      ['POST', /blocked-dates$/, err<ApiError>({ kind: 'network' })],
-    ]);
-    expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual({
-      ok: false,
-      error: { kind: 'network' },
-    });
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-  });
-
-  it('if removing the old block fails after the pieces exist, the night stays blocked and it says so', async () => {
+  it('a night someone already opened (changed: false) is still open', async () => {
     const { http } = fake([
       [
         'GET',
         /blocked-dates/,
-        month([{ id: 'b1', start_date: '2026-12-10', end_date: '2026-12-15' }]),
+        month([{ id: 'b1', start_date: '2026-12-12', end_date: '2026-12-12' }]),
       ],
-      ['POST', /blocked-dates$/, ok({ data: { id: 'n' } })],
-      ['DELETE', /blocked-dates/, err<ApiError>({ kind: 'timeout' })],
+      [
+        'PATCH',
+        /blocked-dates$/,
+        ok({ success: true, changed: false, date: '2026-12-12', blocks: [] }),
+      ],
+    ]);
+    expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual({ ok: true, value: false });
+  });
+
+  it('a 409 conflict on PATCH (the block changed mid-request) asks for a redraw', async () => {
+    const { http } = fake([
+      [
+        'GET',
+        /blocked-dates/,
+        month([{ id: 'b1', start_date: '2026-12-12', end_date: '2026-12-12' }]),
+      ],
+      ['PATCH', /blocked-dates$/, err<ApiError>({ kind: 'conflict', code: 'conflict' })],
     ]);
     expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual({
       ok: false,
-      error: { kind: 'timeout' },
+      error: { kind: 'conflict', code: 'calendar_changed' },
     });
+  });
+
+  it.each([
+    err<ApiError>({ kind: 'unavailable', status: 503, code: 'write_failed' }),
+    err<ApiError>({ kind: 'unavailable', status: 503, code: 'lookup_failed' }),
+    err<ApiError>({ kind: 'rateLimited' }),
+    err<ApiError>({ kind: 'network' }),
+  ])(
+    'a transient failure on PATCH comes back as it is (try again, not a refusal): %j',
+    async (reply) => {
+      const { http } = fake([
+        [
+          'GET',
+          /blocked-dates/,
+          month([{ id: 'b1', start_date: '2026-12-12', end_date: '2026-12-12' }]),
+        ],
+        ['PATCH', /blocked-dates$/, reply],
+      ]);
+      expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual(reply);
+    },
+  );
+
+  it('a 503 on POST comes back as it is', async () => {
+    const reply = err<ApiError>({ kind: 'unavailable', status: 503, code: 'write_failed' });
+    const { http } = fake([
+      ['GET', /blocked-dates/, month([])],
+      ['POST', /blocked-dates$/, reply],
+    ]);
+    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual(reply);
   });
 
   it('drops dates it can’t read rather than drawing them on a wrong day', async () => {

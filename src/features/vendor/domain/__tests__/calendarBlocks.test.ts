@@ -1,20 +1,4 @@
-import {
-  blockedNights,
-  bookedNights,
-  planToggle,
-  routeMonth,
-} from '@/features/vendor/domain/calendarBlocks';
-
-describe('routeMonth', () => {
-  it('asks for the month itself, which the route pads by a month each side', () => {
-    expect(routeMonth('2026-12-01')).toEqual({ year: 2026, month: 12 });
-    expect(routeMonth('2027-06-01')).toEqual({ year: 2027, month: 6 });
-  });
-  it('asks for February when it wants January (the route pads January with the wrong December)', () => {
-    // month=1 makes the route start at {year}-12-01, after its own end: nothing comes back.
-    expect(routeMonth('2027-01-01')).toEqual({ year: 2027, month: 2 });
-  });
-});
+import { blockedNights, bookedNights, planToggle } from '@/features/vendor/domain/calendarBlocks';
 
 describe('blockedNights', () => {
   it('counts both the first and last day of a block, inside the month only', () => {
@@ -67,63 +51,17 @@ describe('planToggle', () => {
       end: '2026-12-14',
     });
   });
-  it('removes a one-day block whole', () => {
+  it('opens a blocked night with one unblock of that night, whatever block holds it', () => {
     expect(planToggle([{ id: 'a', start: '2026-12-14', end: '2026-12-14' }], '2026-12-14')).toEqual(
-      { kind: 'unblock', create: [], remove: ['a'] },
+      { kind: 'unblock', date: '2026-12-14' },
     );
-  });
-  it('keeps the rest of a longer block: the pieces either side are recreated', () => {
     expect(planToggle([{ id: 'a', start: '2026-12-10', end: '2026-12-15' }], '2026-12-12')).toEqual(
-      {
-        kind: 'unblock',
-        create: [
-          { start: '2026-12-10', end: '2026-12-11' },
-          { start: '2026-12-13', end: '2026-12-15' },
-        ],
-        remove: ['a'],
-      },
+      { kind: 'unblock', date: '2026-12-12' },
     );
   });
-  it('trims a block at its first or last night', () => {
-    const blocks = [{ id: 'a', start: '2026-12-10', end: '2026-12-12' }];
-    expect(planToggle(blocks, '2026-12-10')).toMatchObject({
-      create: [{ start: '2026-12-11', end: '2026-12-12' }],
-    });
-    expect(planToggle(blocks, '2026-12-12')).toMatchObject({
-      create: [{ start: '2026-12-10', end: '2026-12-11' }],
-    });
-  });
-  it('opens the night in every block that holds it', () => {
-    const plan = planToggle(
-      [
-        { id: 'a', start: '2026-12-10', end: '2026-12-10' },
-        { id: 'b', start: '2026-12-09', end: '2026-12-11' },
-        { id: 'c', start: '2026-12-20', end: '2026-12-21' },
-      ],
-      '2026-12-10',
+  it('a night next to a block is still free', () => {
+    expect(planToggle([{ id: 'a', start: '2026-12-10', end: '2026-12-12' }], '2026-12-13')).toEqual(
+      { kind: 'block', start: '2026-12-13', end: '2026-12-13' },
     );
-    expect(plan).toEqual({
-      kind: 'unblock',
-      create: [
-        { start: '2026-12-09', end: '2026-12-09' },
-        { start: '2026-12-11', end: '2026-12-11' },
-      ],
-      remove: ['a', 'b'],
-    });
-  });
-  it('a retry after a half-finished open doesn’t recreate pieces that already exist', () => {
-    // 10–15 was being split around the 12th: 10–11 got created, then the connection dropped.
-    const plan = planToggle(
-      [
-        { id: 'old', start: '2026-12-10', end: '2026-12-15' },
-        { id: 'p1', start: '2026-12-10', end: '2026-12-11' },
-      ],
-      '2026-12-12',
-    );
-    expect(plan).toEqual({
-      kind: 'unblock',
-      create: [{ start: '2026-12-13', end: '2026-12-15' }],
-      remove: ['old'],
-    });
   });
 });
