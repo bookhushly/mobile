@@ -26,6 +26,8 @@ export type PayoutAccount =
   | { state: 'set'; bankName: string; last4: string }
   | { state: 'none' }
   | { state: 'noDefault' }
+  /** The server won't pay this vendor out now (403: not approved, suspended): not "try again". */
+  | { state: 'refused' }
   | { state: 'unknown' };
 
 export type Earnings = {

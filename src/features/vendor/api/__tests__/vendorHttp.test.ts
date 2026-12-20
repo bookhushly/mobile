@@ -271,6 +271,23 @@ describe('vendorHttp', () => {
         value: { wallet: { available: 326_500 }, payoutAccount: { state: 'unknown' } },
       });
     });
+
+    it.each([
+      err<ApiError>({ kind: 'forbidden', code: 'vendor_not_approved' }),
+      err<ApiError>({ kind: 'forbidden', code: 'vendor_suspended' }),
+      err<ApiError>({ kind: 'forbidden' }),
+    ])('a 403 on the payout account is a refusal, not “try again”: %j', async (reply) => {
+      const { http } = fake([
+        [/\/api\/wallet\/bank-accounts$/, reply],
+        [...wallet],
+        [...txs],
+        [...jobs],
+      ]);
+      expect(await http.earnings(Date.parse('2026-11-29T07:20:00Z'))).toMatchObject({
+        ok: true,
+        value: { payoutAccount: { state: 'refused' } },
+      });
+    });
   });
 
   it('an apartment move sends the new status and the one it moves from, then reads it back', async () => {

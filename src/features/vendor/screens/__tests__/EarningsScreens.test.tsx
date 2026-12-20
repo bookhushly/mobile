@@ -87,6 +87,34 @@ describe('EarningsScreen', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('a vendor the server won’t pay out right now is told why, never “try again”', async () => {
+    await render(
+      <EarningsScreen
+        labels={labels}
+        onOpenWeb={noop}
+        state={ready(quote({ state: 'refused' }))}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'Your vendor account isn’t active, so payouts are paused. Check bookhushly.com.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Try again')).toBeNull();
+  });
+
+  it('bank rail: a payout account that couldn’t be read never reads as “add your bank details”', async () => {
+    await render(
+      <EarningsScreen
+        labels={labels}
+        onOpenWeb={noop}
+        state={ready({ ...sampleEarnings('hotel', NOW), payoutAccount: { state: 'unknown' } })}
+      />,
+    );
+    expect(screen.getByText('Couldn’t load your payout account. Try again.')).toBeTruthy();
+    expect(screen.queryByText(/Add your bank details/)).toBeNull();
+  });
+
   it('hotels, apartments and events are paid to their bank by Paystack', async () => {
     await render(
       <EarningsScreen

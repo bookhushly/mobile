@@ -73,6 +73,15 @@ function PayoutAccountRow({
         <Button label="Try again" variant="secondary" onPress={onRetry} />
       </View>
     );
+  if (account.state === 'refused')
+    return (
+      <View style={{ gap: space.s3 }}>
+        <Text variant="bodySm">
+          Your vendor account isn’t active, so payouts are paused. Check bookhushly.com.
+        </Text>
+        <Button label="Open bookhushly.com" variant="secondary" onPress={onOpenWeb} />
+      </View>
+    );
   return (
     <View style={{ gap: space.s3 }}>
       <Text variant="bodySm">
@@ -129,7 +138,10 @@ export function EarningsSummary({ earnings: e, labels, onOpenWeb, onRetry }: Pro
           />
         </View>
       )}
-      {e.rail === 'wallet' ? (
+      {e.rail === 'wallet' ||
+      e.payoutAccount.state === 'unknown' ||
+      e.payoutAccount.state === 'refused' ? (
+        // A failed or refused read says so on either rail; never "add your bank details".
         <PayoutAccountRow account={e.payoutAccount} onOpenWeb={onOpenWeb} onRetry={onRetry} />
       ) : e.payoutAccount.state !== 'set' ? (
         <>

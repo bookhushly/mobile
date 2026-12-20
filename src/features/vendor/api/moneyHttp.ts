@@ -29,13 +29,18 @@ export function createMoneyHttp(c: Requester, jobsRaw: () => R<ApiJob[]>) {
     if (!w.ok) return w;
     if (!j.ok) return j;
     if (!t.ok) return t;
-    // A failed account read must not hide the money; it shows as "couldn't load", not "none".
+    // A failed account read must not hide the money; it shows as "couldn't load", not "none". A 403
+    // (`vendor_not_approved`, `vendor_suspended`) is the server refusing, said as such.
     return ok(
       earningsFrom({
         balance: w.value.data.balance,
         jobs: j.value,
         transactions: t.value.data,
-        payoutAccount: payoutAccountFrom(b.ok ? b.value.data : null),
+        payoutAccount: b.ok
+          ? payoutAccountFrom(b.value.data)
+          : b.error.kind === 'forbidden'
+            ? { state: 'refused' }
+            : payoutAccountFrom(null),
         nowMs,
       }),
     );
