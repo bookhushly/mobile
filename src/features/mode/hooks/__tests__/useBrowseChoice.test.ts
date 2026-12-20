@@ -15,7 +15,7 @@ const store = () => useBrowseChoice.getState();
 beforeEach(async () => {
   jest.restoreAllMocks();
   await mockKv.delete('bh.browse');
-  useBrowseChoice.setState({ browsing: null });
+  useBrowseChoice.setState({ browsing: null, clearing: false });
 });
 
 it('is unknown until the stored choice has been read', () => {
@@ -96,9 +96,31 @@ it('a cold start after clear reads off', async () => {
   expect(store().browsing).toBe(false);
 });
 
-it('clear still turns browsing off when the delete fails', async () => {
+it('clear still turns browsing off when the delete fails, writing an explicit off', async () => {
   store().choose();
   jest.spyOn(mockKv, 'delete').mockRejectedValue(new Error('disk'));
   await store().clear();
   expect(store().browsing).toBe(false);
+  expect(mockKv.dump()).toEqual({ 'bh.browse': '0' });
+});
+
+it('choosing browse again while a clear is in flight wins, in memory and on disk', async () => {
+  store().choose();
+  let finish: () => void = () => undefined;
+  const realDelete = mockKv.delete.bind(mockKv);
+  jest.spyOn(mockKv, 'delete').mockImplementation(
+    (k: string) =>
+      new Promise<void>((resolve) => {
+        // The delete lands after choose's write, as a slow disk can make it.
+        finish = () => void realDelete(k).then(resolve);
+      }),
+  );
+  const clearing = store().clear();
+  store().choose();
+  expect(store().browsing).toBe(true);
+  expect(store().clearing).toBe(false);
+  finish();
+  await clearing;
+  expect(store().browsing).toBe(true);
+  expect(mockKv.dump()).toEqual({ 'bh.browse': '1' });
 });

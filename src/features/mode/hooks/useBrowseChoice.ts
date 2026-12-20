@@ -4,6 +4,9 @@ import { plainKv } from '@/shared/platform/storage';
 
 const KEY = 'bh.browse';
 
+// Bumped by every choose, so a clear that was already in flight can tell it has been overtaken.
+let generation = 0;
+
 type Store = {
   /** `null` until the stored choice has been read. */
   browsing: boolean | null;
@@ -31,10 +34,12 @@ export const useBrowseChoice = create<Store>((set, get) => ({
     if (get().browsing === null) set({ browsing: stored });
   },
   choose() {
-    set({ browsing: true });
+    generation += 1;
+    set({ browsing: true, clearing: false });
     void plainKv.set(KEY, '1').catch(() => undefined);
   },
   async clear() {
+    const mine = generation;
     set({ clearing: true });
     // Durable first: if the app dies mid-clear, the next start must not find browsing still on.
     try {
@@ -42,6 +47,12 @@ export const useBrowseChoice = create<Store>((set, get) => ({
     } catch {
       // The delete failed; an explicit "off" value does the same job for load().
       await plainKv.set(KEY, '0').catch(() => undefined);
+    }
+    if (generation !== mine) {
+      // Browse was chosen again mid-clear: that choice wins, on disk as well as in memory (the
+      // delete may have landed after choose's write).
+      await plainKv.set(KEY, '1').catch(() => undefined);
+      return;
     }
     set({ browsing: false, clearing: false });
   },
