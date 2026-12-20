@@ -197,6 +197,15 @@ it.each<ApiError>([
   },
 );
 
+it('a transient failure checking the code for a new total says it could not check, never keeps the stale code', async () => {
+  mockValidate.mockResolvedValueOnce(valid);
+  const { result } = await hook();
+  await act(() => result.current.apply('SAVE10', 10000));
+  mockValidate.mockResolvedValueOnce(fail({ kind: 'network' }));
+  await act(() => result.current.apply('SAVE10', 15000));
+  expect(result.current.state).toEqual({ phase: 'error', words: COULD_NOT });
+});
+
 it('a refusal on a recheck removes the applied code', async () => {
   mockValidate.mockResolvedValueOnce(valid);
   const { result } = await hook();

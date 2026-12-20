@@ -114,6 +114,7 @@ export function usePromo(
     if (
       words === null &&
       before.phase === 'applied' &&
+      before.promo.forAmount === amount &&
       before.promo.code.toLowerCase() === code.toLowerCase()
     ) {
       // Keep it; the server re-validates and prices the code at create, never this preview.
