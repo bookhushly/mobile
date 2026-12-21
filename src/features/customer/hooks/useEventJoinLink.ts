@@ -46,7 +46,9 @@ export function useEventJoinLink(
   if (!asked) return { state: 'off' };
   if (q.data !== undefined)
     return q.data === null ? { state: 'none' } : { state: 'link', url: q.data };
-  if (q.isError && !q.isFetching)
+  // Offline, TanStack pauses the read instead of failing it: that is a failure to show too, or the
+  // Join placeholder would hold the footer (and demote Show tickets) until the phone reconnects.
+  if ((q.isError && !q.isFetching) || q.fetchStatus === 'paused')
     return {
       state: 'failed',
       retry: () => {

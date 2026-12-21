@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Linking } from 'react-native';
@@ -487,6 +488,25 @@ describe('join online event', () => {
     await fireEvent.press(screen.getByRole('link', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: 'Join online event' })).toBeTruthy();
     expect(screen.queryByText('Couldn’t load your join link.')).toBeNull();
+  });
+
+  // Re-review: offline, TanStack pauses the read rather than failing it.
+  it('offline, the paused read shows the failure and Show tickets is primary again', async () => {
+    onlineManager.setOnline(false);
+    try {
+      mockJoin.mockResolvedValue({ ok: true, value: 'https://zoom.us/j/123' });
+      loaded({ row: online() });
+      // Not show(): it waits on the sharing read, which also pauses offline.
+      await render(
+        <BookingScreen userId="u1" email="me@example.com" booking={{ kind: 'event', id: ID }} {...h} />,
+        { wrapper: wrapper(makeQueryClient()) },
+      );
+      expect(await screen.findByText('Couldn’t load your join link.')).toBeTruthy();
+      expect(screen.queryByTestId('join-pending')).toBeNull();
+      expect(mockJoin).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('while the link loads, its place is held above Show tickets', async () => {
