@@ -11,6 +11,7 @@ import {
   type HotelPrice,
   type ListingKind,
 } from '@/features/customer/domain/discover';
+import { serverThumb } from '@/features/customer/domain/thumbnail';
 import type { ApartmentItem, EventItem, HotelItem } from '@/features/customer/schemas/listings';
 import { isIsoDate, lagosTime } from '@/shared/lib/lagosDay';
 
@@ -27,6 +28,11 @@ export type ListingCardModel = {
   area: string | null;
   /** The first https image (D14); null → a wash block. */
   image: string | null;
+  /**
+   * What the card loads: the server's 640-wide copy (web PR 262) when it checks out, else `image`.
+   * `image` stays the original (it is what a save snapshots). Absent → `image`.
+   */
+  cardImage?: string | null;
   /** "4.6 (23)" only when there are reviews (D10); events never have one in 4b. */
   rating: { avg: number; count: number } | null;
   price: CardPrice;
@@ -95,11 +101,13 @@ export function cardOf<C extends Category>(
   nowMs: number,
 ): ListingCardModel;
 export function cardOf(cat: Category, item: ItemFor[Category], nowMs: number): ListingCardModel {
+  const image = firstHttpsImage(item.media_urls);
   const base = {
     kind: KIND_OF[cat],
     id: item.id,
     title: titled(item.title),
-    image: firstHttpsImage(item.media_urls),
+    image,
+    cardImage: serverThumb(item.card_image_url, image) ?? image,
     isTest: item.is_test === true,
   };
   if ('area' in item)

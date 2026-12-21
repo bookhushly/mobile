@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 import type { SavedItem } from '@/features/customer/api/savedDb';
 import type { ListingKind } from '@/features/customer/domain/discover';
 import { firstHttpsImage, type ListingCardModel } from '@/features/customer/domain/listingCard';
+import { CARD_IMAGE_WIDTH, thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import { useSaved } from '@/features/customer/hooks/useSaved';
 import { useSavedNotices } from '@/features/customer/hooks/useSavedNotices';
 import { ListingCard } from '@/features/customer/ui/ListingCard';
@@ -43,16 +44,21 @@ const SEGMENT_EMPTY: Record<Segment, string> = {
 
 // A saved row holds only the snapshot written with the save (D9): title, image, place. No price
 // or rating, which would be stale; the detail screen reads them fresh.
-const cardOfSaved = (i: SavedItem): ListingCardModel => ({
-  kind: i.kind,
-  id: i.listingId,
-  title: i.title !== null && i.title.trim() !== '' ? i.title.trim() : null,
-  area: i.location,
-  image: firstHttpsImage(i.image === null ? null : [i.image]),
-  rating: null,
-  price: null,
-  when: null,
-});
+// The card loads a 640-wide copy built the web's way (web PR 262); `image` stays the original.
+const cardOfSaved = (i: SavedItem): ListingCardModel => {
+  const image = firstHttpsImage(i.image === null ? null : [i.image]);
+  return {
+    kind: i.kind,
+    id: i.listingId,
+    title: i.title !== null && i.title.trim() !== '' ? i.title.trim() : null,
+    area: i.location,
+    image,
+    cardImage: thumbnailUrl(image, CARD_IMAGE_WIDTH),
+    rating: null,
+    price: null,
+    when: null,
+  };
+};
 
 // Spec §3 Saved, D9; Mobbin §6 (Viator grid, Agoda counted tabs, Marriott empty state).
 export function SavedScreen({ userId, onOpenListing, onBrowse, onSignInAgain }: Props) {

@@ -32,6 +32,11 @@ export const numeric = z.union([
 ]);
 const num = numeric.refine(Number.isFinite).nullable().catch(null);
 const urls = z.array(z.string()).nullable().catch(null);
+// Web PR 262: resized copies of the first image; checked by `serverThumb` before use.
+const thumbs = {
+  thumbnail_url: text.optional(),
+  card_image_url: text.optional(),
+};
 const amenities = z.unknown().default(null).transform(normalizeAmenities);
 // `category_data.low_stock_threshold`: a number, or text through `->>`; parsed by the domain.
 const threshold = z.union([z.number(), z.string()]).nullable().catch(null);
@@ -51,6 +56,7 @@ export const hotelItem = z.object({
   // The route sends `min_room_price ?? 0`; 0 shows "See rooms for prices".
   price: numeric.refine(Number.isFinite).catch(0),
   media_urls: urls,
+  ...thumbs,
   city: text,
   state: text,
   avg_rating: num,
@@ -68,6 +74,7 @@ export const apartmentItem = z.object({
   location: text,
   price: numeric.refine(Number.isFinite).catch(0),
   media_urls: urls,
+  ...thumbs,
   city: text,
   state: text,
   area: text,
@@ -92,6 +99,7 @@ export const eventItem = z
     location: text,
     price: num,
     media_urls: urls,
+    ...thumbs,
     vendor_name: text,
     event_date: text,
     event_time: text,

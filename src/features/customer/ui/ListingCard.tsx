@@ -50,6 +50,7 @@ type Props = {
 
 function Photo({ l }: { l: ListingCardModel }) {
   const frame: ImageStyle = { width: '100%', aspectRatio: 4 / 3 };
+  const photo = l.cardImage ?? l.image;
   // The kind's icon sits under the photo: it shows while there is none, and when one fails to load
   // (never a blank box). No stock image (DESIGN_SYSTEM §6).
   return (
@@ -67,10 +68,10 @@ function Photo({ l }: { l: ListingCardModel }) {
       ]}
     >
       <Icon as={KIND_ICON[l.kind]} size="md" tone="textMuted" />
-      {l.image !== null ? (
+      {photo !== null ? (
         <Image
-          source={{ uri: l.image }}
-          // Originals only: no thumbnail endpoint yet (D14).
+          source={{ uri: photo }}
+          // The 640-wide copy when there is one (web PR 262), else the original.
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           cachePolicy="memory-disk"
