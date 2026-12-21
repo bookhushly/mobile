@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { sendToNora } from '@/features/customer/api/noraApi';
+import { handOffRoute, sendToNora, sendToPerson } from '@/features/customer/api/noraApi';
 import { noraDb, type NoraDb } from '@/features/customer/api/noraDb';
 import { subscribeNora } from '@/features/customer/api/noraLive';
 import {
@@ -14,6 +14,8 @@ import {
   EMPTY_THREAD,
   foldThread,
   freshIfClosed,
+  handoffOutcome,
+  personSendOutcome,
   phaseOf,
   recoverFailed,
   sendOutcome,
@@ -21,6 +23,7 @@ import {
   setDelivery,
   setServerId,
   userMessage,
+  applyPersonSend,
   type ChatMessage,
   type NoraThread,
   type SendOutcome,
@@ -29,6 +32,7 @@ import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/custo
 import { noraSessionId } from '@/features/customer/hooks/noraSession';
 import { useNoraPoll } from '@/features/customer/hooks/useNoraPoll';
 import {
+  CHAT_CHANGED,
   HANDOFF_MESSAGE,
   NORA_UNREACHABLE,
   SUPPORT_UNREACHABLE,
@@ -38,17 +42,25 @@ import { api } from '@/shared/api/instance';
 export type NoraDeps = {
   db: NoraDb;
   send: typeof sendToNora;
+  handOff: typeof handOffRoute;
+  toPerson: typeof sendToPerson;
   subscribe: typeof subscribeNora;
   sessionId: () => Promise<string>;
   newKey: () => string;
+  /** A message's `client_id`: minted once, reused on every retry of it. */
+  newClientId: () => string;
 };
 const LIVE: NoraDeps = {
   db: noraDb,
   send: sendToNora,
+  handOff: handOffRoute,
+  toPerson: sendToPerson,
   subscribe: subscribeNora,
   sessionId: noraSessionId,
   newKey: () => `local-${Crypto.randomUUID()}`,
+  newClientId: () => Crypto.randomUUID(),
 };
+const PERSON_NOTES = { unreachable: SUPPORT_UNREACHABLE, changed: CHAT_CHANGED };
 
 const serverIds = (t: NoraThread): Set<string> =>
   new Set(
@@ -58,9 +70,11 @@ const find = (t: NoraThread, k: string): ChatMessage | null => {
   const m = t.items.find((it) => it.kind === 'message' && it.key === k);
   return m !== undefined && m.kind === 'message' ? m : null;
 };
-/** Sending to Nora is stopped for the hour; a closed chat starts over, so it isn't. */
-const blocked = (t: NoraThread) =>
-  t.limited && sendsVia(phaseOf(t.status)) === 'route' && t.status !== 'resolved';
+/** Messages to Nora are what's stopped; a closed chat starts over, so they aren't. */
+const toNora = (t: NoraThread) =>
+  sendsVia(phaseOf(t.status)) === 'route' && t.status !== 'resolved';
+/** Sending to Nora is stopped: the hourly limit, or Nora switched off on the server. */
+const blocked = (t: NoraThread) => (t.limited || t.off) && toNora(t);
 
 /**
  * The Nora chat for a signed-in customer. The thread lives in the query cache (memory only,
@@ -68,7 +82,7 @@ const blocked = (t: NoraThread) =>
  * `setQueryData` updaters, so a server read and a send never overwrite each other. Message text is
  * never logged.
  */
-export function useNora(userId: string, deps: NoraDeps = LIVE) {
+export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | null = null) {
   const qc = useQueryClient();
   const key = customerKeys.nora(userId);
   const [busy, setBusy] = useState(false);
@@ -82,6 +96,17 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
   const update = (f: (t: NoraThread) => NoraThread) => {
     qc.setQueryData<NoraThread>(key, (t) => f(t ?? EMPTY_THREAD));
   };
+  // A conversation named by a notification (`open`), until its first read: if that read finds it
+  // isn't this user's (or is gone), the newest open conversation is shown instead.
+  const opened = useRef<string | null>(null);
+  const switchTo = (id: string) => {
+    opened.current = id;
+    qc.setQueryData<NoraThread>(key, { ...EMPTY_THREAD, conversationId: id });
+  };
+  // Before the first read, so the screen never flashes the other conversation.
+  useState(() => {
+    if (open !== null && current().conversationId !== open) switchTo(open);
+  });
 
   // The thread itself: never fetched, only written by the updaters below.
   const threadQ = useQuery({
@@ -98,8 +123,18 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
       const asked = current().conversationId;
       const r = await deps.db.thread(userId, asked);
       if (!r.ok) throw new CustomerLoadError(r.error);
-      update((t) => foldThread(t, asked, r.value));
-      return r.value;
+      const unreadable =
+        asked !== null && asked === opened.current && r.value.conversationId === null;
+      opened.current = null;
+      if (!unreadable) {
+        update((t) => foldThread(t, asked, r.value));
+        return r.value;
+      }
+      update((t) => (t.conversationId === asked ? EMPTY_THREAD : t));
+      const latest = await deps.db.thread(userId, null);
+      if (!latest.ok) throw new CustomerLoadError(latest.error);
+      update((t) => foldThread(t, null, latest.value));
+      return latest.value;
     },
     staleTime: Infinity,
     refetchOnMount: 'always',
@@ -109,6 +144,15 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
   const conversationId = thread.conversationId;
   const phase = phaseOf(thread.status);
   const { refetch } = read;
+
+  // A notification tapped while the chat is already open on another conversation.
+  useEffect(() => {
+    if (open === null || current().conversationId === open) return;
+    switchTo(open);
+    void refetch();
+    // Only a new `open` switches; `current`/`switchTo` read the cache, `key` is rebuilt per render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, refetch]);
 
   // Live updates while mounted, for the conversation on screen.
   useEffect(() => {
@@ -122,8 +166,8 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
       onMessage: (m) => {
         mine((t) => ({ ...t, items: addServerRows(t.items, [m]) }));
       },
-      onStatus: (s) => {
-        mine((t) => ({ ...t, status: s }));
+      onStatus: (s, assignedName) => {
+        mine((t) => ({ ...t, status: s, assignedName: assignedName ?? t.assignedName }));
       },
       onConnected: (up) => {
         setLive(up ? 'up' : 'down');
@@ -161,23 +205,41 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
     update((t) => (t.conversationId === id ? recoverFailed(t, k, before, r.value.rows) : t));
   }
 
+  /**
+   * A message to the person who has the chat, through the messages route with its `client_id`.
+   * On a web without the route, the direct insert as before (see `noraDb`).
+   */
+  async function toPerson(id: string, k: string, text: string): Promise<void> {
+    const clientId = find(current(), k)?.clientId ?? deps.newClientId();
+    const o = personSendOutcome(
+      await deps.toPerson(api, id, { content: text, client_id: clientId }),
+    );
+    if (o.kind !== 'missingRoute') {
+      update((n) => applyPersonSend(n, k, id, o, PERSON_NOTES));
+      return;
+    }
+    const r = await deps.db.insertUserMessage(id, text);
+    update((n) => ({
+      ...n,
+      items: r.ok
+        ? setServerId(setDelivery(n.items, k, 'sent'), k, r.value)
+        : setDelivery(n.items, k, 'failed', SUPPORT_UNREACHABLE),
+    }));
+  }
+
   /** Sends the message `k` (already on screen as sending). Never retried on its own. */
   async function deliver(k: string, text: string): Promise<void> {
     const t = current();
     if (sendsVia(phaseOf(t.status)) === 'insert' && t.conversationId !== null) {
-      const r = await deps.db.insertUserMessage(t.conversationId, text);
-      update((n) => ({
-        ...n,
-        items: r.ok
-          ? setServerId(setDelivery(n.items, k, 'sent'), k, r.value)
-          : setDelivery(n.items, k, 'failed', SUPPORT_UNREACHABLE),
-      }));
+      await toPerson(t.conversationId, k, text);
       return;
     }
     const before = serverIds(t);
     const o = await ask(t, k, text);
     update((n) => applyOutcome(n, k, o, NORA_UNREACHABLE));
     if (o.kind === 'failed' || o.kind === 'unreachable') await recover(k, before);
+    // A person took the chat meanwhile: read where it stands now (waiting, or who has it).
+    if (o.kind === 'human') void refetch();
   }
 
   /** One call to the route, with the typing line up meanwhile. */
@@ -214,9 +276,10 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
     const text = cleanDraft(raw);
     if (text === '' || inFlight.current || busy || blocked(current())) return false;
     const k = deps.newKey();
+    const clientId = deps.newClientId();
     update((t) => {
       const f = freshIfClosed(t);
-      return { ...f, items: [...f.items, userMessage(k, text)] };
+      return { ...f, items: [...f.items, userMessage(k, text, clientId)] };
     });
     void run(() => deliver(k, text));
     return true;
@@ -239,26 +302,56 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
     void run(() => deliver(k, m.content));
   }
 
+  /**
+   * One handoff of the conversation on screen, creating it first if there is none. `restart`: it
+   * was closed (or isn't this user's) — the caller may start a new one and try once more.
+   */
+  async function handOffOnce(): Promise<'done' | 'failed' | 'restart'> {
+    update(freshIfClosed);
+    if (current().conversationId === null) {
+      const k = deps.newKey();
+      update((t) => ({
+        ...t,
+        items: [...t.items, userMessage(k, HANDOFF_MESSAGE, deps.newClientId())],
+      }));
+      await deliver(k, HANDOFF_MESSAGE);
+      // The hourly limit: its own line says what to do, not "couldn't reach support".
+      if (current().limited) return 'done';
+    }
+    const id = current().conversationId;
+    if (id === null) return 'failed';
+    const o = handoffOutcome(await deps.handOff(api, id));
+    let status: 'pending_human' | 'active_human';
+    switch (o.kind) {
+      case 'handed':
+        status = o.status === 'active_human' ? 'active_human' : 'pending_human';
+        break;
+      case 'missingRoute': {
+        // A web without the route: the direct update as before (see `noraDb`).
+        const r = await deps.db.handOff(id);
+        if (!r.ok) return 'failed';
+        status = 'pending_human';
+        break;
+      }
+      case 'restart':
+        update((t) => (t.conversationId === id ? { ...t, status: 'resolved' } : t));
+        return 'restart';
+      case 'failed':
+        return 'failed';
+    }
+    update((t) => (t.conversationId === id ? { ...t, status } : t));
+    return 'done';
+  }
+
   /** Talk to a person; with no conversation yet, the first message creates one. */
   function handOff(): void {
     if (inFlight.current || busy) return;
     setHandoffFailed(false);
     void run(async () => {
-      update(freshIfClosed);
-      if (current().conversationId === null) {
-        const k = deps.newKey();
-        update((t) => ({ ...t, items: [...t.items, userMessage(k, HANDOFF_MESSAGE)] }));
-        await deliver(k, HANDOFF_MESSAGE);
-        // The hourly limit: its own line says what to do, not "couldn't reach support".
-        if (current().limited) return;
-      }
-      const id = current().conversationId;
-      const r = id === null ? null : await deps.db.handOff(id);
-      if (r === null || !r.ok) {
-        setHandoffFailed(true);
-        return;
-      }
-      update((t) => (t.conversationId === id ? { ...t, status: 'pending_human' } : t));
+      let r = await handOffOnce();
+      // Closed meanwhile: a new conversation through Nora, then the handoff, once.
+      if (r === 'restart') r = await handOffOnce();
+      if (r !== 'done') setHandoffFailed(true);
     });
   }
 
@@ -274,7 +367,11 @@ export function useNora(userId: string, deps: NoraDeps = LIVE) {
     typing,
     canSend,
     /** Sending to Nora is stopped for the hour (a person can still be reached). */
-    limited: blocked(thread),
+    limited: thread.limited && toNora(thread),
+    /** Nora is switched off on the server (a person can still be reached). */
+    off: thread.off && toNora(thread),
+    /** The first name of the person helping, when the server has one. */
+    assignedName: thread.assignedName,
     handoffFailed,
     livePaused: conversationId !== null && live === 'down',
     send,

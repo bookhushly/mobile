@@ -1,5 +1,13 @@
-import { addReply, addServerRows, setDelivery, type ChatItem, type ServerMessage } from './chat';
+import {
+  addReply,
+  addServerRows,
+  setDelivery,
+  setServerId,
+  type ChatItem,
+  type ServerMessage,
+} from './chat';
 import { nextConversationId, type SendOutcome } from './reply';
+import type { PersonSendOutcome } from './routes';
 import type { ConversationStatus } from './status';
 
 /** Everything the chat screen shows, kept in memory only (TanStack Query's cache). */
@@ -149,5 +157,39 @@ export function applyOutcome(
       return { ...t, conversationId, status, items: setDelivery(t.items, key, 'failed', o.reply) };
     case 'unreachable':
       return { ...t, items: setDelivery(t.items, key, 'failed', unreachable) };
+  }
+}
+
+/**
+ * The messages route's answer to the message `key`, sent on `conversationId` (the fallback for a
+ * missing route is the caller's). `changed`: the line under a message the chat moved away from.
+ */
+export function applyPersonSend(
+  t: NoraThread,
+  key: string,
+  conversationId: string,
+  o: Exclude<PersonSendOutcome, { kind: 'missingRoute' }>,
+  notes: { unreachable: string; changed: string },
+): NoraThread {
+  const here = t.conversationId === conversationId;
+  switch (o.kind) {
+    case 'stored':
+      return { ...t, items: setServerId(setDelivery(t.items, key, 'sent'), key, o.id) };
+    case 'moved':
+      // Back with Nora: Try again asks her. Closed: the status line says to start a new chat.
+      return {
+        ...t,
+        status: here ? o.status : t.status,
+        items: setDelivery(t.items, key, 'failed', o.status === 'bot' ? notes.changed : null),
+      };
+    case 'gone':
+      // Not this user's any more: the next message starts a new conversation.
+      return {
+        ...t,
+        status: here ? 'resolved' : t.status,
+        items: setDelivery(t.items, key, 'failed'),
+      };
+    case 'failed':
+      return { ...t, items: setDelivery(t.items, key, 'failed', notes.unreachable) };
   }
 }

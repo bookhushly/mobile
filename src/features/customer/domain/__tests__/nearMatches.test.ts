@@ -1,7 +1,6 @@
 import type { Filters } from '@/features/customer/domain/discover';
 import { activeFilters, withoutFilter } from '@/features/customer/domain/nearMatches';
 
-
 describe('activeFilters', () => {
   it('names each filter that narrows the list, in words a guest reads', () => {
     const f: Filters = {

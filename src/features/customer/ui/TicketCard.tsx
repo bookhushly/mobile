@@ -11,11 +11,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { stillUsable, type LiveCodeState } from '@/features/customer/domain/liveCode';
-import {
-  admittedLine,
-  ticketMeta,
-  type TicketView,
-} from '@/features/customer/domain/tickets';
+import { admittedLine, ticketMeta, type TicketView } from '@/features/customer/domain/tickets';
 import { useLiveCode } from '@/features/customer/hooks/useLiveCode';
 import type { LiveCodes } from '@/features/customer/hooks/useLiveCodes';
 import { CountdownRing } from '@/features/customer/ui/CountdownRing';

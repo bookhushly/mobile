@@ -1,6 +1,7 @@
 import { userMessage } from '@/features/customer/domain/nora/chat';
 import {
   applyOutcome,
+  applyPersonSend,
   EMPTY_THREAD,
   foldThread,
   freshIfClosed,
@@ -215,5 +216,52 @@ describe('foldThread', () => {
       items: [userMessage('l1', 'x')],
     };
     expect(foldThread(now, 'c1', snap).items.map((i) => i.key)).toEqual(['l1', 's9']);
+  });
+});
+
+describe('applyPersonSend', () => {
+  const notes = { unreachable: 'Couldn’t reach support.', changed: 'Back with Nora.' };
+  const withPerson: NoraThread = {
+    ...EMPTY_THREAD,
+    conversationId: 'c1',
+    status: 'active_human',
+    items: [userMessage('l1', 'Hi', 'cid-1')],
+  };
+
+  it('stored: sent, with the server id', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'stored', id: 'm1' }, notes);
+    expect(t.items[0]).toMatchObject({ delivery: 'sent', serverId: 'm1', clientId: 'cid-1' });
+  });
+
+  it('failed: not sent, to try again (with the same client_id)', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'failed' }, notes);
+    expect(t.items[0]).toMatchObject({
+      delivery: 'failed',
+      failNote: notes.unreachable,
+      clientId: 'cid-1',
+    });
+    expect(t.status).toBe('active_human');
+  });
+
+  it('moved back to Nora: not sent, the chat is Nora’s again', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'moved', status: 'bot' }, notes);
+    expect(t.status).toBe('bot');
+    expect(t.items[0]).toMatchObject({ delivery: 'failed', failNote: notes.changed });
+  });
+
+  it('closed: not sent, the chat is closed', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'moved', status: 'resolved' }, notes);
+    expect(t.status).toBe('resolved');
+    expect(t.items[0]).toMatchObject({ delivery: 'failed', failNote: null });
+  });
+
+  it('gone: closed for this screen, so the next message starts a new conversation', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'gone' }, notes);
+    expect(t.status).toBe('resolved');
+  });
+
+  it('a status for another conversation is not applied', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c0', { kind: 'moved', status: 'bot' }, notes);
+    expect(t.status).toBe('active_human');
   });
 });
