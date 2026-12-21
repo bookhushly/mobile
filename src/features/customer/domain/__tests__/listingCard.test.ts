@@ -167,8 +167,15 @@ describe('card images', () => {
     expect(m.image).toBe(SUPA);
   });
 
-  it('falls back to the original when the server sent none or something else', () => {
-    expect(cardOf('hotels', hotel({ media_urls: [SUPA] }), NOW).cardImage).toBe(SUPA);
+  it('builds the card copy itself when the server sent none or something else (as rows do)', () => {
+    expect(cardOf('hotels', hotel({ media_urls: [SUPA] }), NOW).cardImage).toBe(card);
+    expect(
+      cardOf('hotels', hotel({ media_urls: [SUPA], card_image_url: 'https://evil.test/x' }), NOW)
+        .cardImage,
+    ).toBe(card);
+  });
+
+  it('a host the web optimiser does not fetch keeps the original, no image is null', () => {
     expect(
       cardOf('events', event({ card_image_url: 'https://evil.test/x.jpg' }), NOW).cardImage,
     ).toBe('https://cdn.test/e.jpg');

@@ -11,7 +11,7 @@ import {
   type HotelPrice,
   type ListingKind,
 } from '@/features/customer/domain/discover';
-import { serverThumb } from '@/features/customer/domain/thumbnail';
+import { CARD_IMAGE_WIDTH, serverThumb, thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import type { ApartmentItem, EventItem, HotelItem } from '@/features/customer/schemas/listings';
 import { isIsoDate, lagosTime } from '@/shared/lib/lagosDay';
 
@@ -29,7 +29,8 @@ export type ListingCardModel = {
   /** The first https image (D14); null → a wash block. */
   image: string | null;
   /**
-   * What the card loads: the server's 640-wide copy (web PR 262) when it checks out, else `image`.
+   * What the card loads: the server's 640-wide copy (web PR 262) when it checks out, else the same
+   * URL built here (`thumbnailUrl`), else `image`.
    * `image` stays the original (it is what a save snapshots). Absent → `image`.
    */
   cardImage?: string | null;
@@ -112,7 +113,9 @@ export function cardOf(cat: Category, item: ItemFor[Category], nowMs: number): L
     id: item.id,
     title: titled(item.title),
     image,
-    cardImage: serverThumb(item.card_image_url, image) ?? image,
+    // As booking rows: the server's copy when it checks out, else built the web's way.
+    cardImage:
+      serverThumb(item.card_image_url, image) ?? thumbnailUrl(image, CARD_IMAGE_WIDTH) ?? image,
     isTest: item.is_test === true,
   };
   if ('area' in item)
