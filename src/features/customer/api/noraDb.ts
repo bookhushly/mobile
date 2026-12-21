@@ -12,8 +12,13 @@ import { err, ok, type Result } from '@/shared/lib/result';
 import { supabase } from '@/shared/supabase/client';
 
 // support_conversations / support_messages under the customer's own-row RLS (BACKEND_STATUS §7).
-// The handoff and the messages sent to a person are direct writes, as the web widget does them,
-// until the web adds server routes and locks the tables (§9 item 37d).
+// Reads only, once web PR 287 is deployed: the handoff and the messages to a person go through its
+// routes (`noraApi`). The two direct writes below are the fallback for a web without those routes
+// (a route-not-found 404); they can go once PR 287 is live everywhere and migration 20261221150000
+// (customers lose INSERT/UPDATE on both tables) is applied.
+
+// `*`, not a column list: `assigned_name` and `client_id` (migration 20261221140000) may not exist
+// yet, and naming a missing column fails the whole read. Both tables are the user's own rows.
 
 /** The newest messages of a conversation that are read; older ones are not shown. */
 const MESSAGES_LIMIT = 200;
@@ -39,6 +44,8 @@ export type Thread = {
   conversationId: string | null;
   status: ConversationStatus | null;
   rows: ServerMessage[];
+  /** The helping agent's first name; `undefined` before migration 20261221140000. */
+  assignedName?: string | null;
 };
 
 const conversations = z.array(conversationRow);
@@ -56,6 +63,7 @@ const messages = z.array(z.unknown()).transform((rows) =>
               role: p.data.role,
               content: p.data.content,
               createdAt: p.data.created_at,
+              ...(p.data.client_id == null ? {} : { clientId: p.data.client_id }),
             },
           ]
         : [];
@@ -78,7 +86,7 @@ export function createNoraDb(client: NoraClient) {
         const r = await read(
           client
             .from('support_conversations')
-            .select('id, status')
+            .select('*')
             .eq('user_id', userId)
             .neq('status', 'resolved')
             .order('created_at', { ascending: false })
@@ -89,11 +97,7 @@ export function createNoraDb(client: NoraClient) {
         conv = r.value[0] ?? null;
       } else {
         const r = await read(
-          client
-            .from('support_conversations')
-            .select('id, status')
-            .eq('id', conversationId)
-            .maybeSingle(),
+          client.from('support_conversations').select('*').eq('id', conversationId).maybeSingle(),
           maybeConversation,
         );
         if (!r.ok) return r;
@@ -103,17 +107,22 @@ export function createNoraDb(client: NoraClient) {
       const m = await read(
         client
           .from('support_messages')
-          .select('id, role, content, created_at')
+          .select('*')
           .eq('conversation_id', conv.id)
           .order('created_at', { ascending: false })
           .limit(MESSAGES_LIMIT),
         messages,
       );
       if (!m.ok) return m;
-      return ok({ conversationId: conv.id, status: conv.status, rows: m.value });
+      return ok({
+        conversationId: conv.id,
+        status: conv.status,
+        rows: m.value,
+        ...(conv.assigned_name === undefined ? {} : { assignedName: conv.assigned_name }),
+      });
     },
 
-    /** Talk to a person: the own row to `pending_human`, checked to have changed. */
+    /** Fallback only (see the top): the own row to `pending_human`, checked to have changed. */
     async handOff(conversationId: string): Promise<Result<void, ApiError>> {
       const r = await read(
         client
@@ -127,7 +136,10 @@ export function createNoraDb(client: NoraClient) {
       return r.value.length === 0 ? nothingChanged() : ok(undefined);
     },
 
-    /** A message to a person: only ever `role: 'user'`, never through the route (no bot reply). */
+    /**
+     * Fallback only (see the top): a message to a person, only ever `role: 'user'`. No `client_id`:
+     * that column may not exist on a database this fallback still serves.
+     */
     async insertUserMessage(
       conversationId: string,
       text: string,

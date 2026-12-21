@@ -94,6 +94,35 @@ describe('thread', () => {
     });
   });
 
+  it('reads every column, so the agent’s name and client_id come when the database has them', async () => {
+    const { db, calls } = fake([
+      { data: [{ id: C1, status: 'active_human', assigned_name: 'Ada' }], error: null },
+      {
+        data: [
+          { ...msg('m1', 'user', '2026-12-21T10:00:00Z'), client_id: 'cid-1' },
+          { ...msg('m2', 'agent', '2026-12-21T10:01:00Z'), client_id: null },
+        ],
+        error: null,
+      },
+    ]);
+    const r = await db.thread('u1', null);
+    expect(calls.map((c) => c.op)).toEqual(['select *', 'select *']);
+    expect(r).toMatchObject({ ok: true, value: { assignedName: 'Ada' } });
+    if (!r.ok) throw new Error('read failed');
+    expect(r.value.rows[0]?.clientId).toBe('cid-1');
+    expect(r.value.rows[1]).not.toHaveProperty('clientId');
+  });
+
+  it('an older database without assigned_name says nothing about it', async () => {
+    const { db } = fake([
+      { data: [{ id: C1, status: 'bot' }], error: null },
+      { data: [], error: null },
+    ]);
+    const r = await db.thread('u1', null);
+    if (!r.ok) throw new Error('read failed');
+    expect(r.value).not.toHaveProperty('assignedName');
+  });
+
   it('none open: an empty thread, no message read', async () => {
     const { db, calls } = fake([{ data: [], error: null }]);
     expect(await db.thread('u1', null)).toEqual({
