@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 import type { ConversationStatus, ServerMessage } from '@/features/customer/domain/nora';
-import { conversationRow, messageRow } from '@/features/customer/schemas/nora';
+import {
+  conversationId as uuid,
+  conversationRow,
+  messageRow,
+} from '@/features/customer/schemas/nora';
 import { supabase } from '@/shared/supabase/client';
 
 export type NoraLiveHandlers = {
@@ -21,6 +25,8 @@ const payloadNew = z.object({ new: z.unknown() });
  * migration 20261126150000 publishes both tables). Returns the unsubscribe.
  */
 export function subscribeNora(conversationId: string, h: NoraLiveHandlers): () => void {
+  // The id goes into a filter string: anything but a UUID is never subscribed to.
+  if (!uuid.safeParse(conversationId).success) return () => undefined;
   const life = { gone: false };
   let channel: ReturnType<typeof supabase.channel> | null = null;
   const topic = `nora:${conversationId}`;
