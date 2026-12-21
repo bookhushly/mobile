@@ -4,6 +4,7 @@ import {
   missKeys,
   missLine,
   removalPills,
+  widenedWhere,
 } from '@/features/customer/domain/closestMatch';
 import { buildListingParams, type Filters } from '@/features/customer/domain/discover';
 import type { EventItem, HotelItem } from '@/features/customer/schemas/listings';
@@ -203,5 +204,17 @@ describe('removalPills', () => {
         (p) => p.key,
       ),
     ).toEqual(['price', 'amenity:waves']);
+  });
+});
+
+// Coordinator ruling 2026-12-21: nothing at all in the place → one more closest search without it.
+describe('widenedWhere', () => {
+  it('drops the place, keeps the words', () => {
+    expect(widenedWhere({ q: 'jazz', state: 'Lagos' })).toEqual({ q: 'jazz' });
+    expect(widenedWhere({ q: '', state: 'Rivers', city: 'Port Harcourt' })).toEqual({ q: '' });
+  });
+
+  it('nothing to widen without a place', () => {
+    expect(widenedWhere({ q: 'jazz' })).toBeNull();
   });
 });

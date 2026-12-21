@@ -146,3 +146,15 @@ export function removalPills(
     .slice(0, MAX_PILLS)
     .map((x) => x.a);
 }
+
+/** Where a search looks: the words typed and, optionally, a state or city. */
+export type SearchWhere = { q: string; state?: string; city?: string };
+
+/**
+ * The closest search with the place dropped (the category, words and filters kept), for when
+ * nothing at all is listed there: Results never dead-ends (owner's rule; coordinator ruling,
+ * 2026-12-21). Null when the search had no place to drop.
+ */
+export function widenedWhere(where: SearchWhere): SearchWhere | null {
+  return where.state === undefined && where.city === undefined ? null : { q: where.q };
+}

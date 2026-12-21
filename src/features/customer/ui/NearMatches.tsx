@@ -64,7 +64,13 @@ export function NearMatches(p: Props) {
   const datesNote = p.filters.eventDate !== undefined;
   const rail = near.found ? (
     <Rail
-      title={p.mode === 'none' ? 'Closest matches' : 'Close to what you asked'}
+      title={
+        near.elsewhere
+          ? `Nothing in ${p.placeName ?? 'this place'} yet. Closest elsewhere`
+          : p.mode === 'none'
+            ? 'Closest matches'
+            : 'Close to what you asked'
+      }
       emptyNote=""
       items={near.cards.map((c) => c.card)}
       loading={false}

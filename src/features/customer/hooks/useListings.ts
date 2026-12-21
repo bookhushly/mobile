@@ -137,7 +137,10 @@ export function useListings<C extends Category>(
 export type RailListings<T> = Pick<
   Listings<T>,
   'items' | 'loading' | 'failed' | 'error' | 'retryAfterSec' | 'refetch' | 'totalCount'
->;
+> & {
+  /** An answer (or a failure) has come in; false before the first one, even while idle. */
+  settled?: boolean;
+};
 
 /**
  * An Explore rail (perf review P1): one page under its own key, so a pull to refresh reads one
@@ -168,5 +171,6 @@ export function useListingsRail<C extends Category>(
     error,
     retryAfterSec,
     refetch: q.refetch,
+    settled: q.status !== 'pending',
   };
 }

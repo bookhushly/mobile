@@ -205,6 +205,80 @@ it('nothing matches: says so and shows what is closest, never a dead end', async
   expect(near.getByText('Garden City Suites')).toBeTruthy();
 });
 
+// Coordinator ruling 2026-12-21 (Results never dead-ends): nothing at all in the place → the closest
+// elsewhere, then Change search; a failure is "try again", never "nothing".
+describe('closest elsewhere', () => {
+  const ABUJA: HotelItem = { ...hotel('h5', 'Garki Suites'), city: 'Garki', state: 'FCT' };
+  const answer = (items: HotelItem[], over: { failed?: boolean; refetch?: jest.Mock } = {}) => ({
+    items,
+    totalCount: items.length,
+    loading: false,
+    failed: over.failed ?? false,
+    error: over.failed === true ? { kind: 'network' as const } : null,
+    retryAfterSec: null,
+    refetch: over.refetch ?? jest.fn(),
+  });
+  // The closest search in Lagos finds nothing; without the place it answers `elsewhere`.
+  const closestBy = (elsewhere: ReturnType<typeof answer>) => {
+    mockRail.mockImplementation((_cat, where, f) =>
+      f.match === 'closest' && where.state === undefined ? elsewhere : answer([]),
+    );
+  };
+
+  it('asks once more without the place and shows those, each with its own place', async () => {
+    current = listings([]);
+    closestBy(answer([ABUJA]));
+    await render(<ResultsScreen {...props()} />);
+    expect(mockRail).toHaveBeenCalledWith(
+      'hotels',
+      { q: '' },
+      { sort: 'newest', match: 'closest' },
+      { enabled: true },
+    );
+    const near = within(screen.getByTestId('near-matches'));
+    expect(
+      near.getByRole('header', { name: 'Nothing in Lagos yet. Closest elsewhere' }),
+    ).toBeTruthy();
+    expect(near.getByText('Garki Suites')).toBeTruthy();
+    expect(near.getByText('Garki, FCT')).toBeTruthy();
+    expect(near.queryByRole('button', { name: 'Change search' })).toBeNull();
+  });
+
+  it('nothing elsewhere either: Change search is the way out', async () => {
+    current = listings([]);
+    closestBy(answer([]));
+    const p = props();
+    await render(<ResultsScreen {...p} />);
+    const near = within(screen.getByTestId('near-matches'));
+    expect(near.queryByRole('header', { name: /Closest elsewhere/ })).toBeNull();
+    await fireEvent.press(near.getByRole('button', { name: 'Change search' }));
+    expect(p.onChangeSearch).toHaveBeenCalled();
+  });
+
+  it('the wider search failed: try again, never "nothing"', async () => {
+    current = listings([]);
+    const refetch = jest.fn();
+    closestBy(answer([], { failed: true, refetch }));
+    await render(<ResultsScreen {...props()} />);
+    const near = within(screen.getByTestId('near-matches'));
+    expect(near.queryByRole('button', { name: 'Change search' })).toBeNull();
+    await fireEvent.press(near.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('a search without a place never widens: Change search', async () => {
+    current = listings([]);
+    mockRail.mockImplementation(() => answer([]));
+    const p = { ...props(), query: { category: 'hotels' as const, q: 'jazz' } };
+    await render(<ResultsScreen {...p} />);
+    const widened = mockRail.mock.calls.filter(([, , f, o]) => f.match === 'closest' && o?.enabled);
+    expect(widened).toEqual([]);
+    expect(
+      within(screen.getByTestId('near-matches')).getByRole('button', { name: 'Change search' }),
+    ).toBeTruthy();
+  });
+});
+
 // Web PR 270: one request, the same search plus match=closest; each card says what it lacks.
 describe('closest match', () => {
   const withBreakfastAndPool = async () => {
