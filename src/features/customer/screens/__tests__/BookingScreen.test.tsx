@@ -93,6 +93,7 @@ const h = {
   onShowTickets: jest.fn(),
   onShowCheckInCode: jest.fn(),
   onTransferred: jest.fn(),
+  onHelp: jest.fn(),
   onPay: jest.fn(),
   onBookAgain: jest.fn(),
 };
@@ -433,4 +434,11 @@ describe('pending payment (P21)', () => {
     expect(await screen.findByRole('button', { name: 'Pay on bookhushly.com' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
   });
+});
+
+it('every booking ends with a quiet "Need help?" row that opens Nora', async () => {
+  loaded({ row: ap() });
+  await show('apartment');
+  await fireEvent.press(screen.getByTestId('booking-need-help'));
+  expect(h.onHelp).toHaveBeenCalledTimes(1);
 });

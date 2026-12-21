@@ -31,6 +31,9 @@ export default function MyBookingRoute() {
       onBookAgain={(kind, listingId) => {
         router.push({ pathname: '/listing/[kind]/[id]', params: { kind, id: listingId } });
       }}
+      onHelp={() => {
+        router.push('/help/chat');
+      }}
       onTransferred={() => {
         // Spec E7: the booking is no longer this user's; Bookings says where the tickets went.
         router.dismissTo('/bookings');

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
+import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import { AccountScreen } from '@/features/customer/screens/AccountScreen';
 import { SignedOutTab } from '@/features/customer/ui/SignedOutTab';
 import { useModeSwitcher } from '@/features/mode/hooks/useModeSwitcher';
@@ -23,6 +24,9 @@ function SignedOutRoute() {
       onCreateAccount={() => {
         router.push('/sign-up');
       }}
+      onChatWithNora={() => {
+        useSignInPrompt.getState().ask('help');
+      }}
     />
   );
 }
@@ -40,6 +44,9 @@ function SignedInAccount({ userId, email }: { userId: string; email: string }) {
       }}
       onPrivacy={() => {
         router.push('/privacy-data');
+      }}
+      onChatWithNora={() => {
+        router.push('/help/chat');
       }}
     />
   );
