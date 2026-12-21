@@ -123,6 +123,37 @@ describe('notificationTarget', () => {
     ).toEqual({ kind: 'tab', tab: 'bookings' });
   });
 
+  const EV = '0b6f1f4e-2c1a-4f6e-9a39-6f0e7d2b9c11';
+  it('a waitlist or follow notification (/services/{id}) opens the event page', () => {
+    for (const link of [`/services/${EV}`, `https://bookhushly.com/services/${EV}?ref=n`]) {
+      expect(notificationTarget(n({ type: 'system', link }), bookings)).toEqual({
+        kind: 'listing',
+        listingKind: 'event',
+        id: EV,
+      });
+    }
+  });
+
+  it('stay pages open their listing too', () => {
+    expect(notificationTarget(n({ link: `/services/hotels/${EV}` }), bookings)).toEqual({
+      kind: 'listing',
+      listingKind: 'hotel',
+      id: EV,
+    });
+    expect(
+      notificationTarget(n({ link: `/services/serviced-apartments/${EV}` }), bookings),
+    ).toEqual({ kind: 'listing', listingKind: 'apartment', id: EV });
+  });
+
+  it.each([
+    `/services/${EV}/extra`,
+    '/services/hotels',
+    '/services/hotels/abc',
+    `/services/x/${EV}`,
+  ])('%p → nothing (not a listing page the app has)', (link) => {
+    expect(notificationTarget(n({ link }), bookings)).toBeNull();
+  });
+
   it.each([null, '', '/vendor/dashboard', '/services/abc', '/dashboard/customers', 'Ethereum'])(
     '%p → nothing',
     (link) => {
