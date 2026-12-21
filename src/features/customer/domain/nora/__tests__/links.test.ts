@@ -9,9 +9,18 @@ describe('segments', () => {
     ]);
   });
 
-  it('makes a subdomain of bookhushly.com tappable', () => {
+  it('makes www.bookhushly.com tappable', () => {
+    expect(segments('https://www.bookhushly.com/x')).toEqual([
+      { type: 'link', text: 'https://www.bookhushly.com/x', url: 'https://www.bookhushly.com/x' },
+    ]);
+  });
+
+  it('keeps any other subdomain as plain text', () => {
     expect(segments('https://sub.bookhushly.com/x')).toEqual([
-      { type: 'link', text: 'https://sub.bookhushly.com/x', url: 'https://sub.bookhushly.com/x' },
+      { type: 'text', text: 'https://sub.bookhushly.com/x' },
+    ]);
+    expect(segments('[help](https://api.bookhushly.com/x)')).toEqual([
+      { type: 'text', text: 'help (https://api.bookhushly.com/x)' },
     ]);
   });
 
@@ -65,6 +74,8 @@ describe('segments', () => {
     expect(isSafeLink('https://BOOKHUSHLY.com/x')).toBe(true);
     expect(isSafeLink('https://bookhushly.com')).toBe(true);
     expect(isSafeLink('https://evilbookhushly.com')).toBe(false);
+    expect(isSafeLink('https://www.bookhushly.com')).toBe(true);
+    expect(isSafeLink('https://a.www.bookhushly.com')).toBe(false);
   });
 
   it('keeps line breaks and plain text as is', () => {

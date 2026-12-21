@@ -1,4 +1,4 @@
-// Links in Nora's and agents' replies. Only https links to bookhushly.com (or a subdomain) are
+// Links in Nora's and agents' replies. Only https links to bookhushly.com (or www.) are
 // tappable, so a reply can never put a trusted-looking label over another destination. Any other
 // link is plain, non-tappable text showing the real URL; a markdown link to elsewhere reads
 // `label (url)`. No other markdown is rendered.
@@ -7,9 +7,9 @@ export type Segment = { type: 'text'; text: string } | { type: 'link'; text: str
 
 const MD_LINK = /\[([^\]\n]{1,200})\]\(([^)\s]{1,2000})\)/g;
 const BARE = /https:\/\/[^\s<>()[\]]+/gi;
-// https, then exactly bookhushly.com or a subdomain of it, then an optional path: no
-// credentials, no port.
-const SAFE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*bookhushly\.com(?:[/?#][^\s@]*)?$/i;
+// https, then exactly bookhushly.com or www.bookhushly.com (no other subdomain), then an
+// optional path: no credentials, no port.
+const SAFE = /^https:\/\/(?:www\.)?bookhushly\.com(?:[/?#][^\s@]*)?$/i;
 const TRAILING = /[.,;:!?'"”’]+$/;
 
 export function isSafeLink(url: string): boolean {
