@@ -35,9 +35,17 @@ export function WaitlistPanel({
   useAnnounce(note);
   return (
     <View testID={testID} style={{ gap: space.s2 }}>
-      <Text variant="bodyStrong" testID="waitlist-sold-out">
-        {SOLD_OUT}
-      </Text>
+      {/* "Sold out" and what we'll do as one block, so the action sits nearest the edge. */}
+      <View style={{ gap: space.s1 }}>
+        <Text variant="bodyStrong" testID="waitlist-sold-out">
+          {SOLD_OUT}
+        </Text>
+        {onList ? null : (
+          <Text variant="bodySm" tone="textSecondary">
+            {WAITLIST_LINE}
+          </Text>
+        )}
+      </View>
       {onList ? (
         <View
           accessible
@@ -53,11 +61,7 @@ export function WaitlistPanel({
             {WAITLIST_LINE}
           </Text>
         </View>
-      ) : (
-        <Text variant="bodySm" tone="textSecondary">
-          {WAITLIST_LINE}
-        </Text>
-      )}
+      ) : null}
       {onList ? (
         <View style={{ alignItems: 'flex-start' }}>
           <TextLink

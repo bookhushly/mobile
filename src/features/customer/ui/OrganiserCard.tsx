@@ -35,13 +35,22 @@ export function OrganiserCard({ name, follow }: Props) {
         borderColor: color.border,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+      {/* Large text: the pill drops under the name rather than squeezing it (it wraps once the
+          name's half of the row and the pill no longer fit side by side). */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s4 }}>
         {/* The organiser is one stop for a screen reader; the pill is its own. */}
         <View
           accessible
           accessibilityLabel={`Organised by ${name}`}
           testID="organiser-info"
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s4 }}
+          style={{
+            flexGrow: 1,
+            flexShrink: 1,
+            flexBasis: '50%',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space.s4,
+          }}
         >
           <View
             style={{
