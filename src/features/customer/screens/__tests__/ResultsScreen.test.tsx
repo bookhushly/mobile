@@ -408,6 +408,16 @@ it('sort offers Popular', async () => {
   expect(lastFilters()).toEqual({ sort: 'popular' });
 });
 
+// Coordinator ruling 2026-12-21: for events Popular is Soonest's order, so it isn't offered there.
+it('events never offer Popular (it would repeat Soonest)', async () => {
+  current = listings([EVENT]);
+  await render(<ResultsScreen {...props({ category: 'events' })} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sort: Newest' }));
+  const sheet = within(screen.getByTestId('sort-sheet'));
+  expect(sheet.getByRole('radio', { name: 'Soonest' })).toBeTruthy();
+  expect(sheet.queryByRole('radio', { name: 'Popular' })).toBeNull();
+});
+
 // UX and code review 2026-11-17: never promise what didn't come back, never hide a failure.
 it('nothing close either: no promise, and Change search as the way out', async () => {
   current = listings([]);
