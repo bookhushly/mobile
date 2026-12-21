@@ -1,17 +1,18 @@
-import { Ticket } from 'lucide-react-native';
+import { Ticket, Video } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 
 import { eventWhen, packagesLine } from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
+import { useEventJoinLink } from '@/features/customer/hooks/useEventJoinLink';
 import { canShowTickets } from '@/features/customer/domain/tickets';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
 import { sentByLine } from '@/features/customer/ui/actionText';
 import { DetailRows } from '@/features/customer/ui/DetailRows';
-import { openMaps } from '@/features/customer/ui/links';
+import { openMaps, openWeb } from '@/features/customer/ui/links';
 import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import { Banner, Button, Text } from '@/shared/ui';
+import { Banner, Button, Stack, Text } from '@/shared/ui';
 
 type Props = {
   /** The signed-in customer (the pending-payment banner, P21). */
@@ -47,6 +48,21 @@ export function EventDetails({
   const b = fromEvent(row, today);
   const tickets = canShowTickets(row);
   const place = b.place;
+  // Web PR 272: my own paid online event; the server decides who gets the link. Nothing is said
+  // when there's none.
+  const joinUrl = useEventJoinLink(userId, row, received !== null, today);
+  const showTickets =
+    tickets === 'show' ? (
+      <Button
+        label="Show tickets"
+        icon={Ticket}
+        // Joining is the one primary action when there's a link; the tickets step back.
+        variant={joinUrl === null ? 'primary' : 'secondary'}
+        onPress={() => {
+          onShowTickets(row.id);
+        }}
+      />
+    ) : null;
   return (
     <BookingFrame
       booking={b}
@@ -61,20 +77,24 @@ export function EventDetails({
         ) : null
       }
       footer={
-        tickets === 'show' ? (
-          <Button
-            label="Show tickets"
-            icon={Ticket}
-            onPress={() => {
-              onShowTickets(row.id);
-            }}
-          />
-        ) : undefined
+        joinUrl !== null ? (
+          <Stack gap="s3">
+            <Button
+              label="Join online event"
+              icon={Video}
+              onPress={() => {
+                openWeb(joinUrl);
+              }}
+              testID="join-online-event"
+            />
+            {showTickets}
+          </Stack>
+        ) : (
+          (showTickets ?? undefined)
+        )
       }
     >
-      {received === null ? null : (
-        <Text variant="bodyStrong">{sentByLine(received.fromName)}</Text>
-      )}
+      {received === null ? null : <Text variant="bodyStrong">{sentByLine(received.fromName)}</Text>}
       <DetailRows
         rows={[
           { label: 'Date', value: eventWhen(b.start, b.end, b.time) },
