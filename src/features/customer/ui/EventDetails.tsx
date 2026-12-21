@@ -1,10 +1,11 @@
 import { Ticket, Video } from 'lucide-react-native';
 import type { ReactNode } from 'react';
+import { View } from 'react-native';
 
 import { eventWhen, packagesLine } from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
-import { useEventJoinLink } from '@/features/customer/hooks/useEventJoinLink';
 import { canShowTickets } from '@/features/customer/domain/tickets';
+import { useEventJoinLink } from '@/features/customer/hooks/useEventJoinLink';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
 import { sentByLine } from '@/features/customer/ui/actionText';
@@ -12,7 +13,8 @@ import { DetailRows } from '@/features/customer/ui/DetailRows';
 import { openExternal, openMaps } from '@/features/customer/ui/links';
 import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import { Banner, Button, Stack, Text } from '@/shared/ui';
+import { space } from '@/shared/theme';
+import { Banner, Button, Skeleton, Stack, Text, TextLink, useDensity } from '@/shared/ui';
 
 type Props = {
   /** The signed-in customer (the pending-payment banner, P21). */
@@ -45,24 +47,65 @@ export function EventDetails({
   onShowTickets,
   received = null,
 }: Props) {
+  const d = useDensity();
   const b = fromEvent(row, today);
   const tickets = canShowTickets(row);
   const place = b.place;
   // Web PR 272: my own paid online event; the server decides who gets the link. Nothing is said
-  // when there's none.
-  const joinUrl = useEventJoinLink(userId, row, received !== null, today);
+  // when it gives none; a failed read says so (never "no link").
+  const join = useEventJoinLink(userId, row, received !== null, today);
+  // Review round 1: while the link loads, its place is held and Show tickets is secondary from the
+  // first frame, so Join appears in place, never under the thumb. Only "no link" (or a failure)
+  // brings Show tickets back to primary.
+  const joinSlot = join.state === 'link' || join.state === 'loading';
   const showTickets =
     tickets === 'show' ? (
       <Button
         label="Show tickets"
         icon={Ticket}
-        // Joining is the one primary action when there's a link; the tickets step back.
-        variant={joinUrl === null ? 'primary' : 'secondary'}
+        variant={joinSlot ? 'secondary' : 'primary'}
         onPress={() => {
           onShowTickets(row.id);
         }}
       />
     ) : null;
+  const joinLine =
+    join.state === 'failed' ? (
+      <View
+        testID="join-failed"
+        style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s2 }}
+      >
+        <Text variant="bodySm" tone="textSecondary">
+          Couldn’t load your join link.
+        </Text>
+        <TextLink label="Try again" onPress={join.retry} />
+      </View>
+    ) : null;
+  const footer =
+    joinSlot || joinLine !== null ? (
+      <Stack gap="s3">
+        {join.state === 'link' ? (
+          <Button
+            label="Join online event"
+            icon={Video}
+            accessibilityHint="Opens in another app"
+            onPress={() => {
+              openExternal(join.url);
+            }}
+            testID="join-online-event"
+          />
+        ) : join.state === 'loading' ? (
+          // The button's own height, so nothing moves when it arrives.
+          <View testID="join-pending" style={{ minHeight: d.controlHeight }}>
+            <Skeleton height={d.controlHeight} radius="rFull" />
+          </View>
+        ) : null}
+        {showTickets}
+        {joinLine}
+      </Stack>
+    ) : (
+      (showTickets ?? undefined)
+    );
   return (
     <BookingFrame
       booking={b}
@@ -76,23 +119,7 @@ export function EventDetails({
           <Banner tone="neutral" message="Your tickets are being issued — pull to refresh" />
         ) : null
       }
-      footer={
-        joinUrl !== null ? (
-          <Stack gap="s3">
-            <Button
-              label="Join online event"
-              icon={Video}
-              onPress={() => {
-                openExternal(joinUrl);
-              }}
-              testID="join-online-event"
-            />
-            {showTickets}
-          </Stack>
-        ) : (
-          (showTickets ?? undefined)
-        )
-      }
+      footer={footer}
     >
       {received === null ? null : <Text variant="bodyStrong">{sentByLine(received.fromName)}</Text>}
       <DetailRows

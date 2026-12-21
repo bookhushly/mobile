@@ -455,6 +455,7 @@ describe('join online event', () => {
     loaded({ row: online() });
     await show('event');
     const join = await screen.findByRole('button', { name: 'Join online event' });
+    expect(join.props.accessibilityHint).toBe('Opens in another app');
     expect(mockJoin).toHaveBeenCalledWith(undefined, ID, expect.anything());
     await fireEvent.press(join);
     // Coordinator ruling 2026-12-21: handed to the OS, so Zoom, Meet or Teams opens in its own app.
@@ -471,7 +472,30 @@ describe('join online event', () => {
       expect(mockJoin).toHaveBeenCalled();
     });
     expect(screen.queryByRole('button', { name: 'Join online event' })).toBeNull();
+    expect(screen.queryByTestId('join-pending')).toBeNull();
     expect(screen.queryByText(/online|link/i)).toBeNull();
+  });
+
+  // Review round 1: a failed read is never "no link".
+  it('a failed read says so, with Try again, never silence', async () => {
+    mockJoin.mockResolvedValue({ ok: false, error: { kind: 'network' } });
+    loaded({ row: online() });
+    await show('event');
+    expect(await screen.findByText('Couldn’t load your join link.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Join online event' })).toBeNull();
+    mockJoin.mockResolvedValue({ ok: true, value: 'https://zoom.us/j/123' });
+    await fireEvent.press(screen.getByRole('link', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Join online event' })).toBeTruthy();
+    expect(screen.queryByText('Couldn’t load your join link.')).toBeNull();
+  });
+
+  it('while the link loads, its place is held above Show tickets', async () => {
+    mockJoin.mockReturnValue(new Promise(() => undefined));
+    loaded({ row: online() });
+    await show('event');
+    expect(screen.getByTestId('join-pending')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show tickets' })).toBeTruthy();
+    expect(screen.queryByText('Couldn’t load your join link.')).toBeNull();
   });
 
   it('never asked for an in-person or unpaid event', async () => {

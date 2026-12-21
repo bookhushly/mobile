@@ -10,17 +10,27 @@ import type { IsoDate } from '@/shared/lib/lagosDay';
 const FRESH_MS = 5 * 60_000;
 
 /**
- * The join link of my own paid online event (web PR 272), or null: not online, not asked for,
- * still loading, failed, or the server gave none. Nothing extra is ever said when it's missing
- * (the server decides who sees it). In memory only: the query cache isn't persisted and the
- * wallet never holds it; sign-out clears the cache.
+ * - `off`: not asked (not my own paid online event, or over).
+ * - `loading`: no answer yet.
+ * - `link`: the server gave one.
+ * - `none`: the server answered with no link (it decides who sees it): nothing is said.
+ * - `failed`: the read failed (network, 429, 503, timeout): never read as "no link".
+ */
+export type JoinLink =
+  | { state: 'off' | 'loading' | 'none' }
+  | { state: 'link'; url: string }
+  | { state: 'failed'; retry: () => void };
+
+/**
+ * The join link of my own paid online event (web PR 272). In memory only: the query cache isn't
+ * persisted and the wallet never holds it; sign-out clears the cache.
  */
 export function useEventJoinLink(
   userId: string,
   row: EventBookingRow,
   received: boolean,
   today: IsoDate,
-): string | null {
+): JoinLink {
   const asked = joinLinkAsked(row, received, today);
   const q = useQuery({
     queryKey: customerKeys.joinLink(userId, row.id),
@@ -33,5 +43,15 @@ export function useEventJoinLink(
     staleTime: FRESH_MS,
     refetchOnWindowFocus: false,
   });
-  return asked ? (q.data ?? null) : null;
+  if (!asked) return { state: 'off' };
+  if (q.data !== undefined)
+    return q.data === null ? { state: 'none' } : { state: 'link', url: q.data };
+  if (q.isError && !q.isFetching)
+    return {
+      state: 'failed',
+      retry: () => {
+        void q.refetch();
+      },
+    };
+  return { state: 'loading' };
 }
