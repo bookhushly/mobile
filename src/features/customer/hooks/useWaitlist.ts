@@ -8,7 +8,9 @@ import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import {
   EVENT_GONE,
   JOIN_FAILED,
+  JOIN_REFUSED,
   LEAVE_FAILED,
+  LEAVE_REFUSED,
   LEFT_WAITLIST,
   ON_WAITLIST,
 } from '@/features/customer/ui/waitlistWords';
@@ -28,13 +30,19 @@ export type Waitlist = {
 };
 
 const FAILED: Record<WaitlistAction, string> = { join: JOIN_FAILED, leave: LEAVE_FAILED };
+const REFUSED: Record<WaitlistAction, string> = { join: JOIN_REFUSED, leave: LEAVE_REFUSED };
 
 /**
  * An event's waitlist for the signed-in customer (routes only, never RLS). A guest's tap opens the
  * sign-in sheet. `onTicketsBack`: the join answered 409 `tickets_available`; the screen refetches
- * the listing so booking shows.
+ * the listing and resolves true when it is on sale again (booking shows). False (the re-read
+ * failed, or still reads sold out): the neutral "try again" line here.
  */
-export function useWaitlist(userId: string, eventId: string, onTicketsBack: () => void): Waitlist {
+export function useWaitlist(
+  userId: string,
+  eventId: string,
+  onTicketsBack: () => Promise<boolean>,
+): Waitlist {
   const qc = useQueryClient();
   const signedIn = userId !== '';
   const key = customerKeys.waitlist(userId, eventId);
@@ -65,6 +73,8 @@ export function useWaitlist(userId: string, eventId: string, onTicketsBack: () =
     busy.current = false;
     setPending(false);
     if (r.ok) {
+      // A slower GET started earlier must not land after this and flip the state back.
+      await qc.cancelQueries({ queryKey: key });
       qc.setQueryData(key, action === 'join');
       successHaptic();
       announce(action === 'join' ? ON_WAITLIST : LEFT_WAITLIST);
@@ -74,8 +84,18 @@ export function useWaitlist(userId: string, eventId: string, onTicketsBack: () =
       case 'signIn':
         useSignInPrompt.getState().ask('waitlist');
         return;
-      case 'ticketsBack':
-        onTicketsBack();
+      case 'ticketsBack': {
+        let back = false;
+        try {
+          back = await onTicketsBack();
+        } catch {
+          back = false;
+        }
+        if (!back) setNote(FAILED[action]);
+        return;
+      }
+      case 'refused':
+        setNote(REFUSED[action]);
         return;
       case 'gone':
         setNote(EVENT_GONE);

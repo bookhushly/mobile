@@ -184,6 +184,9 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       : kind === 'hotel'
         ? 'Choose a room'
         : 'Book';
+  const offered = EVENT_WAITLIST_ENABLED && 'event_date' in data && waitlistOffered(data, now);
+  // Sold out again: the "tickets are back" note no longer holds.
+  if (ticketsBack && offered) setTicketsBack(false);
   const book = () => {
     if (blocked !== null) return;
     if (checkout) {
@@ -241,18 +244,26 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   ) : savedBannerShown(saved) ? (
     <SavedBanner saved={saved} onSignInAgain={onSignInAgain} />
   ) : null;
-  // Phase 5, behind its switch: a sold-out event offers its waitlist where booking would be.
-  const waitlist =
-    EVENT_WAITLIST_ENABLED && 'event_date' in data && waitlistOffered(data, now) ? (
-      <EventWaitlist
-        userId={userId}
-        eventId={id}
-        onTicketsBack={() => {
-          setTicketsBack(true);
-          void listing.refetch();
-        }}
-      />
-    ) : undefined;
+  // Phase 5, behind its switch: a sold-out event offers its waitlist where booking would be. A
+  // join answered 409 `tickets_available` re-reads the listing; "Tickets are available again." is
+  // said only when the fresh read is no longer sold out (else the panel says try again).
+  const waitlist = offered ? (
+    <EventWaitlist
+      userId={userId}
+      eventId={id}
+      onTicketsBack={async () => {
+        const r = await listing.refetch();
+        const fresh = typeof r === 'object' && !r.isError ? r.data : undefined;
+        const back =
+          fresh !== undefined &&
+          fresh !== null &&
+          'event_date' in fresh &&
+          !waitlistOffered(fresh, minuteOf(clock.serverNow()));
+        setTicketsBack(back);
+        return back;
+      }}
+    />
+  ) : undefined;
   const footer = (
     <ListingFooter
       price={s.price}

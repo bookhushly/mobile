@@ -11,11 +11,17 @@ export const TICKETS_BACK = 'Tickets are available again.';
 export const JOIN_FAILED = 'Couldn’t join the waitlist. Try again.';
 export const LEAVE_FAILED = 'Couldn’t leave the waitlist. Try again.';
 export const EVENT_GONE = 'This event isn’t available any more.';
+/** A refusal (400, 403): a retry won't help, so no "try again". */
+export const JOIN_REFUSED =
+  'We can’t add this account to the waitlist. Contact support if this keeps happening.';
+export const LEAVE_REFUSED =
+  'We can’t take this account off the waitlist. Contact support if this keeps happening.';
 
 export const FOLLOW = 'Follow';
 export const FOLLOWING = 'Following';
 export const FOLLOW_HINT = 'Get told when they post a new event.';
 export const FOLLOW_FAILED = 'Couldn’t update. Try again.';
+export const FOLLOW_REFUSED = 'We can’t update this right now.';
 
 export function followLabel(name: string): string {
   return `Follow ${name}`;

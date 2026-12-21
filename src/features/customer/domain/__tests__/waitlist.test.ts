@@ -94,20 +94,33 @@ describe('waitlistFailure', () => {
     { kind: 'unavailable', status: 500, code: 'join_failed' },
     { kind: 'unavailable', status: 500, code: 'leave_failed' },
     { kind: 'unavailable', status: 500, code: 'fetch_failed' },
-    { kind: 'unknown', status: 400, code: 'bad_request' },
     { kind: 'conflict', code: 'something_else' },
-    { kind: 'forbidden' },
     { kind: 'validation' },
+    { kind: 'unknown', status: 418 },
   ] as const)('%p is never a refusal: try again', (e) => {
     expect(waitlistFailure(e, 'join')).toBe('retry');
     expect(waitlistFailure(e, 'leave')).toBe('retry');
   });
 });
 
+describe('a non-transient refusal (400, 403) is said once, never "try again"', () => {
+  it.each([
+    { kind: 'unknown', status: 400, code: 'bad_request' },
+    { kind: 'unknown', status: 400 },
+    { kind: 'forbidden' },
+    { kind: 'forbidden', code: 'forbidden' },
+  ] as const)('%p', (e) => {
+    expect(waitlistFailure(e, 'join')).toBe('refused');
+    expect(waitlistFailure(e, 'leave')).toBe('refused');
+    expect(followFailure(e)).toBe('refused');
+  });
+});
+
 describe('followFailure', () => {
   it('401 asks to sign in; anything else is a neutral try again', () => {
     expect(followFailure({ kind: 'auth' })).toBe('signIn');
-    expect(followFailure({ kind: 'notFound', code: 'not_found' })).toBe('retry');
+    // The organiser is gone: not something a retry fixes.
+    expect(followFailure({ kind: 'notFound', code: 'not_found' })).toBe('refused');
     expect(followFailure({ kind: 'unavailable', status: 500, code: 'follow_failed' })).toBe(
       'retry',
     );

@@ -8,6 +8,7 @@ import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/custo
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import {
   FOLLOW_FAILED,
+  FOLLOW_REFUSED,
   followingLabel,
   unfollowedLine,
 } from '@/features/customer/ui/waitlistWords';
@@ -36,6 +37,8 @@ export function useFollow(userId: string, vendorId: string, name: string): Follo
   const q = useQuery({
     queryKey: key,
     enabled: signedIn,
+    // One retry at most: a failed read leaves Follow tappable (the write is explicit).
+    retry: 1,
     queryFn: async () => {
       const r = await followDb.isFollowing(userId, vendorId);
       if (!r.ok) throw new CustomerLoadError(r.error);
@@ -46,7 +49,8 @@ export function useFollow(userId: string, vendorId: string, name: string): Follo
   const [note, setNote] = useState<string | null>(null);
   const busy = useRef(false);
   const following = signedIn && q.data === true;
-  const reading = signedIn && q.data === undefined && q.fetchStatus === 'fetching';
+  // The pending look only on the first load: never over known data, never after a failed read.
+  const reading = signedIn && q.data === undefined && !q.isError && q.fetchStatus === 'fetching';
 
   const toggle = async () => {
     if (busy.current) return;
@@ -61,12 +65,23 @@ export function useFollow(userId: string, vendorId: string, name: string): Follo
     busy.current = false;
     setSending(false);
     if (r.ok) {
+      // A slower read started earlier must not land after this and flip the state back.
+      await qc.cancelQueries({ queryKey: key });
       qc.setQueryData(key, r.value);
       announce(r.value ? followingLabel(name) : unfollowedLine(name));
       return;
     }
-    if (followFailure(r.error) === 'signIn') useSignInPrompt.getState().ask('follow');
-    else setNote(FOLLOW_FAILED);
+    switch (followFailure(r.error)) {
+      case 'signIn':
+        useSignInPrompt.getState().ask('follow');
+        return;
+      case 'refused':
+        setNote(FOLLOW_REFUSED);
+        return;
+      case 'retry':
+        setNote(FOLLOW_FAILED);
+        return;
+    }
   };
 
   return {

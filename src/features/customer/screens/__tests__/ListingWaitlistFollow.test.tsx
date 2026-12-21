@@ -105,7 +105,7 @@ const SAVED: Saved = {
 let qc: QueryClient;
 let refetch: jest.Mock;
 function show(data: EventDetail) {
-  refetch = jest.fn(() => Promise.resolve());
+  refetch = jest.fn(() => Promise.resolve(undefined));
   jest.mocked(useListing).mockReturnValue({ data, error: false, apiError: null, refetch });
 }
 const open = (userId = 'u1') =>
@@ -215,11 +215,82 @@ describe('waitlist', () => {
   it('409 tickets_available: refetches the listing and says tickets are back (not an error)', async () => {
     mockJoin.mockResolvedValue(err({ kind: 'conflict', code: 'tickets_available' }));
     show(event());
+    const fresh = event(ON_SALE);
+    refetch.mockImplementation(() => {
+      jest
+        .mocked(useListing)
+        .mockReturnValue({ data: fresh, error: false, apiError: null, refetch });
+      return Promise.resolve({ data: fresh, isError: false });
+    });
     await open();
     await fireEvent.press(screen.getByRole('button', { name: 'Join the waitlist' }));
     expect(await screen.findByText('Tickets are available again.')).toBeTruthy();
     expect(refetch).toHaveBeenCalled();
     expect(screen.queryByText('Couldn’t join the waitlist. Try again.')).toBeNull();
+    // Booking is back where the waitlist was.
+    expect(footer().getByText('Get tickets')).toBeTruthy();
+  });
+
+  it('409 but the re-read still says sold out: no banner, a neutral try again', async () => {
+    mockJoin.mockResolvedValue(err({ kind: 'conflict', code: 'tickets_available' }));
+    show(event());
+    const same = event();
+    refetch.mockImplementation(() => Promise.resolve({ data: same, isError: false }));
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the waitlist' }));
+    expect(await screen.findByText('Couldn’t join the waitlist. Try again.')).toBeTruthy();
+    expect(refetch).toHaveBeenCalled();
+    expect(screen.queryByText('Tickets are available again.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join the waitlist' })).toBeTruthy();
+  });
+
+  it('409 and the re-read fails: no banner, a neutral try again', async () => {
+    mockJoin.mockResolvedValue(err({ kind: 'conflict', code: 'tickets_available' }));
+    show(event());
+    refetch.mockImplementation(() => Promise.resolve({ data: undefined, isError: true }));
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the waitlist' }));
+    expect(await screen.findByText('Couldn’t join the waitlist. Try again.')).toBeTruthy();
+    expect(screen.queryByText('Tickets are available again.')).toBeNull();
+  });
+
+  it('404: the event isn’t available any more, Join stays', async () => {
+    mockJoin.mockResolvedValue(err({ kind: 'notFound', code: 'not_found' }));
+    show(event());
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the waitlist' }));
+    expect(await screen.findByText('This event isn’t available any more.')).toBeTruthy();
+    expect(screen.queryByText(/Try again/)).toBeNull();
+  });
+
+  it('401 on Leave opens the sign-in sheet; still on the list', async () => {
+    mockFetch.mockResolvedValue(ok(true));
+    mockLeave.mockResolvedValue(err({ kind: 'auth' }));
+    show(event());
+    await open();
+    await fireEvent.press(await screen.findByRole('link', { name: 'Leave the waitlist' }));
+    await waitFor(() => {
+      expect(useSignInPrompt.getState().reason).toBe('waitlist');
+    });
+    expect(screen.getByText('You’re on the waitlist')).toBeTruthy();
+  });
+
+  it('a refusal (400) is a stable line with no try again', async () => {
+    mockJoin.mockResolvedValue(err({ kind: 'unknown', status: 400, code: 'bad_request' }));
+    show(event());
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the waitlist' }));
+    expect(
+      await screen.findByText(
+        'We can’t add this account to the waitlist. Contact support if this keeps happening.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('no waitlist copy promises an email', async () => {
+    show(event());
+    await open();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/e-?mail/i);
   });
 
   it('a transient failure is a neutral try again with Join still there', async () => {

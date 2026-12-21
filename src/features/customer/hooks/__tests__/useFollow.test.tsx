@@ -5,7 +5,7 @@ import { setFollowing } from '@/features/customer/api/followApi';
 import type { FollowDb } from '@/features/customer/api/followDb';
 import { useFollow } from '@/features/customer/hooks/useFollow';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
-import { FOLLOW_FAILED } from '@/features/customer/ui/waitlistWords';
+import { FOLLOW_FAILED, FOLLOW_REFUSED } from '@/features/customer/ui/waitlistWords';
 import { err, ok } from '@/shared/lib/result';
 import { announce } from '@/shared/ui/announce';
 
@@ -136,11 +136,87 @@ it('401: the sign-in sheet', async () => {
   expect(h.result.current.note).toBeNull();
 });
 
-it('a failed read shows Follow and stays tappable', async () => {
+it('a failed read is retried once, then shows Follow and stays tappable', async () => {
   mockRead.mockResolvedValue(err({ kind: 'network' }));
   const h = await render();
+  await waitFor(
+    () => {
+      expect(mockRead).toHaveBeenCalledTimes(2);
+    },
+    { timeout: 4000 },
+  );
   await waitFor(() => {
     expect(h.result.current.pending).toBe(false);
   });
   expect(h.result.current.following).toBe(false);
+  await act(async () => {
+    h.result.current.toggle();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(h.result.current.following).toBe(true);
+  });
+  expect(mockSet).toHaveBeenLastCalledWith({}, VENDOR, true);
+  expect(mockRead).toHaveBeenCalledTimes(2);
+});
+
+it('a re-read over known data never shows the pending look', async () => {
+  mockRead.mockResolvedValue(ok(true));
+  const h = await render();
+  await waitFor(() => {
+    expect(h.result.current.following).toBe(true);
+  });
+  mockRead.mockReturnValue(new Promise(() => undefined));
+  await act(async () => {
+    void qc.refetchQueries();
+    await Promise.resolve();
+  });
+  expect(h.result.current.pending).toBe(false);
+});
+
+it('a refusal (400/403/404) is a stable line, not try again', async () => {
+  mockSet.mockResolvedValue(err({ kind: 'forbidden' }));
+  const h = await render();
+  await waitFor(() => {
+    expect(h.result.current.pending).toBe(false);
+  });
+  await act(async () => {
+    h.result.current.toggle();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(h.result.current.note).toBe(FOLLOW_REFUSED);
+  });
+});
+
+it('a slow read started before the tap can’t flip the state back', async () => {
+  let resolveRead: (v: Awaited<ReturnType<FollowDb['isFollowing']>>) => void = () => undefined;
+  mockRead.mockResolvedValueOnce(ok(false));
+  const h = await render();
+  await waitFor(() => {
+    expect(h.result.current.pending).toBe(false);
+  });
+  mockRead.mockReturnValue(
+    new Promise((r) => {
+      resolveRead = r;
+    }),
+  );
+  await act(async () => {
+    void qc.refetchQueries();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    h.result.current.toggle();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(h.result.current.following).toBe(true);
+  });
+  await act(async () => {
+    resolveRead(ok(false));
+    // Past TanStack's batched (0 ms timer) notifications, so a late result would have landed.
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  expect(qc.isFetching()).toBe(0);
+  expect(h.result.current.following).toBe(true);
 });

@@ -36,7 +36,8 @@ export function useListing<K extends ListingKind>(
   error: boolean;
   /** The failed load's error (null while paused offline), for the copy (U7). */
   apiError: ApiError | null;
-  refetch: () => Promise<unknown>;
+  /** Resolves with the fresh read (TanStack's result); test fakes may resolve with nothing. */
+  refetch: () => Promise<{ data?: ListingFor[K] | null; isError: boolean } | undefined>;
 } {
   const fetchOne: Fetchers[K] = fetchers[kind];
   const q = useQuery({

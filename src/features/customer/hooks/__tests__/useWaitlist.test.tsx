@@ -7,7 +7,9 @@ import { useWaitlist } from '@/features/customer/hooks/useWaitlist';
 import {
   EVENT_GONE,
   JOIN_FAILED,
+  JOIN_REFUSED,
   LEAVE_FAILED,
+  LEAVE_REFUSED,
   LEFT_WAITLIST,
   ON_WAITLIST,
 } from '@/features/customer/ui/waitlistWords';
@@ -37,11 +39,11 @@ const mockLeave = jest.mocked(leaveWaitlist);
 const EVENT = 'e1';
 
 let qc: QueryClient;
-let ticketsBack: jest.Mock;
+let ticketsBack: jest.Mock<Promise<boolean>, []>;
 beforeEach(() => {
   jest.clearAllMocks();
   qc = makeQueryClient();
-  ticketsBack = jest.fn();
+  ticketsBack = jest.fn(() => Promise.resolve(true));
   useSignInPrompt.setState({ reason: null, pendingSave: null });
   mockFetch.mockResolvedValue(ok(false));
   mockJoin.mockResolvedValue(ok(true));
@@ -133,6 +135,65 @@ it('leave: off the list and announced', async () => {
   expect(announce).toHaveBeenCalledWith(LEFT_WAITLIST);
 });
 
+it('409 but the re-read still says sold out (or failed): the neutral try again', async () => {
+  ticketsBack.mockResolvedValue(false);
+  mockJoin.mockResolvedValue(err({ kind: 'conflict', code: 'tickets_available' }));
+  const h = await render();
+  await act(async () => {
+    h.result.current.join();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(h.result.current.note).toBe(JOIN_FAILED);
+  });
+  expect(ticketsBack).toHaveBeenCalledTimes(1);
+});
+
+it('401 on Leave opens the sign-in sheet', async () => {
+  mockFetch.mockResolvedValue(ok(true));
+  mockLeave.mockResolvedValue(err({ kind: 'auth' }));
+  const h = await render();
+  await waitFor(() => {
+    expect(h.result.current.onList).toBe(true);
+  });
+  await act(async () => {
+    h.result.current.leave();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(useSignInPrompt.getState().reason).toBe('waitlist');
+  });
+  expect(h.result.current.onList).toBe(true);
+  expect(h.result.current.note).toBeNull();
+});
+
+it('a slow GET started before the join can’t flip the state back', async () => {
+  let resolveGet: (v: Awaited<ReturnType<typeof fetchWaitlist>>) => void = () => undefined;
+  mockFetch.mockReturnValue(
+    new Promise((r) => {
+      resolveGet = r;
+    }),
+  );
+  const h = await render();
+  await waitFor(() => {
+    expect(mockFetch).toHaveBeenCalled();
+  });
+  await act(async () => {
+    h.result.current.join();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(h.result.current.onList).toBe(true);
+  });
+  await act(async () => {
+    resolveGet(ok(false));
+    // Past TanStack's batched (0 ms timer) notifications, so a late result would have landed.
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  expect(qc.isFetching()).toBe(0);
+  expect(h.result.current.onList).toBe(true);
+});
+
 it('409 tickets_available: tells the screen, no error line', async () => {
   mockJoin.mockResolvedValue(err({ kind: 'conflict', code: 'tickets_available' }));
   const h = await render();
@@ -154,6 +215,9 @@ it.each<[ApiError, 'join' | 'leave', string]>([
   [{ kind: 'timeout' }, 'leave', LEAVE_FAILED],
   [{ kind: 'unavailable', status: 500, code: 'leave_failed' }, 'leave', LEAVE_FAILED],
   [{ kind: 'notFound', code: 'not_found' }, 'join', EVENT_GONE],
+  [{ kind: 'unknown', status: 400, code: 'bad_request' }, 'join', JOIN_REFUSED],
+  [{ kind: 'forbidden' }, 'join', JOIN_REFUSED],
+  [{ kind: 'forbidden' }, 'leave', LEAVE_REFUSED],
 ])('%p on %s → a neutral line, the state unchanged', async (e, action, line) => {
   mockFetch.mockResolvedValue(ok(action === 'leave'));
   (action === 'join' ? mockJoin : mockLeave).mockResolvedValue(err(e));
