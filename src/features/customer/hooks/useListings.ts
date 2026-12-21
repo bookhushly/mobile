@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { fetchListings, type ItemFor } from '@/features/customer/api/listingsApi';
@@ -150,7 +155,8 @@ export function useListingsRail<C extends Category>(
   cat: C,
   where: ListingsWhere,
   filters: Filters,
-  opts: { enabled?: boolean } = {},
+  /** `keepPrevious`: while a new key loads, keep showing the last answer (Explore's Featured). */
+  opts: { enabled?: boolean; keepPrevious?: boolean } = {},
 ): RailListings<ItemFor[C]> {
   const q = useQuery({
     queryKey: discoverKeys.rail(cat, where, filters),
@@ -159,6 +165,7 @@ export function useListingsRail<C extends Category>(
     staleTime: LISTINGS_STALE_MS,
     refetchOnWindowFocus: false,
     enabled: opts.enabled ?? true,
+    ...(opts.keepPrevious === true ? { placeholderData: keepPreviousData } : {}),
   });
   const error = apiErrorOf(q.error);
   const retryAfterSec = useRetryAfter(error, q.errorUpdatedAt);

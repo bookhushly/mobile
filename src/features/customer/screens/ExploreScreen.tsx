@@ -300,14 +300,15 @@ export function ExploreScreen({
           />
         ) : (
           <View style={{ gap: space.s9 }}>
-            {/* Web PR 263: what admins feature, first. Only when there is something: never a
-                loading row, an empty line or an error of its own (the rails below carry those). */}
-            {featured.cards.length > 0 ? (
+            {/* Web PR 263: what admins feature, first, as it arrives. A skeleton only when it had
+                cards last time; never an empty line or an error of its own (the rails below carry
+                those). */}
+            {featured.cards.length > 0 || featured.loading ? (
               <Rail
                 title="Featured"
                 emptyNote=""
                 items={featured.cards}
-                loading={false}
+                loading={featured.cards.length === 0}
                 failed={false}
                 error={null}
                 waiting={false}

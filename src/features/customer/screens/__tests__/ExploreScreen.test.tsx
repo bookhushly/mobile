@@ -6,6 +6,7 @@ import type { SavedInput } from '@/features/customer/api/savedDb';
 import type { Category, Place } from '@/features/customer/domain/discover';
 import { fromEvent, fromHotel, splitBookings } from '@/features/customer/domain/myBookings';
 import { useExplorePlace } from '@/features/customer/hooks/useExplorePlace';
+import { forgetFeaturedShown } from '@/features/customer/hooks/useFeaturedRail';
 import { useListingsRail, type RailListings } from '@/features/customer/hooks/useListings';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useSaved, type Saved } from '@/features/customer/hooks/useSaved';
@@ -677,6 +678,9 @@ it('signed out: shows listings, no Today banner, and pull to refresh reads no bo
 
 // Web PR 263: the Featured rail leads, in the admins' order, and hides when there is nothing.
 describe('Featured rail', () => {
+  beforeEach(() => {
+    forgetFeaturedShown();
+  });
   const featuredBy = (byFeaturedCat: Partial<Record<Category, AnyListings>>) => {
     mockListings.mockImplementation((cat, _where, filters) =>
       filters.featured === true ? (byFeaturedCat[cat] ?? listings([])) : byCat[cat],
@@ -689,12 +693,13 @@ describe('Featured rail', () => {
       'events',
       { q: '' },
       { sort: 'newest', featured: true },
+      { keepPrevious: true },
     );
     expect(mockListings).toHaveBeenCalledWith(
       'hotels',
       { q: '', state: 'Lagos' },
       { sort: 'newest', featured: true },
-      { enabled: true },
+      { keepPrevious: true, enabled: true },
     );
   });
 
