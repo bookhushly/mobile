@@ -557,6 +557,7 @@ it('Realtime stops on unmount and when the conversation changes', async () => {
 
 describe('polling while a person has the chat', () => {
   let appListeners: ((s: AppStateStatus) => void)[] = [];
+  const startState = AppState.currentState;
   beforeEach(() => {
     jest.useFakeTimers();
     AppState.currentState = 'active';
@@ -573,6 +574,7 @@ describe('polling while a person has the chat', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
+    AppState.currentState = startState;
   });
 
   it('stops in the background and starts again in the foreground', async () => {
