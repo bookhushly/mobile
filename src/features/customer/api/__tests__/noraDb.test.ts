@@ -2,6 +2,8 @@ import { createNoraDb, type NoraClient } from '@/features/customer/api/noraDb';
 
 jest.mock('@/shared/supabase/client', () => ({ supabase: {} }));
 
+const C1 = '7d0f0c4e-1b2a-4c3d-8e9f-0a1b2c3d4e5f';
+
 type Call = { table: string; op: string; values?: unknown; filters: unknown[][] };
 type Answer = { data: unknown; error: { code?: string } | null; status?: number };
 
@@ -60,7 +62,7 @@ const msg = (id: string, role: string, at: string) => ({
 describe('thread', () => {
   it('with no conversation, resumes the newest one not resolved, and its messages oldest first', async () => {
     const { db, calls } = fake([
-      { data: [{ id: 'c1', status: 'active_human' }], error: null },
+      { data: [{ id: C1, status: 'active_human' }], error: null },
       {
         data: [
           msg('m2', 'agent', '2026-12-21T10:01:00Z'),
@@ -78,11 +80,11 @@ describe('thread', () => {
       ['limit', 1],
     ]);
     expect(calls[1]).toMatchObject({ table: 'support_messages' });
-    expect(calls[1]?.filters).toContainEqual(['eq', 'conversation_id', 'c1']);
+    expect(calls[1]?.filters).toContainEqual(['eq', 'conversation_id', C1]);
     expect(r).toEqual({
       ok: true,
       value: {
-        conversationId: 'c1',
+        conversationId: C1,
         status: 'active_human',
         rows: [
           { id: 'm1', role: 'user', content: 'text m1', createdAt: '2026-12-21T10:00:00Z' },
@@ -103,17 +105,22 @@ describe('thread', () => {
 
   it('a known conversation is re-read by id, resolved included', async () => {
     const { db, calls } = fake([
-      { data: { id: 'c1', status: 'resolved' }, error: null },
+      { data: { id: C1, status: 'resolved' }, error: null },
       { data: [], error: null },
     ]);
-    const r = await db.thread('u1', 'c1');
-    expect(calls[0]?.filters).toEqual([['eq', 'id', 'c1'], ['single']]);
-    expect(r).toMatchObject({ ok: true, value: { conversationId: 'c1', status: 'resolved' } });
+    const r = await db.thread('u1', C1);
+    expect(calls[0]?.filters).toEqual([['eq', 'id', C1], ['single']]);
+    expect(r).toMatchObject({ ok: true, value: { conversationId: C1, status: 'resolved' } });
+  });
+
+  it('a conversation id that is not a UUID is a validation failure', async () => {
+    const { db } = fake([{ data: [{ id: 'c1', status: 'bot' }], error: null }]);
+    expect(await db.thread('u1', null)).toEqual({ ok: false, error: { kind: 'validation' } });
   });
 
   it('a row with an unknown role is left out, not fatal', async () => {
     const { db } = fake([
-      { data: [{ id: 'c1', status: 'bot' }], error: null },
+      { data: [{ id: C1, status: 'bot' }], error: null },
       { data: [msg('m1', 'system', '2026-12-21T10:00:00Z')], error: null },
     ]);
     expect(await db.thread('u1', null)).toMatchObject({ ok: true, value: { rows: [] } });
@@ -130,38 +137,38 @@ describe('thread', () => {
 
 describe('handOff', () => {
   it('sets pending_human on the conversation and checks a row changed', async () => {
-    const { db, calls } = fake([{ data: [{ id: 'c1' }], error: null }]);
-    expect(await db.handOff('c1')).toEqual({ ok: true, value: undefined });
+    const { db, calls } = fake([{ data: [{ id: C1 }], error: null }]);
+    expect(await db.handOff(C1)).toEqual({ ok: true, value: undefined });
     expect(calls[0]).toMatchObject({
       table: 'support_conversations',
       op: 'update',
       values: { status: 'pending_human' },
-      filters: [['eq', 'id', 'c1']],
+      filters: [['eq', 'id', C1]],
     });
   });
 
   it('no row changed is a failure', async () => {
     const { db } = fake([{ data: [], error: null }]);
-    expect((await db.handOff('c1')).ok).toBe(false);
+    expect((await db.handOff(C1)).ok).toBe(false);
   });
 });
 
 describe('insertUserMessage', () => {
   it('inserts a trimmed user row and returns its id', async () => {
     const { db, calls } = fake([{ data: [{ id: 'm9' }], error: null }]);
-    expect(await db.insertUserMessage('c1', `  ${'y'.repeat(600)} `)).toEqual({
+    expect(await db.insertUserMessage(C1, `  ${'y'.repeat(600)} `)).toEqual({
       ok: true,
       value: 'm9',
     });
     expect(calls[0]).toMatchObject({
       table: 'support_messages',
       op: 'insert',
-      values: { conversation_id: 'c1', role: 'user', content: 'y'.repeat(500), status: 'sent' },
+      values: { conversation_id: C1, role: 'user', content: 'y'.repeat(500), status: 'sent' },
     });
   });
 
   it('nothing written is a failure', async () => {
     const { db } = fake([{ data: [], error: null }]);
-    expect((await db.insertUserMessage('c1', 'Hi')).ok).toBe(false);
+    expect((await db.insertUserMessage(C1, 'Hi')).ok).toBe(false);
   });
 });
