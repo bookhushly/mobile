@@ -45,7 +45,8 @@ export function ListingFooter({
   // the price short. The hand-off stacks instead (Booking.com's footer): the summary on one line,
   // the button across the full width under it. In-app labels are short and keep the row.
   const hasWaitlist = waitlist !== undefined && waitlist !== null;
-  const stacked = (external || hasWaitlist) && summary;
+  // The waitlist always stacks: it is several lines, never a button beside the price.
+  const stacked = hasWaitlist || (external && summary);
   return (
     <View>
       {notice !== undefined && notice !== null ? <FooterNotice>{notice}</FooterNotice> : null}
