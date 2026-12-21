@@ -23,8 +23,12 @@ jest.mock('@/features/customer/api/waitlistApi', () => ({
   joinWaitlist: jest.fn(),
   leaveWaitlist: jest.fn(),
 }));
-const mockCue = jest.fn();
-jest.mock('@/shared/platform/feedback', () => ({ createFeedback: () => ({ cue: mockCue }) }));
+const mockCue = jest.fn<undefined, [string]>();
+jest.mock('@/shared/platform/haptics', () => ({
+  successHaptic: () => {
+    mockCue('success');
+  },
+}));
 jest.mock('@/shared/ui/announce', () => ({ announce: jest.fn() }));
 
 const mockFetch = jest.mocked(fetchWaitlist);

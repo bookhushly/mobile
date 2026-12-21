@@ -20,6 +20,8 @@ type Props = {
   external?: boolean;
   /** Floats above the row (Undo, the sign-in note); never part of it. */
   notice?: ReactNode;
+  /** A sold-out event's waitlist: takes the button's place, under the summary. */
+  waitlist?: ReactNode;
 };
 
 export const WEB_NOTE = 'You may need to sign in on the website.';
@@ -35,13 +37,15 @@ export function ListingFooter({
   onBook,
   external = true,
   notice,
+  waitlist,
 }: Props) {
   const hasWhen = when !== undefined && when !== null;
   const summary = price !== null || hasWhen;
   // "Book on bookhushly.com" is too long to share the row: squeezed, it wraps to two lines and cuts
   // the price short. The hand-off stacks instead (Booking.com's footer): the summary on one line,
   // the button across the full width under it. In-app labels are short and keep the row.
-  const stacked = external && summary;
+  const hasWaitlist = waitlist !== undefined && waitlist !== null;
+  const stacked = (external || hasWaitlist) && summary;
   return (
     <View>
       {notice !== undefined && notice !== null ? <FooterNotice>{notice}</FooterNotice> : null}
@@ -78,15 +82,19 @@ export function ListingFooter({
             ) : null}
           </View>
         ) : null}
-        <View style={summary && !stacked ? { flexShrink: 0, maxWidth: '60%' } : null}>
-          <Button
-            label={blocked ?? label}
-            icon={blocked === null && external ? ExternalLink : undefined}
-            disabled={blocked !== null}
-            onPress={onBook}
-            testID="listing-book"
-          />
-        </View>
+        {hasWaitlist ? (
+          waitlist
+        ) : (
+          <View style={summary && !stacked ? { flexShrink: 0, maxWidth: '60%' } : null}>
+            <Button
+              label={blocked ?? label}
+              icon={blocked === null && external ? ExternalLink : undefined}
+              disabled={blocked !== null}
+              onPress={onBook}
+              testID="listing-book"
+            />
+          </View>
+        )}
       </View>
     </View>
   );

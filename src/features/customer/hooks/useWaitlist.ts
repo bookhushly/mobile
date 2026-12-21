@@ -13,7 +13,7 @@ import {
   ON_WAITLIST,
 } from '@/features/customer/ui/waitlistWords';
 import { api } from '@/shared/api/instance';
-import { createFeedback } from '@/shared/platform/feedback';
+import { successHaptic } from '@/shared/platform/haptics';
 import { announce } from '@/shared/ui/announce';
 
 export type Waitlist = {
@@ -49,8 +49,6 @@ export function useWaitlist(userId: string, eventId: string, onTicketsBack: () =
   });
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  // Haptic only, never the gate's sounds (not loaded).
-  const [feedback] = useState(createFeedback);
   const busy = useRef(false);
 
   const run = async (action: WaitlistAction) => {
@@ -68,7 +66,7 @@ export function useWaitlist(userId: string, eventId: string, onTicketsBack: () =
     setPending(false);
     if (r.ok) {
       qc.setQueryData(key, action === 'join');
-      feedback.cue('success');
+      successHaptic();
       announce(action === 'join' ? ON_WAITLIST : LEFT_WAITLIST);
       return;
     }

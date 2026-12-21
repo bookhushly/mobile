@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { setFollowing } from '@/features/customer/api/followApi';
-import { followDb } from '@/features/customer/api/followDb';
+import type { FollowDb } from '@/features/customer/api/followDb';
 import { useFollow } from '@/features/customer/hooks/useFollow';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import { FOLLOW_FAILED } from '@/features/customer/ui/waitlistWords';
@@ -13,11 +13,16 @@ import { makeQueryClient, USER, wrapper } from './customerTestUtils';
 
 jest.mock('@/shared/api/instance', () => ({ api: {} }));
 jest.mock('@/features/customer/api/followApi', () => ({ setFollowing: jest.fn() }));
-jest.mock('@/features/customer/api/followDb', () => ({ followDb: { isFollowing: jest.fn() } }));
+const mockRead = jest.fn<
+  ReturnType<FollowDb['isFollowing']>,
+  Parameters<FollowDb['isFollowing']>
+>();
+jest.mock('@/features/customer/api/followDb', () => ({
+  followDb: { isFollowing: (u: string, v: string) => mockRead(u, v) },
+}));
 jest.mock('@/shared/ui/announce', () => ({ announce: jest.fn() }));
 
 const mockSet = jest.mocked(setFollowing);
-const mockRead = jest.mocked(followDb.isFollowing);
 const VENDOR = 'v1';
 
 let qc: QueryClient;
