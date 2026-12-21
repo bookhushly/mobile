@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { EMPTY_THREAD, type ChatItem, type NoraThread } from '@/features/customer/domain/nora';
 import { useNora } from '@/features/customer/hooks/useNora';
 import { NoraScreen } from '@/features/customer/screens/NoraScreen';
+import { color } from '@/shared/theme';
 
 jest.mock('@/features/customer/hooks/useNora', () => ({ useNora: jest.fn() }));
 jest.mock('expo-web-browser', () => ({
@@ -52,14 +54,22 @@ const msg = (
 
 const open = () => render(<NoraScreen userId="u1" onBack={jest.fn()} />);
 
+const AI = 'Replies come from an AI assistant. Don’t share card details or passwords.';
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
-it('greets locally and offers a person while Nora answers', async () => {
+it('greets locally, with the AI notice, and offers a person while Nora answers', async () => {
   withNora();
   await open();
   expect(screen.getByText(/Hi, I’m Nora, Bookhushly’s assistant/)).toBeTruthy();
+  expect(screen.getByTestId('nora-greeting')).toHaveTextContent(new RegExp(AI));
+  // Also above the composer until the first message.
+  expect(screen.getByTestId('nora-ai-notice')).toHaveTextContent(AI);
   expect(screen.getByRole('button', { name: 'Talk to a person' })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Nora' })).toBeTruthy();
 });
@@ -189,4 +199,97 @@ it('a failed load offers to try again, never an empty chat', async () => {
   expect(screen.queryByText(/Hi, I’m Nora/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
   expect(n.reload).toHaveBeenCalled();
+});
+
+it('no greeting or composer notice once there is a conversation or a message', async () => {
+  withNora({}, { conversationId: 'c1', items: [msg('a', 'user', 'Hi')] });
+  await open();
+  expect(screen.queryByText(/Hi, I’m Nora/)).toBeNull();
+  expect(screen.queryByTestId('nora-ai-notice')).toBeNull();
+});
+
+it('a resumed conversation without a user message keeps the composer notice only', async () => {
+  withNora({ phase: 'human' }, { conversationId: 'c1', items: [msg('b', 'agent', 'Hello')] });
+  await open();
+  expect(screen.queryByText(/Hi, I’m Nora/)).toBeNull();
+  expect(screen.getByTestId('nora-ai-notice')).toBeTruthy();
+});
+
+it('closed: failed messages offer no Try again; the composer is the way on', async () => {
+  withNora(
+    { phase: 'closed' },
+    {
+      conversationId: 'c1',
+      items: [msg('k1', 'user', 'Hi', { delivery: 'failed', failNote: 'x' })],
+    },
+  );
+  await open();
+  expect(screen.getByText('Not sent')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Try again' })).toBeNull();
+});
+
+it('a sending message is read as sending', async () => {
+  withNora({}, { items: [msg('k1', 'user', 'Hi there', { delivery: 'sending', serverId: null })] });
+  await open();
+  expect(screen.getByLabelText('Sending: Hi there')).toBeTruthy();
+});
+
+it('transient failures are neutral, not red', async () => {
+  withNora(
+    { handoffFailed: true },
+    { items: [msg('k1', 'user', 'Hi', { delivery: 'failed', failNote: 'x' })] },
+  );
+  await open();
+  expect(screen.getByText('Not sent')).toHaveStyle({ color: color.textSecondary });
+  expect(screen.getByTestId('nora-handoff-failed')).toBeTruthy();
+});
+
+describe('screen reader announcements (iOS)', () => {
+  let said: jest.SpyInstance;
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    said = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+  });
+
+  it('announces a new reply with who wrote it, typing, and status changes', async () => {
+    withNora({}, { conversationId: 'c1', items: [msg('a', 'user', 'Hi')] });
+    await open();
+    expect(said).not.toHaveBeenCalled();
+    withNora({ typing: true }, { conversationId: 'c1', items: [msg('a', 'user', 'Hi')] });
+    await screen.rerender(<NoraScreen userId="u1" onBack={jest.fn()} />);
+    expect(said).toHaveBeenLastCalledWith('Nora is typing');
+    withNora(
+      {},
+      { conversationId: 'c1', items: [msg('a', 'user', 'Hi'), msg('b', 'assistant', 'Hello')] },
+    );
+    await screen.rerender(<NoraScreen userId="u1" onBack={jest.fn()} />);
+    expect(said).toHaveBeenLastCalledWith('Nora: Hello');
+    withNora(
+      { phase: 'human' },
+      {
+        conversationId: 'c1',
+        items: [
+          msg('a', 'user', 'Hi'),
+          msg('b', 'assistant', 'Hello'),
+          msg('c', 'agent', 'I’m here'),
+        ],
+      },
+    );
+    await screen.rerender(<NoraScreen userId="u1" onBack={jest.fn()} />);
+    expect(said).toHaveBeenCalledWith('Bookhushly support: I’m here');
+    expect(said).toHaveBeenCalledWith('You’re talking to Bookhushly support');
+  });
+
+  it('a conversation loaded on opening is not read out', async () => {
+    withNora({ loading: true });
+    await open();
+    withNora(
+      { phase: 'human' },
+      { conversationId: 'c1', items: [msg('c', 'agent', 'Earlier reply')] },
+    );
+    await screen.rerender(<NoraScreen userId="u1" onBack={jest.fn()} />);
+    expect(said).not.toHaveBeenCalledWith('Bookhushly support: Earlier reply');
+  });
 });

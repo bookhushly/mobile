@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, View } from 'react-native';
 
 import type { ChatItem } from '@/features/customer/domain/nora';
@@ -8,15 +8,28 @@ import { NoraBubble } from '@/features/customer/ui/NoraBubble';
 import { NoraComposer } from '@/features/customer/ui/NoraComposer';
 import { NoraStatusBar } from '@/features/customer/ui/NoraStatusBar';
 import {
+  AI_NOTICE,
   LIMIT_LINE,
   LOAD_FAILED_MESSAGE,
   LOAD_FAILED_TITLE,
   NORA_GREETING,
   NORA_TITLE,
+  noraSaid,
+  supportSaid,
   TYPING,
+  TYPING_SPOKEN,
 } from '@/features/customer/ui/noraWords';
 import { space } from '@/shared/theme';
-import { ErrorState, Header, IconButton, Screen, SkeletonRows, Text } from '@/shared/ui';
+import {
+  announce,
+  ErrorState,
+  Header,
+  IconButton,
+  Screen,
+  SkeletonRows,
+  Text,
+  useAnnounce,
+} from '@/shared/ui';
 
 type Props = { userId: string; onBack: () => void };
 
@@ -25,16 +38,40 @@ const GREETING: ChatItem = {
   key: 'nora-greeting',
   serverId: null,
   role: 'assistant',
-  content: NORA_GREETING,
+  content: `${NORA_GREETING}\n${AI_NOTICE}`,
   delivery: 'sent',
   failNote: null,
 };
+
+/** The newest reply from Nora or a person, as VoiceOver should say it. */
+function lastReply(items: readonly ChatItem[]): string | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it?.kind !== 'message' || it.role === 'user') continue;
+    return it.role === 'agent' ? supportSaid(it.content) : noraSaid(it.content);
+  }
+  return null;
+}
+
+/** Announces `text` when it changes after the first value seen while `ready` (iOS). */
+function useAnnounceNew(text: string | null, ready: boolean): void {
+  const seen = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ready) return;
+    if (seen.current !== undefined && text !== null && text !== seen.current) announce(text);
+    seen.current = text;
+  }, [text, ready]);
+}
 
 // Nora, the support assistant: a full-screen chat for signed-in customers. Newest at the bottom
 // (an inverted list), the composer in the footer above the keyboard.
 export function NoraScreen({ userId, onBack }: Props) {
   const n = useNora(userId);
   const [draft, setDraft] = useState('');
+  const items = n.thread.items;
+  // iOS has no live regions: new replies and the typing line are announced (not on opening).
+  useAnnounceNew(lastReply(items), !n.loading);
+  useAnnounce(n.typing ? TYPING_SPOKEN : null);
   const header = (
     <Header
       title={NORA_TITLE}
@@ -54,8 +91,12 @@ export function NoraScreen({ userId, onBack }: Props) {
     );
   }
 
-  // The greeting is shown, never stored or sent. Inverted: the newest item comes first.
-  const data = [GREETING, ...n.thread.items].reverse();
+  // The greeting (shown, never stored or sent) only opens a new chat. Inverted: newest first.
+  const fresh = n.thread.conversationId === null && items.length === 0;
+  const data = (fresh ? [GREETING, ...items] : [...items]).reverse();
+  const asked = items.some((it) => it.kind === 'message' && it.role === 'user');
+  // A closed chat is continued from the composer, never by resending into it.
+  const canRetry = n.canSend && n.phase !== 'closed';
   return (
     <Screen
       header={header}
@@ -65,6 +106,7 @@ export function NoraScreen({ userId, onBack }: Props) {
           onChange={setDraft}
           enabled={n.canSend}
           note={n.limited ? LIMIT_LINE : null}
+          hint={asked ? null : AI_NOTICE}
           onSend={() => {
             if (n.send(draft)) setDraft('');
           }}
@@ -108,10 +150,10 @@ export function NoraScreen({ userId, onBack }: Props) {
             </View>
           ) : (
             <NoraBubble
-              testID={`nora-message-${item.key}`}
+              testID={item === GREETING ? 'nora-greeting' : `nora-message-${item.key}`}
               message={item}
               onRetry={
-                item.delivery === 'failed' && n.canSend
+                item.delivery === 'failed' && canRetry
                   ? () => {
                       n.retry(item.key);
                     }

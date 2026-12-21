@@ -18,6 +18,8 @@ export const NOT_SENT = 'Not sent';
 export const TRY_AGAIN = 'Try again';
 export const LIVE_PAUSED = 'Live updates paused';
 export const TYPING = 'Nora is typing…';
+/** Said by VoiceOver (no ellipsis read out). */
+export const TYPING_SPOKEN = 'Nora is typing';
 export const COMPOSER_LABEL = 'Message';
 export const COMPOSER_PLACEHOLDER = 'Ask Nora a question';
 export const SEND = 'Send';
@@ -28,4 +30,11 @@ export const CHAT_WITH_NORA = 'Chat with Nora';
 export const NEED_HELP = 'Need help?';
 export const SUPPORT_EMAIL = 'support@bookhushly.com';
 export const EMAIL_SUPPORT = `Or email ${SUPPORT_EMAIL}`;
+/** Under the greeting, and above the composer until the first message is sent. */
+export const AI_NOTICE =
+  'Replies come from an AI assistant. Don’t share card details or passwords.';
+export const sendingLabel = (text: string) => `Sending: ${text}`;
+export const noraSaid = (text: string) => `${NORA_LABEL}: ${text}`;
+export const supportSaid = (text: string) => `${AGENT_LABEL}: ${text}`;
 export const AI_PROVIDER_NOTE = 'Chats with Nora are processed by our AI provider.';
+export const HELP_CENTRE = 'Help centre';

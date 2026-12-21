@@ -16,6 +16,8 @@ type Props = {
   enabled: boolean;
   /** Why sending is stopped, shown above the field. */
   note?: string | null;
+  /** A quiet line above the field (the AI notice before the first message). */
+  hint?: string | null;
 };
 
 const body = typeVariants.body;
@@ -23,10 +25,22 @@ const body = typeVariants.body;
 const MAX_FIELD = body.lineHeight * 5 + space.s5;
 
 // The footer: a growing field, the counter after 400 characters, and Send, the screen's primary.
-export function NoraComposer({ value, onChange, onSend, enabled, note = null }: Props) {
+export function NoraComposer({
+  value,
+  onChange,
+  onSend,
+  enabled,
+  note = null,
+  hint = null,
+}: Props) {
   const empty = value.trim() === '';
   return (
     <View style={{ gap: space.s2 }}>
+      {hint === null ? null : (
+        <Text variant="caption" tone="textSecondary" testID="nora-ai-notice">
+          {hint}
+        </Text>
+      )}
       {note === null ? null : (
         <Text variant="bodySm" tone="textSecondary" testID="nora-composer-note">
           {note}

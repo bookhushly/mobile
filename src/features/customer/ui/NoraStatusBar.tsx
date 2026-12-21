@@ -10,7 +10,7 @@ import {
   WAITING_LINE,
 } from '@/features/customer/ui/noraWords';
 import { space } from '@/shared/theme';
-import { Banner, Button, Text } from '@/shared/ui';
+import { Banner, Button, Text, useAnnounce } from '@/shared/ui';
 
 type Props = {
   phase: ChatPhase;
@@ -29,6 +29,8 @@ const LINE: Record<Exclude<ChatPhase, 'bot'>, string> = {
 // Under the header: "Talk to a person" (secondary; Send is the primary) while Nora answers, or the
 // line saying who answers now. "Live updates paused" stays quiet and never blocks.
 export function NoraStatusBar({ phase, busy, handoffFailed, livePaused, onHandOff }: Props) {
+  // VoiceOver hears who answers now when it changes (Android reads the live region).
+  useAnnounce(phase === 'bot' ? null : LINE[phase]);
   return (
     <View style={{ gap: space.s3 }}>
       {phase === 'bot' ? (
@@ -40,11 +42,19 @@ export function NoraStatusBar({ phase, busy, handoffFailed, livePaused, onHandOf
           testID="nora-talk-to-person"
         />
       ) : (
-        <Text variant="bodySm" tone="textSecondary" testID="nora-status-line">
+        <Text
+          variant="bodySm"
+          tone="textSecondary"
+          accessibilityLiveRegion="polite"
+          testID="nora-status-line"
+        >
           {LINE[phase]}
         </Text>
       )}
-      {handoffFailed ? <Banner tone="danger" message={SUPPORT_UNREACHABLE} /> : null}
+      {handoffFailed ? (
+        // A transient failure: neutral, never a refusal.
+        <Banner tone="neutral" message={SUPPORT_UNREACHABLE} testID="nora-handoff-failed" />
+      ) : null}
       {livePaused ? (
         <Text variant="caption" tone="textMuted" testID="nora-live-paused">
           {LIVE_PAUSED}

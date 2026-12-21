@@ -2,7 +2,13 @@ import { View } from 'react-native';
 
 import type { ChatMessage } from '@/features/customer/domain/nora';
 import { NoraText } from '@/features/customer/ui/NoraText';
-import { AGENT_LABEL, NORA_LABEL, NOT_SENT, TRY_AGAIN } from '@/features/customer/ui/noraWords';
+import {
+  AGENT_LABEL,
+  NORA_LABEL,
+  NOT_SENT,
+  sendingLabel,
+  TRY_AGAIN,
+} from '@/features/customer/ui/noraWords';
 import { color, radius, space } from '@/shared/theme';
 import { Text, TextLink } from '@/shared/ui';
 
@@ -18,6 +24,7 @@ type Props = {
 export function NoraBubble({ message: m, onRetry, testID }: Props) {
   const mine = m.role === 'user';
   const failed = m.delivery === 'failed';
+  const sending = m.delivery === 'sending';
   return (
     <View testID={testID} style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: space.s2 }}>
       {mine ? null : (
@@ -26,6 +33,9 @@ export function NoraBubble({ message: m, onRetry, testID }: Props) {
         </Text>
       )}
       <View
+        // While sending, the bubble is read as one: "Sending: …".
+        accessible={sending}
+        accessibilityLabel={sending ? sendingLabel(m.content) : undefined}
         style={{
           maxWidth: '85%',
           paddingHorizontal: space.s5,
@@ -33,14 +43,15 @@ export function NoraBubble({ message: m, onRetry, testID }: Props) {
           borderRadius: radius.r4,
           borderCurve: 'continuous',
           backgroundColor: mine ? color.inverse : color.wash,
-          opacity: m.delivery === 'sending' ? 0.7 : 1,
+          opacity: sending ? 0.7 : 1,
         }}
       >
-        <NoraText text={m.content} tone={mine ? 'onInverse' : 'textPrimary'} />
+        <NoraText text={m.content} tone={mine ? 'onInverse' : 'textPrimary'} selectable={mine} />
       </View>
       {failed ? (
         <View style={{ alignItems: 'flex-end' }} accessibilityLiveRegion="polite">
-          <Text variant="caption" tone="dangerFg">
+          {/* Transient: neutral, never the error red. */}
+          <Text variant="caption" tone="textSecondary">
             {NOT_SENT}
           </Text>
           {m.failNote === null ? null : (
