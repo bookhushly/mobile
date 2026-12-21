@@ -6,6 +6,7 @@ import type { SavedInput } from '@/features/customer/api/savedDb';
 import type { Category, Place } from '@/features/customer/domain/discover';
 import { fromEvent, fromHotel, splitBookings } from '@/features/customer/domain/myBookings';
 import { useExplorePlace } from '@/features/customer/hooks/useExplorePlace';
+import { forgetFeaturedShown } from '@/features/customer/hooks/useFeaturedRail';
 import { useListingsRail, type RailListings } from '@/features/customer/hooks/useListings';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useSaved, type Saved } from '@/features/customer/hooks/useSaved';
@@ -356,7 +357,7 @@ it('the place chip changes the stays query', async () => {
     within(screen.getByTestId('rail-hotels')).getByRole('button', { name: 'Lagos. Change place' }),
   );
   await fireEvent.press(screen.getByRole('radio', { name: 'Abuja, Federal Capital Territory' }));
-  expect(mockListings).toHaveBeenLastCalledWith(
+  expect(mockListings).toHaveBeenCalledWith(
     'serviced_apartments',
     { q: '', state: 'FCT' },
     { sort: 'newest' },
@@ -673,4 +674,70 @@ it('signed out: shows listings, no Today banner, and pull to refresh reads no bo
   expect(db.apartments).not.toHaveBeenCalled();
   expect(db.profile).not.toHaveBeenCalled();
   qc.clear();
+});
+
+// Web PR 263: the Featured rail leads, in the admins' order, and hides when there is nothing.
+describe('Featured rail', () => {
+  beforeEach(() => {
+    forgetFeaturedShown();
+  });
+  const featuredBy = (byFeaturedCat: Partial<Record<Category, AnyListings>>) => {
+    mockListings.mockImplementation((cat, _where, filters) =>
+      filters.featured === true ? (byFeaturedCat[cat] ?? listings([])) : byCat[cat],
+    );
+  };
+
+  it('asks for featured events anywhere and featured stays in the chosen place', async () => {
+    await render(<ExploreScreen {...props()} />);
+    expect(mockListings).toHaveBeenCalledWith(
+      'events',
+      { q: '' },
+      { sort: 'newest', featured: true },
+      { keepPrevious: true },
+    );
+    expect(mockListings).toHaveBeenCalledWith(
+      'hotels',
+      { q: '', state: 'Lagos' },
+      { sort: 'newest', featured: true },
+      { keepPrevious: true, enabled: true },
+    );
+  });
+
+  it('shows featured listings first, merged by rank', async () => {
+    featuredBy({
+      events: listings([
+        { ...EVENT, id: 'e9', title: 'Jazz on the lagoon', featured: true, featured_rank: 2 },
+      ]),
+      hotels: listings([
+        { ...HOTEL, id: 'h9', title: 'Palm House', featured: true, featured_rank: 1 },
+      ]),
+    });
+    await render(<ExploreScreen {...props()} />);
+    const rail = within(screen.getByTestId('rail-featured'));
+    expect(screen.getByRole('header', { name: 'Featured' })).toBeTruthy();
+    const order = rail
+      .getAllByText(/Jazz on the lagoon|Palm House/)
+      .map((n) => (rail.queryByText('Palm House') === n ? 'Palm House' : 'Jazz on the lagoon'));
+    expect(order).toEqual(['Palm House', 'Jazz on the lagoon']);
+    expect(rail.queryByText('See all')).toBeNull();
+  });
+
+  it('is hidden when nothing is featured, while loading, or when the reads failed', async () => {
+    featuredBy({});
+    const view = await render(<ExploreScreen {...props()} />);
+    expect(screen.queryByTestId('rail-featured')).toBeNull();
+
+    featuredBy({ events: listings([], { loading: true }) });
+    await view.rerender(<ExploreScreen {...props()} />);
+    expect(screen.queryByTestId('rail-featured')).toBeNull();
+
+    featuredBy({
+      events: listings([], { failed: true }),
+      hotels: listings([], { failed: true }),
+      serviced_apartments: listings([], { failed: true }),
+    });
+    await view.rerender(<ExploreScreen {...props()} />);
+    expect(screen.queryByTestId('rail-featured')).toBeNull();
+    expect(screen.queryByTestId('rail-featured-error')).toBeNull();
+  });
 });

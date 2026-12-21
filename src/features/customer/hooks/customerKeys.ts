@@ -28,6 +28,8 @@ export const customerKeys = {
   claimCounts: (u: string) => ['customer', u, 'claimCounts'] as const,
   /** One event booking's live codes (`GET /api/bookings/event/{id}/codes`). Never cached. */
   liveCodes: (u: string, bookingId: string) => ['customer', u, 'liveCodes', bookingId] as const,
+  /** An online event's join link (`GET /api/bookings/event/{id}`). In memory only, never persisted. */
+  joinLink: (u: string, bookingId: string) => ['customer', u, 'joinLink', bookingId] as const,
   /** Ticket shares (`GET /api/tickets/shares`), sent by me or to me. */
   shares: (u: string, direction: 'incoming' | 'outgoing') =>
     ['customer', u, 'shares', direction] as const,

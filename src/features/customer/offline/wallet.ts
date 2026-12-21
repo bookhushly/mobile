@@ -49,6 +49,8 @@ const walletEntry = z.object({
   when: z.enum(['today', 'upcoming', 'past']),
   next: z.string(),
   imageUrl: nullableString,
+  // The row's resized photo (web PR 262); a wallet written before it has none: the original then.
+  thumbUrl: nullableString.optional().catch(undefined),
   createdAt: nullableString,
   tickets: z
     .array(

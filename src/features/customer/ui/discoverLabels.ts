@@ -22,6 +22,9 @@ export function sortLabel(cat: Category, sort: Sort): string {
   switch (sort) {
     case 'newest':
       return 'Newest';
+    // Web PR 263: most reviewed, then best rated, then newest (stays only, see `sortsFor`).
+    case 'popular':
+      return 'Popular';
     case 'price_asc':
       return 'Lowest price';
     case 'price_desc':
@@ -31,7 +34,15 @@ export function sortLabel(cat: Category, sort: Sort): string {
   }
 }
 
-export const SORTS: readonly Sort[] = ['newest', 'price_asc', 'price_desc', 'top_rated'];
+export const SORTS: readonly Sort[] = ['newest', 'popular', 'price_asc', 'price_desc', 'top_rated'];
+
+/**
+ * The sorts offered for a category. Events have no reviews: the server sorts their "Popular" soonest
+ * first, the same order as "Soonest", so it isn't offered (coordinator ruling, 2026-12-21).
+ */
+export function sortsFor(cat: Category): readonly Sort[] {
+  return cat === 'events' ? SORTS.filter((s) => s !== 'popular') : SORTS;
+}
 
 /** A place's name as the customer chose it ("Abuja" for the FCT); else the raw city or state. */
 export function placeLabel(state: string | undefined, city: string | undefined): string | null {

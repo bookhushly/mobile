@@ -343,6 +343,44 @@ describe('useListingsRail (P1)', () => {
     await results.unmount();
   });
 
+  // Review round 1: `settled` is false until the first answer, even while idle (disabled).
+  it('settled: false while disabled or pending, true once answered or failed', async () => {
+    let answer: (v: Awaited<ReturnType<typeof fetchListings>>) => void = () => undefined;
+    listings.mockImplementation(
+      () =>
+        new Promise((r) => {
+          answer = r;
+        }),
+    );
+    const { result, rerender, unmount } = await renderHook(
+      ({ on }: { on: boolean }) => useListingsRail('hotels', { q: '' }, NEWEST, { enabled: on }),
+      { initialProps: { on: false }, wrapper: wrapper(qc) },
+    );
+    expect(result.current.settled).toBe(false);
+    expect(result.current.loading).toBe(false);
+    await rerender({ on: true });
+    expect(result.current.settled).toBe(false);
+    await act(async () => {
+      answer(ok({ items: [], totalCount: 0 }));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(result.current.settled).toBe(true);
+    });
+    expect(result.current.items).toEqual([]);
+    await unmount();
+
+    listings.mockResolvedValue(err({ kind: 'network' }));
+    const failed = await renderHook(() => useListingsRail('hotels', { q: 'x' }, NEWEST), {
+      wrapper: wrapper(makeQueryClient()),
+    });
+    await waitFor(() => {
+      expect(failed.result.current.failed).toBe(true);
+    });
+    expect(failed.result.current.settled).toBe(true);
+    await failed.unmount();
+  });
+
   it('is fresh for 5 minutes and coming back to the app never reloads it', async () => {
     expect(LISTINGS_STALE_MS).toBe(300_000);
     listings.mockResolvedValue(ok({ items: [hotel('a')], totalCount: null }));

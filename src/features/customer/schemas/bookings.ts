@@ -5,7 +5,7 @@ import { isIsoDate } from '@/shared/lib/lagosDay';
 // Explicit columns only: no contact details or `users.*` (C2, R19). The one money column is the
 // booking's own `total_amount`, shown on its details screen; it is never saved to the wallet.
 export const EVENT_BOOKING_COLUMNS =
-  'id, status, payment_status, total_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
+  'id, status, payment_status, total_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket, is_online:category_data->>is_online ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
 export const HOTEL_BOOKING_COLUMNS =
   'id, check_in_date, check_out_date, adults, children, payment_status, total_amount, booking_status, checked_in, checked_in_at, checked_out_at, check_in_code, created_at, hotel:hotel_id ( id, name, city, state, address, image_urls, check_in_time, check_out_time ), room_type:room_type_id ( id, name )';
 export const APARTMENT_BOOKING_COLUMNS =
@@ -20,6 +20,8 @@ const dateLike = z.string().refine((s) => isIsoDate(s.slice(0, 10)), 'Not a cale
 // Postgres `time`: "19:00:00" (or "19:00").
 const clock = z.string().nullable();
 const urls = z.array(z.string()).nullable();
+// A resized copy (`/mine` only): display data, so an odd value is null, never a failed booking.
+const thumb = z.string().nullable().catch(null);
 // `numeric`: PostgREST sends a number (a string is tolerated). Display only: anything unreadable
 // is null rather than failing the booking (hotel_bookings.total_amount is itself nullable).
 const money = z
@@ -97,6 +99,11 @@ export const eventBookingRow = z.object({
       // a `timestamptz` instant. `eventStartMs` reads both.
       event_time: z.string().nullable(),
       require_dynamic_ticket: z.boolean().nullable(),
+      // Only `/api/bookings/mine` sends it (web PR 262); checked by `serverThumb` where it's used.
+      thumbnail_url: thumb.optional(),
+      // The RLS read only (a JSON path, never the whole `category_data`, which holds the join
+      // link): 'true' / 'false' text. Read by `joinLinkAsked`.
+      is_online: z.unknown().optional(),
     })
     .nullable(),
   tickets: z.array(eventTicket).nullable(),
@@ -131,6 +138,7 @@ export const hotelBookingRow = z.object({
       image_urls: urls,
       check_in_time: clock,
       check_out_time: clock,
+      thumbnail_url: thumb.optional(),
     })
     .nullable(),
   room_type: z.object({ id: z.string(), name: z.string().nullable() }).nullable(),
@@ -174,6 +182,7 @@ export const apartmentBookingRow = z.object({
       image_urls: urls,
       check_in_time: clock,
       check_out_time: clock,
+      thumbnail_url: thumb.optional(),
     })
     .nullable(),
 });
@@ -194,6 +203,7 @@ export const mineEventRow = eventBookingRow
         id: z.string(),
         title: z.string().nullable(),
         image,
+        thumbnail_url: thumb.optional(),
         location: z.string().nullable(),
         event_date: dateLike.nullable(),
         event_time: z.string().nullable(),
@@ -215,6 +225,7 @@ export const mineEventRow = eventBookingRow
             event_end_date: null,
             event_time: l.event_time,
             require_dynamic_ticket: l.require_dynamic_ticket,
+            thumbnail_url: l.thumbnail_url ?? null,
           },
   }));
 
@@ -228,6 +239,7 @@ export const mineHotelRow = hotelBookingRow
         city: z.string().nullable(),
         state: z.string().nullable(),
         image,
+        thumbnail_url: thumb.optional(),
       })
       .nullable(),
     room_number: roomNumber,
@@ -247,6 +259,7 @@ export const mineHotelRow = hotelBookingRow
             image_urls: imageUrls(h.image),
             check_in_time: null,
             check_out_time: null,
+            thumbnail_url: h.thumbnail_url ?? null,
           },
   }));
 
@@ -261,6 +274,7 @@ export const mineApartmentRow = apartmentBookingRow
         state: z.string().nullable(),
         area: z.string().nullable(),
         image,
+        thumbnail_url: thumb.optional(),
       })
       .nullable(),
   })
@@ -279,6 +293,7 @@ export const mineApartmentRow = apartmentBookingRow
             image_urls: imageUrls(a.image),
             check_in_time: null,
             check_out_time: null,
+            thumbnail_url: a.thumbnail_url ?? null,
           },
   }));
 
@@ -288,6 +303,7 @@ const receivedListing = z.object({
   id: z.string(),
   title: z.string().nullable(),
   image,
+  thumbnail_url: thumb.optional(),
   location: z.string().nullable(),
   event_date: dateLike,
   event_time: z.string().nullable(),

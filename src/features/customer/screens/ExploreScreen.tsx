@@ -7,6 +7,7 @@ import { cardOf, minuteOf, type ListingCardModel } from '@/features/customer/dom
 import { todayBanner } from '@/features/customer/domain/todayBanner';
 import type { ListingsWhere } from '@/features/customer/hooks/customerKeys';
 import { useExplorePlace } from '@/features/customer/hooks/useExplorePlace';
+import { useFeaturedRail } from '@/features/customer/hooks/useFeaturedRail';
 import { useListingsRail } from '@/features/customer/hooks/useListings';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useSaved } from '@/features/customer/hooks/useSaved';
@@ -137,6 +138,7 @@ export function ExploreScreen({
   // Minute steps (early-bird prices turn on the clock): the card models below then stay the same
   // object across re-renders (refresh state, the place sheet) and the memoised cards skip work.
   const now = minuteOf(clock.serverNow());
+  const featured = useFeaturedRail(stays, place !== null, now, RAIL_MAX);
   const today = my.bookings === null ? null : todayBanner(my.bookings.today, my.rows);
   const where = place?.label ?? '';
   const choosePlace = () => {
@@ -178,6 +180,7 @@ export function ExploreScreen({
     setRefreshing(true);
     void Promise.allSettled([
       events.refetch(),
+      featured.refetch(),
       place !== null ? hotels.refetch() : Promise.resolve(),
       place !== null ? apartments.refetch() : Promise.resolve(),
       my.refetch(),
@@ -297,6 +300,23 @@ export function ExploreScreen({
           />
         ) : (
           <View style={{ gap: space.s9 }}>
+            {/* Web PR 263: what admins feature, first, as it arrives. A skeleton only when it had
+                cards last time; never an empty line or an error of its own (the rails below carry
+                those). */}
+            {featured.cards.length > 0 || featured.loading ? (
+              <Rail
+                title="Featured"
+                emptyNote=""
+                items={featured.cards}
+                loading={featured.cards.length === 0}
+                failed={false}
+                error={null}
+                waiting={false}
+                onRetry={() => void featured.refetch()}
+                testID="rail-featured"
+                {...railProps}
+              />
+            ) : null}
             <Rail
               title="Hotels"
               {...(placeLink === undefined ? {} : { place: placeLink })}

@@ -16,6 +16,8 @@ type Props = {
   title: string;
   /** The rail's place, tappable in the heading to change it (final UX review U2). */
   place?: { label: string; onChange: () => void };
+  /** A quiet line under the heading ("Check your dates on the listing"). */
+  note?: string;
   /** The one line shown in the rail's place when it has nothing ("No hotels in Abuja yet"). */
   emptyNote: string;
   items: readonly ListingCardModel[];
@@ -58,6 +60,7 @@ function RailSkeleton() {
 export function Rail({
   title: what,
   place,
+  note,
   emptyNote,
   items,
   loading,
@@ -127,6 +130,11 @@ export function Rail({
           <TextLink label="See all" accessibilityLabel={`See all, ${title}`} onPress={onSeeAll} />
         )}
       </View>
+      {note !== undefined ? (
+        <Text variant="bodySm" tone="textSecondary">
+          {note}
+        </Text>
+      ) : null}
       {empty ? (
         // The heading stays, so the page keeps its shape; the note takes the cards' place.
         <Text variant="bodySm" tone="textSecondary">

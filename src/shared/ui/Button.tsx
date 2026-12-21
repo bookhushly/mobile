@@ -15,6 +15,8 @@ type Props = {
   label: string;
   /** Screen-reader label when several buttons share a visible label (defaults to label). */
   accessibilityLabel?: string;
+  /** What happens beyond the label ("Opens in another app"). */
+  accessibilityHint?: string;
   onPress: () => void;
   variant?: ButtonVariant;
   /**
@@ -68,6 +70,7 @@ function look(variant: ButtonVariant, onInverse: 'light' | 'dark' | undefined): 
 export function Button({
   label,
   accessibilityLabel,
+  accessibilityHint,
   onPress,
   variant = 'primary',
   onInverse,
@@ -89,6 +92,7 @@ export function Button({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      {...(accessibilityHint === undefined ? {} : { accessibilityHint })}
       accessibilityState={{ disabled: inactive, busy: loading === true }}
       disabled={inactive}
       onPress={onPress}

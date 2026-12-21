@@ -32,6 +32,19 @@ export const numeric = z.union([
 ]);
 const num = numeric.refine(Number.isFinite).nullable().catch(null);
 const urls = z.array(z.string()).nullable().catch(null);
+// Web PR 262: resized copies of the first image; checked by `serverThumb` before use.
+const thumbs = {
+  thumbnail_url: text.optional(),
+  card_image_url: text.optional(),
+};
+// Web PR 263: every item says whether admins featured it, and its place in their order.
+const featuring = {
+  featured: flag.optional(),
+  featured_rank: num.optional(),
+  // Web PR 270, `match=closest` only: soft filters met, and the query keys of the ones missed.
+  match_score: num.optional(),
+  unmet: z.array(z.string()).nullable().catch(null).optional(),
+};
 const amenities = z.unknown().default(null).transform(normalizeAmenities);
 // `category_data.low_stock_threshold`: a number, or text through `->>`; parsed by the domain.
 const threshold = z.union([z.number(), z.string()]).nullable().catch(null);
@@ -51,12 +64,16 @@ export const hotelItem = z.object({
   // The route sends `min_room_price ?? 0`; 0 shows "See rooms for prices".
   price: numeric.refine(Number.isFinite).catch(0),
   media_urls: urls,
+  ...thumbs,
+  ...featuring,
   city: text,
   state: text,
   avg_rating: num,
   review_count: num,
   breakfast_offered: text,
   generator_available: text,
+  // Labels, for saying which asked-for amenities a closest match lacks (never shown on their own).
+  amenities: z.unknown().transform(normalizeAmenities).optional(),
   // Web #245: production test listings carry `is_test` (a missing one is a real listing).
   is_test: flag.optional(),
 });
@@ -68,6 +85,8 @@ export const apartmentItem = z.object({
   location: text,
   price: numeric.refine(Number.isFinite).catch(0),
   media_urls: urls,
+  ...thumbs,
+  ...featuring,
   city: text,
   state: text,
   area: text,
@@ -92,6 +111,8 @@ export const eventItem = z
     location: text,
     price: num,
     media_urls: urls,
+    ...thumbs,
+    ...featuring,
     vendor_name: text,
     event_date: text,
     event_time: text,
