@@ -176,6 +176,8 @@ export function useTransferTickets(
           .catch(() => undefined);
         qc.removeQueries({ queryKey: customerKeys.booking(userId, 'event', bookingId) });
         qc.removeQueries({ queryKey: customerKeys.liveCodes(userId, bookingId) });
+        // The join link is the new holder's now.
+        qc.removeQueries({ queryKey: customerKeys.joinLink(userId, bookingId) });
         // The offline copy read from disk would still show it.
         qc.removeQueries({ queryKey: customerKeys.wallet(userId) });
         void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });

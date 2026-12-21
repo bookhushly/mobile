@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { fetchListings, type ItemFor } from '@/features/customer/api/listingsApi';
@@ -137,7 +142,10 @@ export function useListings<C extends Category>(
 export type RailListings<T> = Pick<
   Listings<T>,
   'items' | 'loading' | 'failed' | 'error' | 'retryAfterSec' | 'refetch' | 'totalCount'
->;
+> & {
+  /** An answer (or a failure) has come in; false before the first one, even while idle. */
+  settled?: boolean;
+};
 
 /**
  * An Explore rail (perf review P1): one page under its own key, so a pull to refresh reads one
@@ -147,7 +155,8 @@ export function useListingsRail<C extends Category>(
   cat: C,
   where: ListingsWhere,
   filters: Filters,
-  opts: { enabled?: boolean } = {},
+  /** `keepPrevious`: while a new key loads, keep showing the last answer (Explore's Featured). */
+  opts: { enabled?: boolean; keepPrevious?: boolean } = {},
 ): RailListings<ItemFor[C]> {
   const q = useQuery({
     queryKey: discoverKeys.rail(cat, where, filters),
@@ -156,6 +165,7 @@ export function useListingsRail<C extends Category>(
     staleTime: LISTINGS_STALE_MS,
     refetchOnWindowFocus: false,
     enabled: opts.enabled ?? true,
+    ...(opts.keepPrevious === true ? { placeholderData: keepPreviousData } : {}),
   });
   const error = apiErrorOf(q.error);
   const retryAfterSec = useRetryAfter(error, q.errorUpdatedAt);
@@ -168,5 +178,6 @@ export function useListingsRail<C extends Category>(
     error,
     retryAfterSec,
     refetch: q.refetch,
+    settled: q.status !== 'pending',
   };
 }

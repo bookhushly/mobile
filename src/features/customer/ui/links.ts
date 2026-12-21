@@ -11,6 +11,14 @@ export function openWeb(url: string): void {
   void WebBrowser.openBrowserAsync(url).catch(() => undefined);
 }
 
+/**
+ * Handed to the OS (not the in-app browser), so a universal link opens its own app: Zoom, Meet or
+ * Teams for an online event's join link. A failure to open leaves the user where they are.
+ */
+export function openExternal(url: string): void {
+  void Linking.openURL(url).catch(() => undefined);
+}
+
 export function openMaps(query: string): void {
   void Linking.openURL(mapsUrl(query, Platform.OS)).catch(() => undefined);
 }

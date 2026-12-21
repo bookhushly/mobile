@@ -1,12 +1,6 @@
 import type { Filters } from '@/features/customer/domain/discover';
-import {
-  activeFilters,
-  nearMatchPlan,
-  withoutFilter,
-} from '@/features/customer/domain/nearMatches';
+import { activeFilters, withoutFilter } from '@/features/customer/domain/nearMatches';
 
-const NONE: Filters = { sort: 'newest' };
-const PH = { q: '', city: 'Port Harcourt' };
 
 describe('activeFilters', () => {
   it('names each filter that narrows the list, in words a guest reads', () => {
@@ -64,42 +58,5 @@ describe('withoutFilter', () => {
       amenities: ['waves'],
     });
     expect(withoutFilter(f, 'price')).toEqual({ sort: 'newest', amenities: ['wifi', 'waves'] });
-  });
-});
-
-describe('nearMatchPlan', () => {
-  it('with a place and filters: the place without filters, the filters elsewhere, then other kinds there (three at most)', () => {
-    const f: Filters = { sort: 'newest', amenities: ['wifi'] };
-    expect(nearMatchPlan('hotels', PH, f)).toEqual([
-      { reason: 'samePlaceNoFilters', category: 'hotels', where: PH, filters: NONE },
-      { reason: 'filtersElsewhere', category: 'hotels', where: { q: '' }, filters: f },
-      { reason: 'otherKind', category: 'serviced_apartments', where: PH, filters: NONE },
-    ]);
-  });
-
-  it('with only a place: other kinds there, then this kind anywhere', () => {
-    expect(nearMatchPlan('hotels', PH, NONE).map((m) => [m.reason, m.category])).toEqual([
-      ['otherKind', 'serviced_apartments'],
-      ['otherKind', 'events'],
-      ['anywhere', 'hotels'],
-    ]);
-  });
-
-  it('with only words searched: this kind anywhere', () => {
-    expect(nearMatchPlan('events', { q: 'jazz' }, NONE)).toEqual([
-      { reason: 'anywhere', category: 'events', where: { q: '' }, filters: NONE },
-    ]);
-  });
-
-  it('with nothing asked at all: the other kinds', () => {
-    expect(nearMatchPlan('events', { q: '' }, NONE).map((m) => m.category)).toEqual([
-      'hotels',
-      'serviced_apartments',
-    ]);
-  });
-
-  it('keeps the sort but never the filters when loosening', () => {
-    const plan = nearMatchPlan('hotels', PH, { sort: 'price_asc', minRating: 4 });
-    expect(plan[0]?.filters).toEqual({ sort: 'price_asc' });
   });
 });

@@ -710,3 +710,61 @@ describe('splitBookings', () => {
     expect(all.map((b) => b.id)).toEqual(['b', 'a']);
   });
 });
+
+// Web PR 262: small rows show a resized copy (256 wide). `/mine` sends `thumbnail_url`; the RLS read
+// doesn't, so the app builds the same URL as the web.
+describe('row thumbnails', () => {
+  const SUPA = 'https://abc.supabase.co/storage/v1/object/public/l/a.jpg';
+  const built = `https://bookhushly.com/_next/image?url=${encodeURIComponent(SUPA)}&w=256&q=75`;
+
+  it('keeps a valid server thumbnail', () => {
+    const server = `https://bookhushly.com/_next/image?url=${encodeURIComponent(SUPA)}&w=256&q=75`;
+    const b = fromEvent(
+      ev({ listing: listing({ media_urls: [SUPA], thumbnail_url: server }) }),
+      TODAY,
+    );
+    expect(b.thumbUrl).toBe(server);
+    expect(b.imageUrl).toBe(SUPA);
+  });
+
+  it('builds one for a Supabase read, or when the server one is not ours', () => {
+    expect(fromEvent(ev({ listing: listing({ media_urls: [SUPA] }) }), TODAY).thumbUrl).toBe(built);
+    expect(
+      fromEvent(
+        ev({ listing: listing({ media_urls: [SUPA], thumbnail_url: 'https://evil.test/a.jpg' }) }),
+        TODAY,
+      ).thumbUrl,
+    ).toBe(built);
+    expect(fromHotel(ho({ hotel: hotelEmbed({ image_urls: [SUPA] }) }), TODAY).thumbUrl).toBe(
+      built,
+    );
+  });
+
+  it('is the original for a host the web optimiser does not fetch, null with no image', () => {
+    expect(fromEvent(ev(), TODAY).thumbUrl).toBe('https://cdn.example/a.jpg');
+    expect(fromEvent(ev({ listing: listing({ media_urls: null }) }), TODAY).thumbUrl).toBeNull();
+  });
+
+  it('a received group carries its listing thumbnail', () => {
+    const server = `https://bookhushly.com/_next/image?url=${encodeURIComponent(SUPA)}&w=256&q=75`;
+    const b = fromReceived(
+      {
+        booking_id: 'b9',
+        from_name: 'Ada',
+        listing: {
+          id: 'l1',
+          title: 'Show',
+          image: SUPA,
+          thumbnail_url: server,
+          location: null,
+          event_date: `${TODAY}T00:00:00`,
+          event_time: null,
+          require_dynamic_ticket: false,
+        },
+        tickets: [],
+      },
+      TODAY,
+    );
+    expect(b.thumbUrl).toBe(server);
+  });
+});

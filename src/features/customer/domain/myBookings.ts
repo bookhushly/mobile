@@ -4,6 +4,7 @@ import type {
   HotelBookingRow,
   ReceivedGroup,
 } from '@/features/customer/schemas/bookings';
+import { serverThumb, thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
 import {
   daysBetween,
@@ -36,6 +37,11 @@ export type MyBooking = {
   when: When;
   next: string;
   imageUrl: string | null;
+  /**
+   * A 256-wide copy of `imageUrl` for small rows (web PR 262): the server's when it is ours, else
+   * built the web's way (the original for hosts the web can't resize). Optional: older wallets.
+   */
+  thumbUrl?: string | null;
   createdAt: string | null;
   /** The listing, hotel or apartment booked, when RLS shows it ("Book again", P21). Not kept offline. */
   listingId?: string | null;
@@ -116,6 +122,11 @@ function firstUrl(urls: readonly string[] | null | undefined): string | null {
   return urls?.find((u) => /^https:\/\/[^/]/i.test(u)) ?? null;
 }
 
+// The server's `thumbnail_url` when it checks out, else the same URL built here.
+function rowThumb(server: string | null | undefined, image: string | null): string | null {
+  return serverThumb(server, image) ?? thumbnailUrl(image);
+}
+
 function withTime(head: string, time: string | null, joiner: string): string {
   const label = clockLabel(time);
   return label === null ? head : `${head}${joiner}${label}`;
@@ -185,6 +196,7 @@ export function fromEvent(row: EventBookingRow, today: IsoDate): MyBooking {
     when,
     next,
     imageUrl: firstUrl(l?.media_urls),
+    thumbUrl: rowThumb(l?.thumbnail_url, firstUrl(l?.media_urls)),
     createdAt: row.created_at,
     listingId: l?.id ?? null,
     received: null,
@@ -217,6 +229,7 @@ export function receivedAsEvent(g: ReceivedGroup): EventBookingRow {
       event_end_date: null,
       event_time: l.event_time,
       require_dynamic_ticket: l.require_dynamic_ticket,
+      thumbnail_url: l.thumbnail_url ?? null,
     },
     tickets: g.tickets,
   };
@@ -244,6 +257,7 @@ type Stay = {
   end: IsoDate;
   checkInTime: string | null;
   imageUrl: string | null;
+  thumbUrl: string | null;
   createdAt: string | null;
   listingId: string | null;
   paid: boolean;
@@ -292,6 +306,7 @@ function fromStay(s: Stay, today: IsoDate): MyBooking {
     when,
     next,
     imageUrl: s.imageUrl,
+    thumbUrl: s.thumbUrl,
     createdAt: s.createdAt,
     listingId: s.listingId,
   };
@@ -310,6 +325,7 @@ export function fromHotel(row: HotelBookingRow, today: IsoDate): MyBooking {
       end: row.check_out_date,
       checkInTime: h?.check_in_time ?? null,
       imageUrl: firstUrl(h?.image_urls),
+      thumbUrl: rowThumb(h?.thumbnail_url, firstUrl(h?.image_urls)),
       createdAt: row.created_at,
       listingId: h?.id ?? null,
       paid: row.payment_status === 'completed',
@@ -342,6 +358,7 @@ export function fromApartment(row: ApartmentBookingRow, today: IsoDate): MyBooki
       end: row.check_out_date,
       checkInTime: a?.check_in_time ?? null,
       imageUrl: firstUrl(a?.image_urls),
+      thumbUrl: rowThumb(a?.thumbnail_url, firstUrl(a?.image_urls)),
       createdAt: row.created_at,
       listingId: a?.id ?? null,
       paid: row.payment_status === 'paid',

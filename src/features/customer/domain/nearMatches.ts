@@ -6,10 +6,8 @@ import {
 } from '@/features/customer/domain/discover';
 import { formatNaira } from '@/shared/lib/formatNaira';
 
-// The owner's rule (2026-11-15): filters narrow the list but never empty it. When nothing matches
-// exactly, Results says so and shows what's closest, loosening one thing at a time (Airbnb's
-// "Remove …" buttons; Nike's "No experiences in Singapore, see others"). True closest-first ranking
-// needs the backend to score instead of filter (BACKEND_STATUS §9); this works with today's search.
+// The filters a guest set, in their words, and how to drop one (Results' "Remove …" pills). What's
+// closest is ranked by the server now (web PR 270, `domain/closestMatch.ts`).
 
 export type FilterKey =
   | 'price'
@@ -25,17 +23,6 @@ export type FilterKey =
   | 'eventDate';
 
 export type ActiveFilter = { key: FilterKey; label: string };
-
-/** Where a search looks: the words typed and, optionally, a state or city. */
-export type Where = { q: string; state?: string; city?: string };
-
-export type NearMatch = {
-  /** Why these are offered: the heading over them says it. */
-  reason: 'samePlaceNoFilters' | 'filtersElsewhere' | 'otherKind' | 'anywhere';
-  category: Category;
-  where: Where;
-  filters: Filters;
-};
 
 // Whole naira through the central formatter (money rule).
 const naira = (n: number) => formatNaira(Math.floor(n));
@@ -132,35 +119,4 @@ export function withoutFilter(f: Filters, key: FilterKey): Filters {
       delete o.eventDate;
       return o;
   }
-}
-
-export const MAX_RAILS = 3;
-
-const KINDS: readonly Category[] = ['hotels', 'serviced_apartments', 'events'];
-
-/**
- * What to look for instead, closest first: the same place without the filters, the filters in
- * other places, other kinds in the same place, then this kind anywhere. Results shows the ones that
- * come back with listings.
- */
-export function nearMatchPlan(cat: Category, where: Where, f: Filters): NearMatch[] {
-  const hasPlace = where.state !== undefined || where.city !== undefined;
-  const hasFilters = activeFilters(cat, f).length > 0;
-  const loose: Filters = { sort: f.sort };
-  const fresh: Filters = { sort: 'newest' };
-  const others = KINDS.filter((k) => k !== cat);
-  const plan: NearMatch[] = [];
-  if (hasFilters) plan.push({ reason: 'samePlaceNoFilters', category: cat, where, filters: loose });
-  if (hasFilters && hasPlace)
-    plan.push({ reason: 'filtersElsewhere', category: cat, where: { q: where.q }, filters: f });
-  if (hasPlace)
-    for (const k of others) plan.push({ reason: 'otherKind', category: k, where, filters: fresh });
-  if (hasPlace || where.q !== '')
-    plan.push({ reason: 'anywhere', category: cat, where: { q: '' }, filters: loose });
-  if (plan.length === 0)
-    for (const k of others)
-      plan.push({ reason: 'otherKind', category: k, where: { q: '' }, filters: fresh });
-  // Three at most: each is a listing request on a 60/min-per-IP budget (perf review, 2026-11-17),
-  // and more than three rails isn't worth scrolling.
-  return plan.slice(0, MAX_RAILS);
 }

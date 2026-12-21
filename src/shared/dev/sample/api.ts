@@ -84,20 +84,29 @@ function listings(p: URLSearchParams): Response {
   const min = p.get('price_min');
   const max = p.get('price_max');
   const rating = p.get('min_rating');
+  // match=closest (web PR 270): the soft filters rank instead of exclude; here they are just
+  // reported as unmet, with the hard ones (category, words, state) still filtering.
+  const closest = p.get('match') === 'closest';
+  const unmetOf = (i: Row): string[] => [
+    ...(city !== null && i.city !== city ? ['city'] : []),
+    ...(min !== null && num(i.price) < Number(min) ? ['price_min'] : []),
+    ...(max !== null && num(i.price) > Number(max) ? ['price_max'] : []),
+    ...(rating !== null && num(i.avg_rating) < Number(rating) ? ['min_rating'] : []),
+  ];
   let items = listItems(category).filter(
     (i) =>
       (q === '' || `${str(i.title)} ${str(i.location)} ${str(i.city)}`.toLowerCase().includes(q)) &&
-      (city === null || i.city === city) &&
       (state === null || i.state === state) &&
-      (min === null || num(i.price) >= Number(min)) &&
-      (max === null || num(i.price) <= Number(max)) &&
-      (rating === null || num(i.avg_rating) >= Number(rating)),
+      (closest || unmetOf(i).length === 0),
   );
+  if (closest) items = items.map((i) => ({ ...i, unmet: unmetOf(i) }));
   const sort = p.get('sort') ?? 'newest';
   const by = (f: (r: Row) => number) => [...items].sort((a, b) => f(a) - f(b));
   if (sort === 'price_asc') items = by((r) => num(r.price));
   else if (sort === 'price_desc') items = by((r) => -num(r.price));
-  else if (sort === 'top_rated')
+  else if (sort === 'popular' && category !== 'events')
+    items = by((r) => -num(r.review_count) * 10 - num(r.avg_rating));
+  else if (sort === 'top_rated' || sort === 'popular')
     items =
       category === 'events'
         ? [...items].sort((a, b) => str(a.event_time).localeCompare(str(b.event_time)))

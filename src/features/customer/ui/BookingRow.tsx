@@ -27,6 +27,7 @@ export function BookingRow({ booking: b, onPress }: Props) {
   const hidden = b.title === null;
   const title = b.title ?? kind;
   const subtitle = hidden ? b.next : `${kind} · ${b.next}`;
+  const photo = b.thumbUrl ?? b.imageUrl;
   const spoken = [title, shortDate(b.start), subtitle, hidden ? HIDDEN_LINE : null, b.status]
     .filter((s): s is string => s !== null)
     .join(', ');
@@ -55,10 +56,10 @@ export function BookingRow({ booking: b, onPress }: Props) {
         </View>
       }
       trailing={
-        b.imageUrl !== null ? (
+        photo !== null ? (
           <Image
-            source={{ uri: b.imageUrl }}
-            // A wash while it loads (originals: no thumbnail endpoint yet, BACKEND_STATUS §9).
+            source={{ uri: photo }}
+            // A wash while it loads. The 256-wide copy when there is one (web PR 262).
             style={{
               width: THUMB,
               height: THUMB,

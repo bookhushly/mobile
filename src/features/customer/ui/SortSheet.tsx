@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import type { Category, Filters } from '@/features/customer/domain/discover';
-import { SORTS, sortLabel } from '@/features/customer/ui/discoverLabels';
+import { sortLabel, sortsFor } from '@/features/customer/ui/discoverLabels';
 import { ListRow, Sheet } from '@/shared/ui';
 
 type Sort = Filters['sort'];
@@ -18,7 +18,7 @@ export function SortSheet({ visible, category, value, onChoose, onClose }: Props
   return (
     <Sheet visible={visible} title="Sort by" onClose={onClose} testID="sort-sheet">
       <View accessibilityRole="radiogroup" accessibilityLabel="Sort by">
-        {SORTS.map((s) => (
+        {sortsFor(category).map((s) => (
           <ListRow
             key={s}
             title={sortLabel(category, s)}

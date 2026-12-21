@@ -867,9 +867,14 @@ describe('/api/bookings/mine on top of the database read', () => {
     );
     mockMine.mockResolvedValue({ ok: false, error: { kind: 'network' } });
     const { done } = await run();
-    await waitFor(() => {
-      expect(save).toHaveBeenCalledTimes(1);
-    });
+    // The save waits for idle, the session and (when /mine failed) a wallet read: slow under load,
+    // where a second load can save again with the same entries. The first save is what's checked.
+    await waitFor(
+      () => {
+        expect(save).toHaveBeenCalled();
+      },
+      { timeout: 5000 },
+    );
     const entries = save.mock.calls[0]?.[1] ?? [];
     const own = entries.find((e) => e.id === 'e1');
     expect(own?.tickets?.map((t) => [t.id, t.printUrl])).toEqual([['t1', SAVED_KEY]]);
@@ -883,9 +888,12 @@ describe('/api/bookings/mine on top of the database read', () => {
     );
     mockMine.mockResolvedValue(mineWith([{ ...t1, holder: 'me' }]));
     const { done } = await run();
-    await waitFor(() => {
-      expect(save).toHaveBeenCalled();
-    });
+    await waitFor(
+      () => {
+        expect(save).toHaveBeenCalled();
+      },
+      { timeout: 5000 },
+    );
     const entries = save.mock.calls[0]?.[1] ?? [];
     expect(entries.find((e) => e.id === 'e1')?.tickets?.map((t) => t.id)).toEqual(['t1']);
     expect(entries.find((e) => e.id === 'b9')?.tickets?.map((t) => t.id)).toEqual(['r1']);

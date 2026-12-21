@@ -108,6 +108,7 @@ describe('cardOf', () => {
       title: 'Harbour Suites',
       area: 'Ikeja, Lagos',
       image: 'https://cdn.test/h1.jpg',
+      cardImage: 'https://cdn.test/h1.jpg',
       rating: { avg: 4.6, count: 23 },
       price: { amount: 45000, unit: 'night', prefix: 'From' },
       when: null,
@@ -152,5 +153,32 @@ describe('cardOf', () => {
 
   it('a blank title is null (the card shows its kind word)', () => {
     expect(cardOf('hotels', hotel({ title: '  ' }), NOW).title).toBeNull();
+  });
+});
+
+// Web PR 262: cards load the server's 640-wide copy; the saved snapshot keeps the original.
+describe('card images', () => {
+  const SUPA = 'https://abc.supabase.co/a.jpg';
+  const card = `https://bookhushly.com/_next/image?url=${encodeURIComponent(SUPA)}&w=640&q=75`;
+
+  it('uses a valid card_image_url, keeps `image` the original', () => {
+    const m = cardOf('hotels', hotel({ media_urls: [SUPA], card_image_url: card }), NOW);
+    expect(m.cardImage).toBe(card);
+    expect(m.image).toBe(SUPA);
+  });
+
+  it('builds the card copy itself when the server sent none or something else (as rows do)', () => {
+    expect(cardOf('hotels', hotel({ media_urls: [SUPA] }), NOW).cardImage).toBe(card);
+    expect(
+      cardOf('hotels', hotel({ media_urls: [SUPA], card_image_url: 'https://evil.test/x' }), NOW)
+        .cardImage,
+    ).toBe(card);
+  });
+
+  it('a host the web optimiser does not fetch keeps the original, no image is null', () => {
+    expect(
+      cardOf('events', event({ card_image_url: 'https://evil.test/x.jpg' }), NOW).cardImage,
+    ).toBe('https://cdn.test/e.jpg');
+    expect(cardOf('serviced_apartments', apartment(), NOW).cardImage).toBeNull();
   });
 });

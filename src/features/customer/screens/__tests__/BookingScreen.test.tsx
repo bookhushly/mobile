@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Linking } from 'react-native';
@@ -5,6 +6,7 @@ import { Linking } from 'react-native';
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { checkoutStore, type CheckoutEntry } from '@/features/customer/offline/checkoutStore';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
+import { fetchEventJoinLink } from '@/features/customer/api/eventJoinApi';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
@@ -41,6 +43,8 @@ jest.mock('expo-web-browser', () => ({
   openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })),
 }));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+// Web PR 272: the join link route.
+jest.mock('@/features/customer/api/eventJoinApi', () => ({ fetchEventJoinLink: jest.fn() }));
 // Off unless a test turns one on: the 4a/4b web hand-off tests run with payments off.
 const mockSwitches = { stays: false, events: false, payments: false };
 jest.mock('@/shared/config/features', () => ({
@@ -432,5 +436,94 @@ describe('pending payment (P21)', () => {
     await show('event');
     expect(await screen.findByRole('button', { name: 'Pay on bookhushly.com' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
+  });
+});
+
+// Web PR 272: an online event's join link, only on my own paid booking, only when the server gives one.
+describe('join online event', () => {
+  const mockJoin = jest.mocked(fetchEventJoinLink);
+  const online = (over: Parameters<typeof ev>[0] = {}) => {
+    const base = ev({ id: ID });
+    return ev({
+      id: ID,
+      ...over,
+      listing: base.listing === null ? null : { ...base.listing, is_online: 'true' },
+    });
+  };
+
+  it('a paid online event with a link: Join online event opens it, Show tickets steps back', async () => {
+    mockJoin.mockResolvedValue({ ok: true, value: 'https://zoom.us/j/123' });
+    loaded({ row: online() });
+    await show('event');
+    const join = await screen.findByRole('button', { name: 'Join online event' });
+    expect(join.props.accessibilityHint).toBe('Opens in another app');
+    expect(mockJoin).toHaveBeenCalledWith(undefined, ID, expect.anything());
+    await fireEvent.press(join);
+    // Coordinator ruling 2026-12-21: handed to the OS, so Zoom, Meet or Teams opens in its own app.
+    expect(openURL).toHaveBeenCalledWith('https://zoom.us/j/123');
+    expect(openBrowserAsync).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Show tickets' })).toBeTruthy();
+  });
+
+  it('no link from the server: nothing extra is said', async () => {
+    mockJoin.mockResolvedValue({ ok: true, value: null });
+    loaded({ row: online() });
+    await show('event');
+    await waitFor(() => {
+      expect(mockJoin).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole('button', { name: 'Join online event' })).toBeNull();
+    expect(screen.queryByTestId('join-pending')).toBeNull();
+    expect(screen.queryByText(/online|link/i)).toBeNull();
+  });
+
+  // Review round 1: a failed read is never "no link".
+  it('a failed read says so, with Try again, never silence', async () => {
+    mockJoin.mockResolvedValue({ ok: false, error: { kind: 'network' } });
+    loaded({ row: online() });
+    await show('event');
+    expect(await screen.findByText('Couldn’t load your join link.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Join online event' })).toBeNull();
+    mockJoin.mockResolvedValue({ ok: true, value: 'https://zoom.us/j/123' });
+    await fireEvent.press(screen.getByRole('link', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Join online event' })).toBeTruthy();
+    expect(screen.queryByText('Couldn’t load your join link.')).toBeNull();
+  });
+
+  // Re-review: offline, TanStack pauses the read rather than failing it.
+  it('offline, the paused read shows the failure and Show tickets is primary again', async () => {
+    onlineManager.setOnline(false);
+    try {
+      mockJoin.mockResolvedValue({ ok: true, value: 'https://zoom.us/j/123' });
+      loaded({ row: online() });
+      // Not show(): it waits on the sharing read, which also pauses offline.
+      await render(
+        <BookingScreen userId="u1" email="me@example.com" booking={{ kind: 'event', id: ID }} {...h} />,
+        { wrapper: wrapper(makeQueryClient()) },
+      );
+      expect(await screen.findByText('Couldn’t load your join link.')).toBeTruthy();
+      expect(screen.queryByTestId('join-pending')).toBeNull();
+      expect(mockJoin).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('while the link loads, its place is held above Show tickets', async () => {
+    mockJoin.mockReturnValue(new Promise(() => undefined));
+    loaded({ row: online() });
+    await show('event');
+    expect(screen.getByTestId('join-pending')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show tickets' })).toBeTruthy();
+    expect(screen.queryByText('Couldn’t load your join link.')).toBeNull();
+  });
+
+  it('never asked for an in-person or unpaid event', async () => {
+    loaded({ row: ev({ id: ID }) });
+    await show('event');
+    loaded({ row: online({ status: 'pending', payment_status: 'pending' }) });
+    await show('event');
+    expect(mockJoin).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Join online event' })).toBeNull();
   });
 });

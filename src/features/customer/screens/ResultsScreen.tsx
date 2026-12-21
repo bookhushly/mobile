@@ -2,12 +2,7 @@ import { ArrowDownUp, ArrowLeft, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 
-import {
-  filterCount,
-  type Category,
-  type Filters,
-  type ListingKind,
-} from '@/features/customer/domain/discover';
+import { filterCount, type Filters, type ListingKind } from '@/features/customer/domain/discover';
 import { cardOf, minuteOf, type ListingCardModel } from '@/features/customer/domain/listingCard';
 import { withoutFilter } from '@/features/customer/domain/nearMatches';
 import type { ResultsQuery } from '@/features/customer/domain/routeParams';
@@ -50,8 +45,6 @@ type Props = {
   onOpenListing: (kind: ListingKind, id: string) => void;
   /** Back to Search with this query (the search pill). */
   onChangeSearch: () => void;
-  /** Opens another search in full (a "closest matches" rail's See all). */
-  onSeeResults: (t: { category: Category; q: string; state?: string; city?: string }) => void;
   onSignInAgain: () => void;
 };
 
@@ -65,7 +58,6 @@ export function ResultsScreen({
   onBack,
   onOpenListing,
   onChangeSearch,
-  onSeeResults,
   onSignInAgain,
 }: Props) {
   const d = useDensity();
@@ -119,9 +111,6 @@ export function ResultsScreen({
           image: l.image,
           location: l.area,
         });
-      }}
-      onSeeAll={(m) => {
-        onSeeResults({ category: m.category, ...m.where });
       }}
       onChangeSearch={onChangeSearch}
     />
