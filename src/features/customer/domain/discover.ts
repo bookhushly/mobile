@@ -7,7 +7,7 @@ export type Category = 'hotels' | 'serviced_apartments' | 'events';
 export type ListingKind = 'hotel' | 'apartment' | 'event';
 
 export type Filters = {
-  sort: 'newest' | 'price_asc' | 'price_desc' | 'top_rated';
+  sort: 'newest' | 'popular' | 'price_asc' | 'price_desc' | 'top_rated';
   priceMin?: number;
   priceMax?: number;
   // Hotels only.
@@ -26,6 +26,8 @@ export type Filters = {
   generator?: boolean;
   // Events only: 'today', 'weekend' or a picked YYYY-MM-DD.
   eventDate?: 'today' | 'weekend' | PickedDate;
+  /** Only admin-featured listings (web PR 263): Explore's Featured rail, never a user filter. */
+  featured?: boolean;
 };
 
 /**
@@ -88,6 +90,7 @@ export function buildListingParams(
   put('city', where.city === undefined ? null : sanitizeSearch(where.city));
   put('price_min', wholeNaira(filters.priceMin));
   put('price_max', wholeNaira(filters.priceMax));
+  if (filters.featured === true) put('featured', 'true');
 
   switch (cat) {
     case 'hotels':

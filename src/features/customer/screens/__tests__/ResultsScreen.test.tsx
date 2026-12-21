@@ -336,6 +336,16 @@ it('sort applies from its own sheet', async () => {
   expect(screen.getByRole('button', { name: 'Filters' })).toBeTruthy();
 });
 
+// Web PR 263: most reviewed first (events: the server falls back to soonest).
+it('sort offers Popular', async () => {
+  await render(<ResultsScreen {...props()} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sort: Newest' }));
+  await fireEvent.press(
+    within(screen.getByTestId('sort-sheet')).getByRole('radio', { name: 'Popular' }),
+  );
+  expect(lastFilters()).toEqual({ sort: 'popular' });
+});
+
 // UX and code review 2026-11-17: never promise what didn't come back, never hide a failure.
 it('nothing close either: no promise, and Change search as the way out', async () => {
   current = listings([]);

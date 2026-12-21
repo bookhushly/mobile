@@ -97,7 +97,9 @@ function listings(p: URLSearchParams): Response {
   const by = (f: (r: Row) => number) => [...items].sort((a, b) => f(a) - f(b));
   if (sort === 'price_asc') items = by((r) => num(r.price));
   else if (sort === 'price_desc') items = by((r) => -num(r.price));
-  else if (sort === 'top_rated')
+  else if (sort === 'popular' && category !== 'events')
+    items = by((r) => -num(r.review_count) * 10 - num(r.avg_rating));
+  else if (sort === 'top_rated' || sort === 'popular')
     items =
       category === 'events'
         ? [...items].sort((a, b) => str(a.event_time).localeCompare(str(b.event_time)))

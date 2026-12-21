@@ -37,6 +37,11 @@ const thumbs = {
   thumbnail_url: text.optional(),
   card_image_url: text.optional(),
 };
+// Web PR 263: every item says whether admins featured it, and its place in their order.
+const featuring = {
+  featured: flag.optional(),
+  featured_rank: num.optional(),
+};
 const amenities = z.unknown().default(null).transform(normalizeAmenities);
 // `category_data.low_stock_threshold`: a number, or text through `->>`; parsed by the domain.
 const threshold = z.union([z.number(), z.string()]).nullable().catch(null);
@@ -57,6 +62,7 @@ export const hotelItem = z.object({
   price: numeric.refine(Number.isFinite).catch(0),
   media_urls: urls,
   ...thumbs,
+  ...featuring,
   city: text,
   state: text,
   avg_rating: num,
@@ -75,6 +81,7 @@ export const apartmentItem = z.object({
   price: numeric.refine(Number.isFinite).catch(0),
   media_urls: urls,
   ...thumbs,
+  ...featuring,
   city: text,
   state: text,
   area: text,
@@ -100,6 +107,7 @@ export const eventItem = z
     price: num,
     media_urls: urls,
     ...thumbs,
+    ...featuring,
     vendor_name: text,
     event_date: text,
     event_time: text,
