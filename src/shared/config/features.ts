@@ -8,6 +8,8 @@ type Features = {
   checkoutPayments: boolean;
   vendorMode: boolean;
   vendorLiveData: boolean;
+  eventWaitlist: boolean;
+  organiserFollow: boolean;
 };
 
 const features: Features = {
@@ -32,6 +34,13 @@ const features: Features = {
   // fleet. On since 2026-11-26, when the PR #248 routes went live on production (probe: JSON 401
   // `unauthorized`).
   vendorLiveData: true,
+  // Join the waitlist of a sold-out event (Phase 5). Off until the web ships BACKEND_STATUS §9 ask
+  // 38: nothing sends the waitlist notification yet, so joining would promise a message that never
+  // comes. The owner flips it by OTA once the web calls `/api/events/{id}/waitlist/notify`.
+  eventWaitlist: false,
+  // Follow an event's organiser (Phase 5). Off until the web ships BACKEND_STATUS §9 ask 41:
+  // follower notifications fail (`notifyMany` without a `type`). The owner flips it by OTA.
+  organiserFollow: false,
 };
 
 export const CUSTOMER_TOUR_ENABLED = features.customerTour;
@@ -40,3 +49,5 @@ export const CHECKOUT_EVENTS_ENABLED = features.checkoutEvents;
 export const CHECKOUT_PAYMENTS_ENABLED = features.checkoutPayments;
 export const VENDOR_MODE_ENABLED = features.vendorMode;
 export const VENDOR_LIVE_DATA = features.vendorLiveData;
+export const EVENT_WAITLIST_ENABLED = features.eventWaitlist;
+export const ORGANISER_FOLLOW_ENABLED = features.organiserFollow;
