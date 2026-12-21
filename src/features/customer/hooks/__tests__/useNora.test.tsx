@@ -1,0 +1,301 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+import type { NoraSend } from '@/features/customer/api/noraApi';
+import type { NoraDb, Thread } from '@/features/customer/api/noraDb';
+import type { NoraLiveHandlers } from '@/features/customer/api/noraLive';
+import type { ChatReply } from '@/features/customer/domain/nora';
+import { makeQueryClient, wrapper } from '@/features/customer/hooks/__tests__/customerTestUtils';
+import { useNora, type NoraDeps } from '@/features/customer/hooks/useNora';
+import {
+  HANDOFF_MESSAGE,
+  NORA_UNREACHABLE,
+  SUPPORT_UNREACHABLE,
+} from '@/features/customer/ui/noraWords';
+import type { ApiError } from '@/shared/lib/errors';
+import { err, ok, type Result } from '@/shared/lib/result';
+
+jest.mock('@/shared/api/instance', () => ({ api: {} }));
+jest.mock('@/shared/supabase/client', () => ({ supabase: {} }));
+jest.mock('@/features/customer/hooks/noraSession', () => ({
+  noraSessionId: () => Promise.resolve('s1'),
+}));
+
+const EMPTY: Thread = { conversationId: null, status: null, rows: [] };
+
+async function setup(
+  opts: { thread?: Result<Thread, ApiError>; replies?: Result<ChatReply, ApiError>[] } = {},
+) {
+  const sent: NoraSend[] = [];
+  const replies = [...(opts.replies ?? [])];
+  let live: NoraLiveHandlers | null = null;
+  const subscribed: string[] = [];
+  const thread = jest.fn<ReturnType<NoraDb['thread']>, Parameters<NoraDb['thread']>>(() =>
+    Promise.resolve(opts.thread ?? ok(EMPTY)),
+  );
+  const handOff = jest.fn<ReturnType<NoraDb['handOff']>, Parameters<NoraDb['handOff']>>(() =>
+    Promise.resolve(ok(undefined)),
+  );
+  const insert = jest.fn<
+    ReturnType<NoraDb['insertUserMessage']>,
+    Parameters<NoraDb['insertUserMessage']>
+  >(() => Promise.resolve(ok('m-ins')));
+  const db: NoraDb = { thread, handOff, insertUserMessage: insert };
+  let n = 0;
+  const deps: NoraDeps = {
+    db,
+    send: (_c, body) => {
+      sent.push(body);
+      return Promise.resolve(replies.shift() ?? ok({ reply: 'Hello', conversationId: 'c1' }));
+    },
+    subscribe: (id, h) => {
+      subscribed.push(id);
+      live = h;
+      return () => {
+        live = null;
+      };
+    },
+    sessionId: () => Promise.resolve('s1'),
+    newKey: () => `k${String(++n)}`,
+  };
+  const qc = makeQueryClient();
+  const view = await renderHook(() => useNora('u1', deps), { wrapper: wrapper(qc) });
+  return { ...view, thread, handOff, insert, sent, subscribed, live: () => live };
+}
+
+const messages = (r: { current: ReturnType<typeof useNora> }) =>
+  r.current.thread.items.map((it) =>
+    it.kind === 'message' ? [it.role, it.content, it.delivery] : ['notice', it.text],
+  );
+
+it('starts empty when there is no open conversation', async () => {
+  const { result, thread } = await setup();
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
+  });
+  expect(thread).toHaveBeenCalledWith('u1', null);
+  expect(result.current.thread.items).toEqual([]);
+  expect(result.current.phase).toBe('bot');
+});
+
+it('resumes an open conversation with its messages', async () => {
+  const { result, subscribed } = await setup({
+    thread: ok({
+      conversationId: 'c9',
+      status: 'active_human',
+      rows: [{ id: 'm1', role: 'agent', content: 'Hi there', createdAt: '2026-12-21T10:00:00Z' }],
+    }),
+  });
+  await waitFor(() => {
+    expect(result.current.phase).toBe('human');
+  });
+  expect(messages(result)).toEqual([['agent', 'Hi there', 'sent']]);
+  expect(subscribed).toEqual(['c9']);
+});
+
+it('sends to Nora, shows the reply and keeps the conversation', async () => {
+  const { result, sent, subscribed } = await setup();
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
+  });
+  await act(() => {
+    result.current.send('  How do I pay?  ');
+  });
+  await waitFor(() => {
+    expect(result.current.busy).toBe(false);
+  });
+  expect(sent).toEqual([
+    {
+      messages: [{ role: 'user', content: 'How do I pay?' }],
+      conversationId: null,
+      sessionId: 's1',
+    },
+  ]);
+  expect(messages(result)).toEqual([
+    ['user', 'How do I pay?', 'sent'],
+    ['assistant', 'Hello', 'sent'],
+  ]);
+  expect(result.current.thread.conversationId).toBe('c1');
+  expect(subscribed).toEqual(['c1']);
+});
+
+it('a transport failure is "couldn’t reach", never retried on its own; Try again resends once', async () => {
+  const { result, sent } = await setup({ replies: [err({ kind: 'rateLimited' })] });
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
+  });
+  await act(() => {
+    result.current.send('Hi');
+  });
+  await waitFor(() => {
+    expect(result.current.busy).toBe(false);
+  });
+  expect(sent).toHaveLength(1);
+  expect(result.current.thread.items[0]).toMatchObject({
+    delivery: 'failed',
+    failNote: NORA_UNREACHABLE,
+  });
+  await act(() => {
+    result.current.retry('k1');
+  });
+  await waitFor(() => {
+    expect(result.current.busy).toBe(false);
+  });
+  expect(sent).toHaveLength(2);
+  expect(sent[1]?.messages).toEqual([{ role: 'user', content: 'Hi' }]);
+  expect(messages(result)).toEqual([
+    ['user', 'Hi', 'sent'],
+    ['assistant', 'Hello', 'sent'],
+  ]);
+});
+
+it('the hourly limit stops sending to Nora', async () => {
+  const { result } = await setup({
+    replies: [ok({ reply: 'You have reached the limit.', limitReached: true })],
+  });
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
+  });
+  await act(() => {
+    result.current.send('Hi');
+  });
+  await waitFor(() => {
+    expect(result.current.limited).toBe(true);
+  });
+  expect(result.current.canSend).toBe(false);
+  expect(messages(result)).toEqual([
+    ['user', 'Hi', 'failed'],
+    ['notice', 'You have reached the limit.'],
+  ]);
+  expect(result.current.send('Again')).toBe(false);
+});
+
+it('talk to a person with no conversation: creates one through Nora, then hands off', async () => {
+  const { result, sent, handOff } = await setup();
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
+  });
+  await act(() => {
+    result.current.handOff();
+  });
+  await waitFor(() => {
+    expect(result.current.phase).toBe('waiting');
+  });
+  expect(sent[0]?.messages).toEqual([{ role: 'user', content: HANDOFF_MESSAGE }]);
+  expect(handOff).toHaveBeenCalledWith('c1');
+});
+
+it('a handoff that changed nothing says so', async () => {
+  const { result, handOff } = await setup({
+    thread: ok({ conversationId: 'c1', status: 'bot', rows: [] }),
+  });
+  handOff.mockResolvedValueOnce(err({ kind: 'forbidden' }));
+  await waitFor(() => {
+    expect(result.current.thread.conversationId).toBe('c1');
+  });
+  await act(() => {
+    result.current.handOff();
+  });
+  await waitFor(() => {
+    expect(result.current.handoffFailed).toBe(true);
+  });
+  expect(result.current.phase).toBe('bot');
+});
+
+it('with a person, messages go straight into the conversation, never to Nora', async () => {
+  const { result, sent, insert } = await setup({
+    thread: ok({ conversationId: 'c1', status: 'pending_human', rows: [] }),
+  });
+  await waitFor(() => {
+    expect(result.current.phase).toBe('waiting');
+  });
+  await act(() => {
+    result.current.send('Are you there?');
+  });
+  await waitFor(() => {
+    expect(result.current.busy).toBe(false);
+  });
+  expect(sent).toHaveLength(0);
+  expect(insert).toHaveBeenCalledWith('c1', 'Are you there?');
+  expect(result.current.thread.items[0]).toMatchObject({ delivery: 'sent', serverId: 'm-ins' });
+});
+
+it('a failed direct message is marked not sent', async () => {
+  const { result, insert } = await setup({
+    thread: ok({ conversationId: 'c1', status: 'active_human', rows: [] }),
+  });
+  insert.mockResolvedValueOnce(err({ kind: 'network' }));
+  await waitFor(() => {
+    expect(result.current.phase).toBe('human');
+  });
+  await act(() => {
+    result.current.send('Hello?');
+  });
+  await waitFor(() => {
+    expect(result.current.busy).toBe(false);
+  });
+  expect(result.current.thread.items[0]).toMatchObject({
+    delivery: 'failed',
+    failNote: SUPPORT_UNREACHABLE,
+  });
+});
+
+it('live: agent messages and status arrive, a closed chat starts a new conversation', async () => {
+  const { result, sent, live } = await setup({
+    thread: ok({ conversationId: 'c1', status: 'pending_human', rows: [] }),
+  });
+  await waitFor(() => {
+    expect(live()).not.toBeNull();
+  });
+  await act(() => {
+    live()?.onStatus('active_human');
+    live()?.onMessage({
+      id: 'm5',
+      role: 'agent',
+      content: 'I can help',
+      createdAt: '2026-12-21T10:00:00Z',
+    });
+    live()?.onMessage({
+      id: 'm5',
+      role: 'agent',
+      content: 'I can help',
+      createdAt: '2026-12-21T10:00:00Z',
+    });
+  });
+  await waitFor(() => {
+    expect(result.current.phase).toBe('human');
+  });
+  expect(messages(result)).toEqual([['agent', 'I can help', 'sent']]);
+  await act(() => {
+    live()?.onConnected(false);
+  });
+  await waitFor(() => {
+    expect(result.current.livePaused).toBe(true);
+  });
+  await act(() => {
+    live()?.onStatus('resolved');
+  });
+  await waitFor(() => {
+    expect(result.current.phase).toBe('closed');
+  });
+  await act(() => {
+    result.current.send('New question');
+  });
+  await waitFor(() => {
+    expect(result.current.busy).toBe(false);
+  });
+  expect(sent[0]).toMatchObject({
+    conversationId: null,
+    messages: [{ role: 'user', content: 'New question' }],
+  });
+  expect(messages(result)).toEqual([
+    ['user', 'New question', 'sent'],
+    ['assistant', 'Hello', 'sent'],
+  ]);
+});
+
+it('a failed load is an error, not an empty chat', async () => {
+  const { result } = await setup({ thread: err({ kind: 'network' }) });
+  await waitFor(() => {
+    expect(result.current.loadFailed).toBe(true);
+  });
+});

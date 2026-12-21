@@ -1,0 +1,31 @@
+// Copy for the Nora chat (owner-approved brief, 2026-12-21). Whole sentences only.
+
+export const NORA_TITLE = 'Nora';
+export const NORA_GREETING =
+  'Hi, I’m Nora, Bookhushly’s assistant. Ask me about bookings, payments or your account. I can’t see your bookings, but I can get you to a person who can.';
+export const NORA_LABEL = 'Nora';
+export const AGENT_LABEL = 'Bookhushly support';
+export const TALK_TO_PERSON = 'Talk to a person';
+/** Sent through the route when there's no conversation yet, to create one for the handoff. */
+export const HANDOFF_MESSAGE = 'I’d like to talk to a person';
+export const WAITING_LINE = 'Waiting for a person. Replies appear here.';
+export const HUMAN_LINE = 'You’re talking to Bookhushly support';
+export const CLOSED_LINE = 'This chat was closed. Send a message to start a new one.';
+export const LIMIT_LINE = 'You can send more in an hour, or talk to a person.';
+export const NORA_UNREACHABLE = 'Couldn’t reach Nora. Try again.';
+export const SUPPORT_UNREACHABLE = 'Couldn’t reach support. Try again.';
+export const NOT_SENT = 'Not sent';
+export const TRY_AGAIN = 'Try again';
+export const LIVE_PAUSED = 'Live updates paused';
+export const TYPING = 'Nora is typing…';
+export const COMPOSER_LABEL = 'Message';
+export const COMPOSER_PLACEHOLDER = 'Ask Nora a question';
+export const SEND = 'Send';
+export const LOAD_FAILED_TITLE = 'Couldn’t load your chat';
+export const LOAD_FAILED_MESSAGE = 'Check your connection and try again.';
+export const SIGNED_OUT_HEADING = 'Sign in to chat with Nora';
+export const CHAT_WITH_NORA = 'Chat with Nora';
+export const NEED_HELP = 'Need help?';
+export const SUPPORT_EMAIL = 'support@bookhushly.com';
+export const EMAIL_SUPPORT = `Or email ${SUPPORT_EMAIL}`;
+export const AI_PROVIDER_NOTE = 'Chats with Nora are processed by our AI provider.';

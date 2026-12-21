@@ -43,6 +43,8 @@ export const customerKeys = {
   /** Trips (`trips` + `trip_services` under RLS): the list and one trip. */
   trips: (u: string) => ['customer', u, 'trips'] as const,
   trip: (u: string, id: string) => ['customer', u, 'trips', id] as const,
+  /** The Nora chat on screen: its conversation, status and messages (memory only). */
+  nora: (u: string) => ['customer', u, 'nora'] as const,
 };
 
 export type ListingsWhere = { q: string; state?: string; city?: string };
