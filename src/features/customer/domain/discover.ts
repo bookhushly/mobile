@@ -417,6 +417,18 @@ export function eventStock(event: StockEvent, nowMs: number): EventStock {
   return (remaining === null ? null : lowStock(remaining, threshold)) ?? 'onSale';
 }
 
+/**
+ * Whether to offer the event's waitlist (web `/api/events/{id}/waitlist` POST's rule): every ticket
+ * package has `remaining == 0` (a missing count is 0), or with no packages `remaining_tickets == 0`.
+ * Only while the page itself says sold out too (not started, on sale, counts kept), so the two
+ * never disagree on screen; any drift the server answers with 409 `tickets_available`.
+ */
+export function waitlistOffered(event: StockEvent, nowMs: number): boolean {
+  if (eventStock(event, nowMs) !== 'soldOut') return false;
+  const pkgs = event.ticket_packages;
+  return pkgs.length > 0 ? pkgs.every((p) => left(p) === 0) : event.remaining_tickets === 0;
+}
+
 export function packageStock(pkg: PackageLike, threshold = DEFAULT_LOW_STOCK): PackageStock {
   const n = left(pkg);
   if (n === 0) return 'soldOut';

@@ -1,4 +1,4 @@
-import { claimFromTask, isClaimPush, pushTarget } from '@/shared/push/pushTarget';
+import { claimFromTask, eventIdOf, isClaimPush, pushTarget } from '@/shared/push/pushTarget';
 
 const UUID = '11111111-2222-4333-8444-555555555555';
 
@@ -15,6 +15,39 @@ describe('pushTarget (web lib/push/dispatch.js data)', () => {
       kind: 'inbox',
     });
   });
+  it.each(['event_tickets_available', 'new_event_from_organizer'])(
+    '%s (web #285) opens the event: listing_id first, else the /services/{id} link',
+    (type) => {
+      const OTHER = '99999999-2222-4333-8444-555555555555';
+      expect(
+        pushTarget({ type, listing_id: UUID, link: `/services/${OTHER}` }, 'customer'),
+      ).toEqual({ kind: 'event', id: UUID });
+      expect(pushTarget({ type, link: `/services/${OTHER}` }, 'customer')).toEqual({
+        kind: 'event',
+        id: OTHER,
+      });
+      expect(pushTarget({ type, listing_id: 'nope', link: '/services/nope' }, 'customer')).toEqual({
+        kind: 'inbox',
+      });
+      // Only a customer opens listings.
+      expect(pushTarget({ type, listing_id: UUID }, 'vendor')).toBeNull();
+    },
+  );
+
+  it('eventIdOf reads a path or an absolute URL, never another page', () => {
+    expect(eventIdOf(null, `https://bookhushly.com/services/${UUID}?x=1`)).toBe(UUID);
+    expect(eventIdOf(undefined, `/services/${UUID}/`)).toBe(UUID);
+    expect(eventIdOf(null, `/services/hotels/${UUID}`)).toBeNull();
+    expect(eventIdOf(null, `/elsewhere/${UUID}`)).toBeNull();
+    expect(eventIdOf(42, null)).toBeNull();
+  });
+
+  it('an unknown type still opens the inbox', () => {
+    expect(pushTarget({ type: 'something_new', listing_id: UUID }, 'customer')).toEqual({
+      kind: 'inbox',
+    });
+  });
+
   it('a ticket_share_received push opens Bookings on that request', () => {
     expect(
       pushTarget(

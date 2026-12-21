@@ -134,7 +134,7 @@ function createState(state: CreateState, created: { bookingId: string } | null =
   mockCreate.mockReturnValue({ submit, checkAgain, state, created });
 }
 
-const refetchListing = jest.fn(() => Promise.resolve());
+const refetchListing = jest.fn(() => Promise.resolve(undefined));
 function given(data: HotelListing | ApartmentListing | EventDetail, name = PROFILE.name) {
   mockListing.mockReturnValue({ data, error: false, apiError: null, refetch: refetchListing });
   mockProfile.mockReturnValue({

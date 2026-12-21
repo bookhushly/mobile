@@ -78,6 +78,7 @@ async function open() {
     onOpenBooking: jest.fn(),
     onOpenTab: jest.fn(),
     onOpenShare: jest.fn(),
+    onOpenListing: jest.fn(),
   };
   await render(
     <QueryClientProvider client={qc}>
@@ -171,6 +172,22 @@ it('a read one with an account link opens the tab without writing', async () => 
   await fireEvent.press(await screen.findByRole('button', { name: /^Payment received/ }));
   expect(db.markRead).not.toHaveBeenCalled();
   expect(h.onOpenTab).toHaveBeenCalledWith('account');
+});
+
+it('a waitlist or follow notification (/services/{id}) opens the event page', async () => {
+  const id = '0b6f1f4e-2c1a-4f6e-9a39-6f0e7d2b9c11';
+  show([
+    note('back', {
+      type: 'system',
+      title: 'Tickets are back',
+      link: `/services/${id}`,
+      created_at: '2026-10-13T10:00:00Z',
+    }),
+  ]);
+  const h = await open();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Unread, Tickets are back/ }));
+  expect(h.onOpenListing).toHaveBeenCalledWith('event', id);
+  expect(h.onOpenTab).not.toHaveBeenCalled();
 });
 
 it('one with no target is only marked read', async () => {

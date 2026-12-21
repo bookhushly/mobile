@@ -213,7 +213,7 @@ function show(
     data,
     error,
     apiError: null,
-    refetch: jest.fn(() => Promise.resolve()),
+    refetch: jest.fn(() => Promise.resolve(undefined)),
   });
 }
 const HOTEL_SAVED = {

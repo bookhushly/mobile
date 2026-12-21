@@ -18,6 +18,14 @@ const COPY: Record<SignInReason, { title: string; body: string }> = {
     title: 'Sign in to chat with Nora',
     body: 'Nora answers questions about bookings, payments and your account, and can get you to a person.',
   },
+  waitlist: {
+    title: 'Sign in to join the waitlist',
+    body: 'We’ll let you know in your account if tickets come back.',
+  },
+  follow: {
+    title: 'Sign in to follow',
+    body: 'We’ll tell you in your account when they post a new event.',
+  },
 };
 
 function emailSupport() {
