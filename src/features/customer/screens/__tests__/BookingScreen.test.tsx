@@ -457,7 +457,9 @@ describe('join online event', () => {
     const join = await screen.findByRole('button', { name: 'Join online event' });
     expect(mockJoin).toHaveBeenCalledWith(undefined, ID, expect.anything());
     await fireEvent.press(join);
-    expect(openBrowserAsync).toHaveBeenCalledWith('https://zoom.us/j/123');
+    // Coordinator ruling 2026-12-21: handed to the OS, so Zoom, Meet or Teams opens in its own app.
+    expect(openURL).toHaveBeenCalledWith('https://zoom.us/j/123');
+    expect(openBrowserAsync).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Show tickets' })).toBeTruthy();
   });
 

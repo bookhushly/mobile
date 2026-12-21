@@ -9,7 +9,7 @@ import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
 import { sentByLine } from '@/features/customer/ui/actionText';
 import { DetailRows } from '@/features/customer/ui/DetailRows';
-import { openMaps, openWeb } from '@/features/customer/ui/links';
+import { openExternal, openMaps } from '@/features/customer/ui/links';
 import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 import { Banner, Button, Stack, Text } from '@/shared/ui';
@@ -83,7 +83,7 @@ export function EventDetails({
               label="Join online event"
               icon={Video}
               onPress={() => {
-                openWeb(joinUrl);
+                openExternal(joinUrl);
               }}
               testID="join-online-event"
             />
