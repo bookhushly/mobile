@@ -16,8 +16,10 @@ export const APARTMENT_COLUMNS =
 export const PRICING_RULE_COLUMNS = 'id, label, start_date, end_date, price_per_night';
 // Security review S1: only the low-stock threshold out of `category_data` (a JSON path), never
 // the whole object — it also holds `stream_url`, an online event's private link (§9 4b (l)).
+// `vendor_id` (the organiser to follow) is in the anon column grant (web migration
+// 20261215120000), so signed-out reads keep working.
 export const EVENT_COLUMNS =
-  'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy';
+  'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_id, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy';
 
 // Display-only data is tolerant: a missing or odd value becomes null, never a failed listing.
 const text = z.string().nullable().catch(null);
@@ -296,6 +298,7 @@ export const eventDetail = z.object({
   media_urls: urls,
   active: flag,
   availability: text,
+  vendor_id: text,
   vendor_name: text,
   event_date: text,
   event_time: text,
