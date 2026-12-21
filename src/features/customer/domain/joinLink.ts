@@ -10,16 +10,29 @@ import type { IsoDate } from '@/shared/lib/lagosDay';
 /** `category_data->>is_online` comes back as text; a boolean is tolerated. */
 const isOnline = (v: unknown) => v === true || v === 'true';
 
+// Web `lib/listings/stream-url.js` eventBookingIsSettled, value for value.
+const PAID_PAYMENT = new Set(['completed', 'paid', 'success', 'successful']);
+const CONFIRMED_BOOKING = new Set(['confirmed', 'completed']);
+const VOID_BOOKING = new Set(['cancelled', 'canceled', 'refunded', 'expired', 'failed', 'void']);
+
+/** An event booking that holds a ticket: paid or confirmed, and not void (the web's rule). */
+export function eventBookingSettled(b: {
+  status?: string | null;
+  payment_status?: string | null;
+}): boolean {
+  const status = (b.status ?? '').toLowerCase();
+  const payment = (b.payment_status ?? '').toLowerCase();
+  if (VOID_BOOKING.has(status) || payment === 'refunded') return false;
+  return PAID_PAYMENT.has(payment) || CONFIRMED_BOOKING.has(status);
+}
+
 /**
  * Worth asking for the link: my own booking (never tickets a friend sent), of an online event,
- * paid or confirmed and not cancelled or refunded (the web's rule), and not over yet.
+ * settled by the web's rule, and not over yet.
  */
 export function joinLinkAsked(row: EventBookingRow, received: boolean, today: IsoDate): boolean {
   if (received || row.listing === null || !isOnline(row.listing.is_online)) return false;
-  if (row.status === 'cancelled' || row.payment_status === 'refunded') return false;
-  const settled =
-    row.payment_status === 'completed' || row.status === 'confirmed' || row.status === 'completed';
-  return settled && fromEvent(row, today).when !== 'past';
+  return eventBookingSettled(row) && fromEvent(row, today).when !== 'past';
 }
 
 // https, a host without userinfo, no whitespace anywhere, a sane length.

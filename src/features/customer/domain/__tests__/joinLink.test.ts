@@ -1,4 +1,4 @@
-import { joinLinkAsked, joinUrlOf } from '@/features/customer/domain/joinLink';
+import { eventBookingSettled, joinLinkAsked, joinUrlOf } from '@/features/customer/domain/joinLink';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 
 const TODAY = '2026-10-13';
@@ -93,5 +93,36 @@ describe('joinUrlOf', () => {
     expect(joinUrlOf(null)).toBeNull();
     expect(joinUrlOf({})).toBeNull();
     expect(joinUrlOf({ category_data: [] })).toBeNull();
+  });
+});
+
+// Review round 1: web `lib/listings/stream-url.js` eventBookingIsSettled, value by value.
+describe('eventBookingSettled', () => {
+  it.each(['completed', 'paid', 'success', 'successful', 'PAID'])('paid: %s', (payment_status) => {
+    expect(eventBookingSettled({ status: 'pending', payment_status })).toBe(true);
+  });
+
+  it.each(['confirmed', 'completed'])('confirmed: %s', (status) => {
+    expect(eventBookingSettled({ status, payment_status: 'pending' })).toBe(true);
+  });
+
+  it.each(['expired', 'failed', 'void', 'canceled', 'cancelled', 'refunded', 'Cancelled'])(
+    'void status beats paid: %s',
+    (status) => {
+      expect(eventBookingSettled({ status, payment_status: 'completed' })).toBe(false);
+    },
+  );
+
+  it('a refunded payment is void even when confirmed', () => {
+    expect(eventBookingSettled({ status: 'confirmed', payment_status: 'refunded' })).toBe(false);
+  });
+
+  it.each([
+    ['pending', 'pending'],
+    ['pending', 'failed'],
+    [null, null],
+    ['pending', 'processing'],
+  ])('neither paid nor confirmed: %s / %s', (status, payment_status) => {
+    expect(eventBookingSettled({ status, payment_status })).toBe(false);
   });
 });
