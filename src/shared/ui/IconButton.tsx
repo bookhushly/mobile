@@ -38,6 +38,8 @@ export function IconButton({
 }: Props) {
   const d = useDensity();
   const px = size === 'lg' ? d.controlHeight : d.minTarget;
+  // Disabled looks disabled (a wash face, a muted glyph); the scanner's inverse buttons keep theirs.
+  const off = disabled === true && variant !== 'inverse';
   const slop = Math.max(0, Math.ceil((MIN_EFFECTIVE_TARGET - px) / 2));
   return (
     <PressableScale
@@ -59,12 +61,16 @@ export function IconButton({
             borderRadius: px / 2,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: FACE[variant],
+            backgroundColor: off ? color.wash : FACE[variant],
             borderWidth: variant === 'plain' ? borderWidth.hairline : 0,
             borderColor: color.border,
           }}
         >
-          <Icon as={icon} size={size === 'lg' ? 'lg' : 'md'} tone={FG[variant]} />
+          <Icon
+            as={icon}
+            size={size === 'lg' ? 'lg' : 'md'}
+            tone={off ? 'textMuted' : FG[variant]}
+          />
         </View>
         {label !== undefined ? (
           <Text
