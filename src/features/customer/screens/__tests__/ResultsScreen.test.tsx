@@ -113,7 +113,6 @@ function props(query: Partial<ResultsQuery> = {}) {
     onBack: jest.fn(),
     onOpenListing: jest.fn(),
     onChangeSearch: jest.fn(),
-    onSeeResults: jest.fn(),
     onSignInAgain: jest.fn(),
   };
 }
@@ -194,22 +193,85 @@ it('a server-side failure never says to check the connection (U7)', async () => 
 
 it('nothing matches: says so and shows what is closest, never a dead end', async () => {
   current = listings([]);
-  // Every loosened search finds the same listing (the rails are what matter here).
   railReturns([hotel('h9', 'Garden City Suites')], 1);
   const p = props();
   await render(<ResultsScreen {...p} />);
   const near = within(screen.getByTestId('near-matches'));
   expect(near.getByText('No exact matches')).toBeTruthy();
   expect(near.getByText('No hotels in Lagos yet. Here’s what’s closest.')).toBeTruthy();
-  // No filters on: nothing to remove; other kinds in Lagos, then hotels elsewhere.
+  // No filters on: nothing to remove.
   expect(near.queryByRole('button', { name: /, filter$/ })).toBeNull();
-  expect(near.getByRole('header', { name: 'Apartments in Lagos' })).toBeTruthy();
-  expect(near.getByRole('header', { name: 'Hotels in other places' })).toBeTruthy();
-  await fireEvent.press(near.getByRole('link', { name: 'See all, Apartments in Lagos' }));
-  expect(p.onSeeResults).toHaveBeenCalledWith({
-    category: 'serviced_apartments',
-    q: '',
-    state: 'Lagos',
+  expect(near.getByRole('header', { name: 'Closest matches' })).toBeTruthy();
+  expect(near.getByText('Garden City Suites')).toBeTruthy();
+});
+
+// Web PR 270: one request, the same search plus match=closest; each card says what it lacks.
+describe('closest match', () => {
+  const withBreakfastAndPool = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'Filters' }));
+    const sheet = within(screen.getByTestId('filters-sheet'));
+    await fireEvent.press(sheet.getByRole('checkbox', { name: 'Breakfast included' }));
+    await fireEvent.press(sheet.getByRole('checkbox', { name: 'Pool' }));
+    await fireEvent.press(sheet.getByTestId('filters-show'));
+  };
+
+  it('asks once, with the same filters and match=closest', async () => {
+    current = listings([]);
+    await render(<ResultsScreen {...props()} />);
+    await withBreakfastAndPool();
+    expect(mockRail).toHaveBeenCalledWith(
+      'hotels',
+      { q: '', state: 'Lagos' },
+      { sort: 'newest', breakfastIncluded: true, amenities: ['waves'], match: 'closest' },
+    );
+    const closestCalls = mockRail.mock.calls.filter(([, , f]) => f.match === 'closest');
+    expect(new Set(closestCalls.map(([c]) => c))).toEqual(new Set(['hotels']));
+  });
+
+  it('cards say what they lack; pills offer the filters missed most', async () => {
+    current = listings([]);
+    railReturns(
+      [
+        { ...hotel('h7', 'Palm House'), match_score: 1, unmet: ['amenities'] },
+        { ...hotel('h8', 'Bay Lodge'), match_score: 0, unmet: ['amenities', 'breakfast_offered'] },
+        { ...hotel('h6', 'Odd one'), match_score: 0, unmet: ['city', 'something_new'] },
+      ],
+      3,
+    );
+    await render(<ResultsScreen {...props()} />);
+    await withBreakfastAndPool();
+    const near = within(screen.getByTestId('near-matches'));
+    expect(near.getByText('Doesn’t have: Pool')).toBeTruthy();
+    expect(near.getByText('Doesn’t have: Breakfast included, Pool')).toBeTruthy();
+    // Unknown keys are never shown raw (the rail renders its first cards; the domain covers order).
+    expect(near.queryByText(/city|something_new/)).toBeNull();
+    const pills = near.getAllByRole('button', { name: /, filter$/ });
+    expect(pills).toHaveLength(2);
+    expect(pills[0]).toBe(near.getByRole('button', { name: 'Remove Pool, filter' }));
+    expect(pills[1]).toBe(near.getByRole('button', { name: 'Remove Breakfast included, filter' }));
+    await fireEvent.press(near.getByRole('button', { name: 'Remove Pool, filter' }));
+    expect(lastFilters()).toEqual({ sort: 'newest', breakfastIncluded: true });
+  });
+
+  it('an event day searched: the closest never imply the listing is free then', async () => {
+    current = listings([]);
+    mockRail.mockImplementation(() => ({
+      items: [{ ...EVENT, id: 'e7', title: 'Comedy night', unmet: ['event_date'] }],
+      totalCount: 1,
+      loading: false,
+      failed: false,
+      error: null,
+      retryAfterSec: null,
+      refetch: jest.fn(),
+    }));
+    await render(<ResultsScreen {...props({ category: 'events' })} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Filters' }));
+    const sheet = within(screen.getByTestId('filters-sheet'));
+    await fireEvent.press(sheet.getByRole('radio', { name: 'Today' }));
+    await fireEvent.press(sheet.getByRole('button', { name: 'Show results' }));
+    const near = within(screen.getByTestId('near-matches'));
+    expect(near.getByText('Check your dates on the listing')).toBeTruthy();
+    expect(near.getByText('Doesn’t have: Today')).toBeTruthy();
   });
 });
 

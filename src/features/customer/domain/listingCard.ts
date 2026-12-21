@@ -36,6 +36,11 @@ export type ListingCardModel = {
   /** "4.6 (23)" only when there are reviews (D10); events never have one in 4b. */
   rating: { avg: number; count: number } | null;
   price: CardPrice;
+  /**
+   * Closest matches only (web PR 270): "Doesn’t have: Pool, Gym", or '' (keeps cards in line).
+   * Absent on every other card.
+   */
+  miss?: string;
   /** A production test listing (web #245): shown with a "Test listing" badge, can't be paid for. */
   isTest?: boolean;
   /**

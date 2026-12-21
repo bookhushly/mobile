@@ -192,6 +192,12 @@ function Details({ l }: { l: ListingCardModel }) {
       <View style={{ marginTop: 'auto' }}>
         <PriceTag price={l.price} />
       </View>
+      {l.miss !== undefined ? (
+        // Closest matches (web PR 270): what it lacks; an empty line keeps cards in line.
+        <Text variant="bodySm" tone="textSecondary" numberOfLines={1} testID="listing-miss">
+          {l.miss === '' ? ' ' : l.miss}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -261,6 +267,7 @@ function ListingCardView({
     l.when,
     l.rating === null ? null : ratingSpoken(l.rating.avg, l.rating.count),
     priceSpoken(l.price),
+    l.miss === undefined || l.miss === '' ? null : l.miss,
   ]
     .filter((s): s is string => s !== null)
     .join(', ');

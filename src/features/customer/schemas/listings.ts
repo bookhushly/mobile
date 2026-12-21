@@ -41,6 +41,9 @@ const thumbs = {
 const featuring = {
   featured: flag.optional(),
   featured_rank: num.optional(),
+  // Web PR 270, `match=closest` only: soft filters met, and the query keys of the ones missed.
+  match_score: num.optional(),
+  unmet: z.array(z.string()).nullable().catch(null).optional(),
 };
 const amenities = z.unknown().default(null).transform(normalizeAmenities);
 // `category_data.low_stock_threshold`: a number, or text through `->>`; parsed by the domain.
@@ -69,6 +72,8 @@ export const hotelItem = z.object({
   review_count: num,
   breakfast_offered: text,
   generator_available: text,
+  // Labels, for saying which asked-for amenities a closest match lacks (never shown on their own).
+  amenities: z.unknown().transform(normalizeAmenities).optional(),
   // Web #245: production test listings carry `is_test` (a missing one is a real listing).
   is_test: flag.optional(),
 });

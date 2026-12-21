@@ -28,6 +28,8 @@ export type Filters = {
   eventDate?: 'today' | 'weekend' | PickedDate;
   /** Only admin-featured listings (web PR 263): Explore's Featured rail, never a user filter. */
   featured?: boolean;
+  /** Rank instead of exclude (web PR 270): Results' closest section, never a user filter. */
+  match?: 'closest';
 };
 
 /**
@@ -91,6 +93,7 @@ export function buildListingParams(
   put('price_min', wholeNaira(filters.priceMin));
   put('price_max', wholeNaira(filters.priceMax));
   if (filters.featured === true) put('featured', 'true');
+  if (filters.match === 'closest') put('match', 'closest');
 
   switch (cat) {
     case 'hotels':
