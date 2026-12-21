@@ -45,6 +45,10 @@ export const customerKeys = {
   /** Trips (`trips` + `trip_services` under RLS): the list and one trip. */
   trips: (u: string) => ['customer', u, 'trips'] as const,
   trip: (u: string, id: string) => ['customer', u, 'trips', id] as const,
+  /** Whether I'm on an event's waitlist (`GET /api/events/{id}/waitlist`). */
+  waitlist: (u: string, eventId: string) => ['customer', u, 'waitlist', eventId] as const,
+  /** Whether I follow an organiser (`organizer_follows` under RLS). */
+  following: (u: string, vendorId: string) => ['customer', u, 'following', vendorId] as const,
   /** The Nora chat on screen: its conversation, status and messages (memory only). */
   nora: (u: string) => ['customer', u, 'nora'] as const,
   /** The server read behind it; its result is folded into `nora`, never shown directly. */
