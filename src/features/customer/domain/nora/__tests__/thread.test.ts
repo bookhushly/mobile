@@ -60,6 +60,43 @@ it('unreachable: not sent, our own line', () => {
   expect(t.limited).toBe(false);
 });
 
+it('human: sent, no assistant bubble, waiting for the person', () => {
+  const t = applyOutcome(
+    { ...start, conversationId: 'c1', status: 'bot' },
+    'l1',
+    { kind: 'human', conversationId: 'c1' },
+    UNREACHABLE,
+  );
+  expect(t.items).toHaveLength(1);
+  expect(t.items[0]).toMatchObject({ role: 'user', delivery: 'sent' });
+  expect(t.status).toBe('pending_human');
+  expect(t.conversationId).toBe('c1');
+});
+
+it('human keeps a person who already has it', () => {
+  const t = applyOutcome(
+    { ...start, conversationId: 'c1', status: 'active_human' },
+    'l1',
+    { kind: 'human', conversationId: 'c1' },
+    UNREACHABLE,
+  );
+  expect(t.status).toBe('active_human');
+});
+
+it('off: sent, the server’s text shown, Nora sends stop', () => {
+  const t = applyOutcome(
+    start,
+    'l1',
+    { kind: 'off', reply: 'Nora is resting', conversationId: 'c1' },
+    UNREACHABLE,
+  );
+  expect(t.off).toBe(true);
+  expect(t.conversationId).toBe('c1');
+  expect(t.status).toBe('bot');
+  expect(t.items[0]).toMatchObject({ delivery: 'sent' });
+  expect(t.items[1]).toMatchObject({ role: 'assistant', content: 'Nora is resting' });
+});
+
 it('an existing status is kept', () => {
   const t = applyOutcome(
     { ...start, conversationId: 'c1', status: 'bot' },
@@ -162,6 +199,13 @@ describe('foldThread', () => {
       items: [userMessage('l1', 'x')],
     };
     expect(foldThread(now, null, snap)).toBe(now);
+  });
+
+  it('takes the assigned name the read gives, keeps it when the read doesn’t say', () => {
+    const named = foldThread(EMPTY_THREAD, null, { ...snap, assignedName: 'Ada' });
+    expect(named.assignedName).toBe('Ada');
+    expect(foldThread(named, 'c1', snap).assignedName).toBe('Ada');
+    expect(foldThread(named, 'c1', { ...snap, assignedName: null }).assignedName).toBeNull();
   });
 
   it('keeps local messages that the server lacks', () => {

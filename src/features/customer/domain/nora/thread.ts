@@ -9,6 +9,10 @@ export type NoraThread = {
   items: readonly ChatItem[];
   /** The route's hourly limit was reached: no more messages to Nora on this screen. */
   limited: boolean;
+  /** Nora is switched off on the server (`feature_off`): no more messages to Nora here. */
+  off: boolean;
+  /** The first name of the person helping (`assigned_name`), when the server has one. */
+  assignedName: string | null;
 };
 
 export const EMPTY_THREAD: NoraThread = {
@@ -16,6 +20,8 @@ export const EMPTY_THREAD: NoraThread = {
   status: null,
   items: [],
   limited: false,
+  off: false,
+  assignedName: null,
 };
 
 /** A resolved conversation ends the thread: the next message starts a new one. */
@@ -28,6 +34,8 @@ export type ThreadSnapshot = {
   conversationId: string | null;
   status: ConversationStatus | null;
   rows: readonly ServerMessage[];
+  /** `undefined`: the read didn't say (an older database), so what we had is kept. */
+  assignedName?: string | null;
 };
 
 /**
@@ -40,6 +48,8 @@ export function foldThread(t: NoraThread, asked: string | null, s: ThreadSnapsho
     ...t,
     conversationId: s.conversationId ?? t.conversationId,
     status: s.status ?? t.status,
+    assignedName:
+      s.conversationId === null || s.assignedName === undefined ? t.assignedName : s.assignedName,
     items: addServerRows(t.items, s.rows),
   };
 }
@@ -117,6 +127,23 @@ export function applyOutcome(
           ...setDelivery(t.items, key, 'failed'),
           { kind: 'notice', key: `${key}:limit`, text: o.reply },
         ],
+      };
+    case 'human':
+      // A person took the chat meanwhile: the message was stored for them; no bubble from Nora.
+      return {
+        ...t,
+        conversationId,
+        status:
+          t.status === 'pending_human' || t.status === 'active_human' ? t.status : 'pending_human',
+        items: setDelivery(t.items, key, 'sent'),
+      };
+    case 'off':
+      return {
+        ...t,
+        off: true,
+        conversationId,
+        status,
+        items: addReply(setDelivery(t.items, key, 'sent'), key, o.reply),
       };
     case 'failed':
       return { ...t, conversationId, status, items: setDelivery(t.items, key, 'failed', o.reply) };

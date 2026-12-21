@@ -38,6 +38,63 @@ describe('sendOutcome', () => {
     });
   });
 
+  it('human_has_chat with no reply: a person has the chat, never an empty bubble', () => {
+    expect(sendOutcome(ok({ reply: null, conversationId: 'c1', code: 'human_has_chat' }))).toEqual({
+      kind: 'human',
+      conversationId: 'c1',
+    });
+  });
+
+  it('feature_off: the server text, and the conversation it stored the message on', () => {
+    expect(
+      sendOutcome(ok({ reply: 'Nora is off', conversationId: 'c1', code: 'feature_off' })),
+    ).toEqual({ kind: 'off', reply: 'Nora is off', conversationId: 'c1' });
+    expect(
+      sendOutcome(ok({ reply: 'Nora is off', conversationId: null, code: 'feature_off' })),
+    ).toEqual({ kind: 'off', reply: 'Nora is off', conversationId: null });
+  });
+
+  it('the code wins over the flags', () => {
+    expect(sendOutcome(ok({ reply: 'Wait', limitReached: true, code: 'rate_limited' }))).toEqual({
+      kind: 'limit',
+      reply: 'Wait',
+    });
+    expect(
+      sendOutcome(
+        ok({ reply: 'Slow', conversationId: 'c1', code: 'model_timeout', timeout: true }),
+      ),
+    ).toEqual({ kind: 'failed', reply: 'Slow', conversationId: 'c1' });
+    expect(
+      sendOutcome(ok({ reply: 'Down', conversationId: 'c1', code: 'model_unavailable' })),
+    ).toEqual({ kind: 'failed', reply: 'Down', conversationId: 'c1' });
+    expect(sendOutcome(ok({ reply: 'Oops', code: 'server_error', error: true }))).toEqual({
+      kind: 'failed',
+      reply: 'Oops',
+      conversationId: null,
+    });
+  });
+
+  it('an unknown code falls back to the flags', () => {
+    expect(sendOutcome(ok({ reply: 'Hi', conversationId: 'c1', code: 'something_new' }))).toEqual({
+      kind: 'answered',
+      reply: 'Hi',
+      conversationId: 'c1',
+    });
+    expect(sendOutcome(ok({ reply: 'Wait', code: 'something_new', limitReached: true }))).toEqual({
+      kind: 'limit',
+      reply: 'Wait',
+    });
+  });
+
+  it('no text to show (an unknown code with a null reply) is unreachable', () => {
+    expect(sendOutcome(ok({ reply: null, code: 'something_new' }))).toEqual({
+      kind: 'unreachable',
+    });
+    expect(sendOutcome(ok({ reply: null, conversationId: 'c1' }))).toEqual({
+      kind: 'unreachable',
+    });
+  });
+
   it.each([
     { kind: 'rateLimited' } as const,
     { kind: 'unavailable', status: 503 } as const,
@@ -60,5 +117,7 @@ describe('nextConversationId', () => {
     );
     expect(nextConversationId('c1', { kind: 'unreachable' })).toBe('c1');
     expect(nextConversationId(null, { kind: 'limit', reply: '' })).toBeNull();
+    expect(nextConversationId('c1', { kind: 'human', conversationId: 'c2' })).toBe('c2');
+    expect(nextConversationId('c1', { kind: 'off', reply: '', conversationId: null })).toBe('c1');
   });
 });
