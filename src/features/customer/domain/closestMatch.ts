@@ -17,14 +17,17 @@ import type { ApartmentItem, EventItem, HotelItem } from '@/features/customer/sc
 // how many of the rest each listing meets (`match_score`), naming the misses (`unmet`, query keys).
 // The owner's rule stays: filters narrow the list but never empty it. Pure.
 
-/** A filter a closest listing misses; `someAmenities` when the server can't say which. */
-export type MissKey = FilterKey | 'someAmenities';
+/**
+ * What a closest listing misses: a filter, `someAmenities` when the server can't say which, or
+ * `city` (soft in closest mode: the listing is elsewhere in the state).
+ */
+export type MissKey = FilterKey | 'someAmenities' | 'city';
 
 type ItemFor = { hotels: HotelItem; serviced_apartments: ApartmentItem; events: EventItem };
 type Scored = { unmet?: readonly string[] | null; amenities?: readonly string[] };
 
-// Query key → the app's filter. Only keys the app sends; anything else (`city`, which is soft in
-// closest mode, or a key a later deploy adds) is skipped, never shown raw.
+// Query key → the app's filter. Only keys the app sends; anything else (a key a later deploy adds)
+// is skipped, never shown raw. `city` is the search's place, not a filter: handled on its own.
 const UNMET: Record<Category, Readonly<Record<string, FilterKey | 'amenities'>>> = {
   hotels: {
     price_min: 'price',
@@ -74,28 +77,52 @@ function amenityMisses(f: Filters, item: Scored): MissKey[] {
 export function missKeys(cat: Category, f: Filters, item: Scored): MissKey[] {
   const raw = new Set<MissKey>();
   for (const key of item.unmet ?? []) {
+    if (key === 'city') {
+      raw.add('city');
+      continue;
+    }
     const k = UNMET[cat][key];
     if (k === undefined) continue;
     if (k === 'amenities') for (const a of amenityMisses(f, item)) raw.add(a);
     else raw.add(k);
   }
   const order = activeFilters(cat, f).map((a) => a.key);
-  const known = order.filter((k) => raw.has(k));
-  return raw.has('someAmenities') ? [...known, 'someAmenities'] : known;
+  const known: MissKey[] = order.filter((k) => raw.has(k));
+  return [
+    ...(raw.has('city') ? (['city'] as const) : []),
+    ...known,
+    ...(raw.has('someAmenities') ? (['someAmenities'] as const) : []),
+  ];
 }
 
-/** "Doesn’t have: Pool, Gym", two labels then "+N"; null when nothing known is missed. */
-export function missLine(cat: Category, f: Filters, misses: readonly MissKey[]): string | null {
+/**
+ * What the card says it misses, in parts: "Not in Ikeja", "Not on: Today", then
+ * "Doesn’t have: Pool, Gym" (two labels, then "+N"). Null when nothing known is missed.
+ */
+export function missLine(
+  cat: Category,
+  f: Filters,
+  misses: readonly MissKey[],
+  city: string | null = null,
+): string | null {
   const labels = new Map(activeFilters(cat, f).map((a) => [a.key, a.label]));
+  const parts: string[] = [];
+  if (misses.includes('city') && city !== null && city.trim() !== '')
+    parts.push(`Not in ${city.trim()}`);
+  const day = misses.includes('eventDate') ? labels.get('eventDate') : undefined;
+  if (day !== undefined) parts.push(`Not on: ${day}`);
   const words = misses.flatMap((k) => {
+    if (k === 'city' || k === 'eventDate') return [];
     if (k === 'someAmenities') return [SOME_AMENITIES];
     const w = labels.get(k);
     return w === undefined ? [] : [w];
   });
-  if (words.length === 0) return null;
-  const head = words.slice(0, SHOWN_MISSES).join(', ');
-  const more = words.length - SHOWN_MISSES;
-  return `Doesn’t have: ${head}${more > 0 ? ` +${String(more)}` : ''}`;
+  if (words.length > 0) {
+    const head = words.slice(0, SHOWN_MISSES).join(', ');
+    const more = words.length - SHOWN_MISSES;
+    parts.push(`Doesn’t have: ${head}${more > 0 ? ` +${String(more)}` : ''}`);
+  }
+  return parts.length === 0 ? null : parts.join(' · ');
 }
 
 export type ClosestCard = { card: ListingCardModel; misses: MissKey[] };
@@ -115,6 +142,8 @@ export function closestCards<C extends Category>(
   exclude: ReadonlySet<string>,
   nowMs: number,
   max: number,
+  /** The searched city, for "Not in {city}". */
+  city: string | null = null,
 ): ClosestCard[] {
   return items
     .map((item, at) => ({ item, at }))
@@ -123,7 +152,7 @@ export function closestCards<C extends Category>(
       const card = cardOf(cat, item, nowMs);
       if (exclude.has(`${card.kind}:${card.id}`)) return [];
       const misses = missKeys(cat, f, item);
-      return [{ card: { ...card, miss: missLine(cat, f, misses) ?? '' }, misses }];
+      return [{ card: { ...card, miss: missLine(cat, f, misses, city) ?? '' }, misses }];
     })
     .slice(0, max);
 }
@@ -136,9 +165,9 @@ export function removalPills(
   f: Filters,
   missesPerItem: readonly (readonly MissKey[])[],
 ): ActiveFilter[] {
-  const counts = new Map<FilterKey, number>();
+  const counts = new Map<MissKey, number>();
   for (const misses of missesPerItem)
-    for (const k of misses) if (k !== 'someAmenities') counts.set(k, (counts.get(k) ?? 0) + 1);
+    for (const k of misses) counts.set(k, (counts.get(k) ?? 0) + 1);
   return activeFilters(cat, f)
     .map((a, at) => ({ a, at, n: counts.get(a.key) ?? 0 }))
     .filter((x) => x.n > 0)

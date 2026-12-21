@@ -50,8 +50,8 @@ export function useClosestMatches(
   const loading = q.loading || (widen && there.settled === false && !there.failed);
 
   const cards = useMemo(
-    () => closestCards(cat, q.items, filters, exclude, nowMs, max),
-    [cat, q.items, filters, exclude, nowMs, max],
+    () => closestCards(cat, q.items, filters, exclude, nowMs, max, where.city ?? null),
+    [cat, q.items, filters, exclude, nowMs, max, where.city],
   );
   const pills = useMemo(
     () =>

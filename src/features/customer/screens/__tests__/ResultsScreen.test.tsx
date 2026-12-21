@@ -209,10 +209,13 @@ it('nothing matches: says so and shows what is closest, never a dead end', async
 // elsewhere, then Change search; a failure is "try again", never "nothing".
 describe('closest elsewhere', () => {
   const ABUJA: HotelItem = { ...hotel('h5', 'Garki Suites'), city: 'Garki', state: 'FCT' };
-  const answer = (items: HotelItem[], over: { failed?: boolean; refetch?: jest.Mock } = {}) => ({
+  const answer = (
+    items: HotelItem[],
+    over: { failed?: boolean; loading?: boolean; refetch?: jest.Mock } = {},
+  ) => ({
     items,
     totalCount: items.length,
-    loading: false,
+    loading: over.loading ?? false,
     failed: over.failed ?? false,
     error: over.failed === true ? { kind: 'network' as const } : null,
     retryAfterSec: null,
@@ -236,11 +239,21 @@ describe('closest elsewhere', () => {
       { enabled: true },
     );
     const near = within(screen.getByTestId('near-matches'));
-    expect(
-      near.getByRole('header', { name: 'Nothing in Lagos yet. Closest elsewhere' }),
-    ).toBeTruthy();
+    // Review round 1: the note says it; the heading stays short.
+    expect(near.getByText('No hotels in Lagos yet. Here’s what’s closest elsewhere.')).toBeTruthy();
+    expect(near.getByRole('header', { name: 'Closest elsewhere' })).toBeTruthy();
     expect(near.getByText('Garki Suites')).toBeTruthy();
     expect(near.getByText('Garki, FCT')).toBeTruthy();
+    expect(near.queryByRole('button', { name: 'Change search' })).toBeNull();
+  });
+
+  it('while the wider search loads: the rail skeleton, no pills, no Change search', async () => {
+    current = listings([]);
+    closestBy(answer([], { loading: true }));
+    await render(<ResultsScreen {...props()} />);
+    const near = within(screen.getByTestId('near-matches'));
+    expect(near.getByRole('header', { name: 'Closest elsewhere' })).toBeTruthy();
+    expect(near.getByLabelText('Loading')).toBeTruthy();
     expect(near.queryByRole('button', { name: 'Change search' })).toBeNull();
   });
 
@@ -327,6 +340,32 @@ describe('closest match', () => {
     expect(lastFilters()).toEqual({ sort: 'newest', breakfastIncluded: true });
   });
 
+  it('no Remove pills until the closest have loaded; the rail skeleton meanwhile', async () => {
+    current = listings([]);
+    mockRail.mockImplementation(() => ({
+      items: [],
+      totalCount: null,
+      loading: true,
+      failed: false,
+      error: null,
+      retryAfterSec: null,
+      refetch: jest.fn(),
+    }));
+    await render(<ResultsScreen {...props()} />);
+    await withBreakfastAndPool();
+    const near = within(screen.getByTestId('near-matches'));
+    expect(near.queryByRole('button', { name: /, filter$/ })).toBeNull();
+    expect(near.getByRole('header', { name: 'Closest matches' })).toBeTruthy();
+    expect(near.getByLabelText('Loading')).toBeTruthy();
+  });
+
+  it('a listing elsewhere in the state says "Not in {city}"', async () => {
+    current = listings([]);
+    railReturns([{ ...hotel('h7', 'Palm House'), unmet: ['city'] }], 1);
+    await render(<ResultsScreen {...props({ city: 'Ikeja' })} />);
+    expect(within(screen.getByTestId('near-matches')).getByText('Not in Ikeja')).toBeTruthy();
+  });
+
   it('an event day searched: the closest never imply the listing is free then', async () => {
     current = listings([]);
     mockRail.mockImplementation(() => ({
@@ -345,7 +384,7 @@ describe('closest match', () => {
     await fireEvent.press(sheet.getByRole('button', { name: 'Show results' }));
     const near = within(screen.getByTestId('near-matches'));
     expect(near.getByText('Check your dates on the listing')).toBeTruthy();
-    expect(near.getByText('Doesn’t have: Today')).toBeTruthy();
+    expect(near.getByText('Not on: Today')).toBeTruthy();
   });
 });
 

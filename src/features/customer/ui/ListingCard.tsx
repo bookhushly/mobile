@@ -194,7 +194,8 @@ function Details({ l }: { l: ListingCardModel }) {
       </View>
       {l.miss !== undefined ? (
         // Closest matches (web PR 270): what it lacks; an empty line keeps cards in line.
-        <Text variant="bodySm" tone="textSecondary" numberOfLines={1} testID="listing-miss">
+        // Two lines at most: "Not in Ikeja · Doesn’t have: Pool, Gym" may wrap.
+        <Text variant="bodySm" tone="textSecondary" numberOfLines={2} testID="listing-miss">
           {l.miss === '' ? ' ' : l.miss}
         </Text>
       ) : null}

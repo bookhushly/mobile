@@ -34,8 +34,10 @@ type Props = {
 export const CHECK_DATES = 'Check your dates on the listing';
 
 /** Why nothing matched, then (only once it's true) that the closest follow. */
-function noteFor(p: Props, filtered: boolean, found: boolean): string {
+function noteFor(p: Props, filtered: boolean, found: boolean, elsewhere: boolean): string {
   const kind = CATEGORY_LABEL[p.category].toLowerCase();
+  if (elsewhere && found && p.placeName !== null)
+    return `No ${kind} in ${p.placeName} yet. Here’s what’s closest elsewhere.`;
   const tail = found ? ' Here’s what’s closest.' : '';
   if (filtered)
     return p.placeName === null
@@ -58,34 +60,36 @@ export function NearMatches(p: Props) {
   const near = useClosestMatches(p.category, p.where, p.filters, p.exclude, p.nowMs, RAIL_MAX);
   // A short exact list sits above: only lead into the extras once there are some.
   if (p.mode === 'few' && !near.found) return null;
-  // The most-missed filters once the closest are in; until then (or with none) every filter, so
-  // there is always a way to widen the search.
-  const pills = near.found && near.pills.length > 0 ? near.pills : active;
+  // Review round 1: no pills until the closest have loaded. Then the most-missed filters, or
+  // (nothing close, or it failed) every filter, so there is always a way to widen the search.
+  const pills = near.loading ? [] : near.found && near.pills.length > 0 ? near.pills : active;
   const datesNote = p.filters.eventDate !== undefined;
-  const rail = near.found ? (
-    <Rail
-      title={
-        near.elsewhere
-          ? `Nothing in ${p.placeName ?? 'this place'} yet. Closest elsewhere`
-          : p.mode === 'none'
-            ? 'Closest matches'
-            : 'Close to what you asked'
-      }
-      emptyNote=""
-      items={near.cards.map((c) => c.card)}
-      loading={false}
-      failed={false}
-      error={null}
-      waiting={false}
-      onRetry={near.retry}
-      {...(datesNote ? { note: CHECK_DATES } : {})}
-      isSaved={p.isSaved}
-      savedReady={p.savedReady}
-      onOpen={p.onOpen}
-      onToggleSaved={p.onToggleSaved}
-      testID="near-closest"
-    />
-  ) : null;
+  const loadingRail = p.mode === 'none' && near.loading;
+  const rail =
+    near.found || loadingRail ? (
+      <Rail
+        title={
+          near.elsewhere
+            ? 'Closest elsewhere'
+            : p.mode === 'none'
+              ? 'Closest matches'
+              : 'Close to what you asked'
+        }
+        emptyNote=""
+        items={near.found ? near.cards.map((c) => c.card) : []}
+        loading={!near.found}
+        failed={false}
+        error={null}
+        waiting={false}
+        onRetry={near.retry}
+        {...(datesNote ? { note: CHECK_DATES } : {})}
+        isSaved={p.isSaved}
+        savedReady={p.savedReady}
+        onOpen={p.onOpen}
+        onToggleSaved={p.onToggleSaved}
+        testID="near-closest"
+      />
+    ) : null;
   return (
     <View style={{ gap: space.s5 }} testID="near-matches">
       {p.mode === 'none' ? (
@@ -102,7 +106,7 @@ export function NearMatches(p: Props) {
               No exact matches
             </Text>
             <Text variant="bodySm" tone="textSecondary">
-              {noteFor(p, active.length > 0, near.found)}
+              {noteFor(p, active.length > 0, near.found, near.elsewhere)}
             </Text>
           </View>
           {pills.length > 0 ? (

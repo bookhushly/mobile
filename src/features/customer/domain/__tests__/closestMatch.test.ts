@@ -85,10 +85,21 @@ describe('missKeys', () => {
     ).toEqual(['price']);
   });
 
-  it('skips keys it does not know (never shown raw), like city', () => {
-    expect(
-      missKeys('hotels', HOTEL_F, hotel('h1', { unmet: ['city', 'floor', 'something_new'] })),
-    ).toEqual([]);
+  it('skips keys it does not know (never shown raw)', () => {
+    expect(missKeys('hotels', HOTEL_F, hotel('h1', { unmet: ['floor', 'something_new'] }))).toEqual(
+      [],
+    );
+  });
+
+  // Review round 1: `city` is soft in closest mode; the card says it isn't there.
+  it('an unmet city leads, for every category', () => {
+    expect(missKeys('hotels', HOTEL_F, hotel('h1', { unmet: ['city', 'nihotour_only'] }))).toEqual([
+      'city',
+      'certified',
+    ]);
+    expect(missKeys('events', { sort: 'newest' }, event('e1', { unmet: ['city'] }))).toEqual([
+      'city',
+    ]);
   });
 
   it('names the amenities the listing lacks when its amenities are readable', () => {
@@ -144,6 +155,20 @@ describe('missLine', () => {
     expect(missLine('hotels', HOTEL_F, ['someAmenities'])).toBe('Doesn’t have: Some amenities');
     expect(missLine('hotels', HOTEL_F, [])).toBeNull();
   });
+
+  it('"Not in {city}" and "Not on: {day}" read as their own parts', () => {
+    expect(missLine('hotels', HOTEL_F, ['city'], 'Ikeja')).toBe('Not in Ikeja');
+    expect(missLine('hotels', HOTEL_F, ['city', 'certified'], 'Ikeja')).toBe(
+      'Not in Ikeja · Doesn’t have: NIHOTOUR certified',
+    );
+    const today: Filters = { sort: 'newest', eventDate: 'today', priceMax: 5000 };
+    expect(missLine('events', today, ['eventDate'])).toBe('Not on: Today');
+    expect(missLine('events', today, ['city', 'price', 'eventDate'], 'Ikeja')).toBe(
+      'Not in Ikeja · Not on: Today · Doesn’t have: Under ₦5,000',
+    );
+    // No city name to say: that part is left out.
+    expect(missLine('hotels', HOTEL_F, ['city'])).toBeNull();
+  });
 });
 
 describe('closestCards', () => {
@@ -164,10 +189,23 @@ describe('closestCards', () => {
     expect(cards[2]?.misses).toEqual(['price']);
   });
 
-  it('a card that misses nothing known still gets an (empty) line, so cards line up', () => {
+  it('the searched city reaches the card', () => {
     const cards = closestCards(
       'hotels',
       [hotel('h1', { unmet: ['city'] })],
+      HOTEL_F,
+      new Set(),
+      NOW,
+      10,
+      'Ikeja',
+    );
+    expect(cards[0]?.card.miss).toBe('Not in Ikeja');
+  });
+
+  it('a card that misses nothing known still gets an (empty) line, so cards line up', () => {
+    const cards = closestCards(
+      'hotels',
+      [hotel('h1', { unmet: ['something_new'] })],
       HOTEL_F,
       new Set(),
       NOW,
