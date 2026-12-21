@@ -137,6 +137,9 @@ export function applyOutcome(
         ],
       };
     case 'human':
+      // No conversation to wait on (the server named none): nothing to show it went anywhere.
+      if (conversationId === null)
+        return { ...t, items: setDelivery(t.items, key, 'failed', unreachable) };
       // A person took the chat meanwhile: the message was stored for them; no bubble from Nora.
       return {
         ...t,
@@ -161,14 +164,14 @@ export function applyOutcome(
 }
 
 /**
- * The messages route's answer to the message `key`, sent on `conversationId` (the fallback for a
- * missing route is the caller's). `changed`: the line under a message the chat moved away from.
+ * The messages route's answer to the message `key`, sent on `conversationId`. `gone` only once a
+ * read confirmed it. `changed`: the line under a message the chat moved away from.
  */
 export function applyPersonSend(
   t: NoraThread,
   key: string,
   conversationId: string,
-  o: Exclude<PersonSendOutcome, { kind: 'missingRoute' }>,
+  o: PersonSendOutcome,
   notes: { unreachable: string; changed: string },
 ): NoraThread {
   const here = t.conversationId === conversationId;

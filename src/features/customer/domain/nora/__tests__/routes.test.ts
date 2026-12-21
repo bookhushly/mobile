@@ -1,19 +1,5 @@
-import {
-  handoffOutcome,
-  isMissingRoute,
-  personSendOutcome,
-} from '@/features/customer/domain/nora/routes';
+import { handoffOutcome, personSendOutcome } from '@/features/customer/domain/nora/routes';
 import { err, ok } from '@/shared/lib/result';
-
-describe('isMissingRoute', () => {
-  it('a 404 without a JSON code is the route missing on the deployed web', () => {
-    expect(isMissingRoute({ kind: 'notFound' })).toBe(true);
-  });
-  it('the route’s own not_found is not', () => {
-    expect(isMissingRoute({ kind: 'notFound', code: 'not_found' })).toBe(false);
-    expect(isMissingRoute({ kind: 'network' })).toBe(false);
-  });
-});
 
 describe('handoffOutcome', () => {
   it('handed: waiting, or a person already has it (idempotent)', () => {
@@ -44,8 +30,8 @@ describe('handoffOutcome', () => {
     });
   });
 
-  it('a route-not-found 404 falls back', () => {
-    expect(handoffOutcome(err({ kind: 'notFound' }))).toEqual({ kind: 'missingRoute' });
+  it('a 404 without the route’s code is a failure, not a restart', () => {
+    expect(handoffOutcome(err({ kind: 'notFound' }))).toEqual({ kind: 'failed' });
   });
 
   it.each([
@@ -67,8 +53,8 @@ describe('personSendOutcome', () => {
     expect(personSendOutcome(ok({ id: 'm1' }))).toEqual({ kind: 'stored', id: 'm1' });
   });
 
-  it('a route-not-found 404 falls back', () => {
-    expect(personSendOutcome(err({ kind: 'notFound' }))).toEqual({ kind: 'missingRoute' });
+  it('a 404 without the route’s code is not sent, to try again', () => {
+    expect(personSendOutcome(err({ kind: 'notFound' }))).toEqual({ kind: 'failed' });
   });
 
   it('JSON 404: the conversation is gone', () => {

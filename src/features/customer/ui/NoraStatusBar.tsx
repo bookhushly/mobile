@@ -62,6 +62,7 @@ export function NoraStatusBar({
           variant="bodySm"
           tone="textSecondary"
           accessibilityLiveRegion="polite"
+          numberOfLines={2}
           testID="nora-status-line"
         >
           {line}

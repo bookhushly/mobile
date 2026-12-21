@@ -163,6 +163,7 @@ it('names the person helping when the server has their first name', async () => 
   withNora({ phase: 'human', assignedName: 'Ada' });
   await open();
   expect(screen.getByText('Ada from Bookhushly is helping you.')).toBeTruthy();
+  expect(screen.getByTestId('nora-status-line')).toHaveProp('numberOfLines', 2);
 });
 
 it('Nora switched off: a note, the support email, no Send; a person can still be asked', async () => {

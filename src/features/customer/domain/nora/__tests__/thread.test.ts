@@ -74,6 +74,13 @@ it('human: sent, no assistant bubble, waiting for the person', () => {
   expect(t.conversationId).toBe('c1');
 });
 
+it('human with no conversation at all is a failure, not waiting', () => {
+  const t = applyOutcome(start, 'l1', { kind: 'human', conversationId: null }, UNREACHABLE);
+  expect(t.status).toBeNull();
+  expect(t.conversationId).toBeNull();
+  expect(t.items[0]).toMatchObject({ delivery: 'failed', failNote: UNREACHABLE });
+});
+
 it('human keeps a person who already has it', () => {
   const t = applyOutcome(
     { ...start, conversationId: 'c1', status: 'active_human' },

@@ -21,12 +21,24 @@ export const handoffBody = z.object({ status: z.string() });
 // POST /api/support/conversations/{id}/messages → the stored row (§4); only its id is used.
 export const personMessageBody = z.object({ id: z.string() });
 
+/** The server caps it at 40 (a first name); capped here too, so a bad row can't flood the line. */
+export const AGENT_NAME_MAX = 40;
+const agentName = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((v) => {
+    if (v === undefined || v === null) return v;
+    const name = v.trim().slice(0, AGENT_NAME_MAX);
+    return name === '' ? null : name;
+  });
+
 // support_conversations / support_messages rows (baseline migration), own rows under RLS.
 // `assigned_name` and `client_id` come with migration 20261221140000 (on production since 2026-12-21).
 export const conversationRow = z.object({
   id: conversationId,
   status: z.enum(CONVERSATION_STATUSES),
-  assigned_name: z.string().nullable().optional(),
+  assigned_name: agentName,
 });
 export const messageRow = z.object({
   id: z.string(),

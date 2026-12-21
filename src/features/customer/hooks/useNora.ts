@@ -20,8 +20,6 @@ import {
   recoverFailed,
   sendOutcome,
   sendsVia,
-  setDelivery,
-  setServerId,
   userMessage,
   applyPersonSend,
   type ChatMessage,
@@ -62,6 +60,12 @@ const LIVE: NoraDeps = {
 };
 const PERSON_NOTES = { unreachable: SUPPORT_UNREACHABLE, changed: CHAT_CHANGED };
 
+/**
+ * The thread is still the one message `k` was sent from: it still shows `k`, on the conversation it
+ * was sent on (or a new one the route started from none). A late answer never lands elsewhere.
+ */
+const sentHere = (t: NoraThread, k: string, sentOn: string | null): boolean =>
+  t.items.some((it) => it.key === k) && (sentOn === null || t.conversationId === sentOn);
 const serverIds = (t: NoraThread): Set<string> =>
   new Set(
     t.items.flatMap((it) => (it.kind === 'message' && it.serverId !== null ? [it.serverId] : [])),
@@ -147,9 +151,15 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
   const phase = phaseOf(thread.status);
   const { refetch } = read;
 
-  // A notification tapped while the chat is already open on another conversation.
+  // A notification tapped while the chat is already open on another conversation. Never in the
+  // middle of a send or handoff (that would drop the message on screen): queued until it ends.
+  const pendingOpen = useRef<string | null>(null);
   useEffect(() => {
     if (open === null || current().conversationId === open) return;
+    if (inFlight.current) {
+      pendingOpen.current = open;
+      return;
+    }
     switchTo(open);
     void refetch();
     // Only a new `open` switches; `current`/`switchTo` read the cache, `key` is rebuilt per render.
@@ -169,7 +179,12 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
         mine((t) => ({ ...t, items: addServerRows(t.items, [m]) }));
       },
       onStatus: (s, assignedName) => {
-        mine((t) => ({ ...t, status: s, assignedName: assignedName ?? t.assignedName }));
+        // `undefined`: the payload didn't say; `null`: nobody named any more.
+        mine((t) => ({
+          ...t,
+          status: s,
+          assignedName: assignedName === undefined ? t.assignedName : assignedName,
+        }));
       },
       onConnected: (up) => {
         setLive(up ? 'up' : 'down');
@@ -208,25 +223,21 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
   }
 
   /**
-   * A message to the person who has the chat, through the messages route with its `client_id`.
-   * On a web without the route, the direct insert as before (see `noraDb`).
+   * The route said the conversation is closed or not this user's: only a read of it by id that
+   * agrees (resolved, or nothing found) closes it; a failed read does not.
    */
+  async function confirmedClosed(id: string): Promise<boolean> {
+    const r = await deps.db.thread(userId, id);
+    return r.ok && (r.value.conversationId === null || r.value.status === 'resolved');
+  }
+
+  /** A message to the person who has the chat, through the messages route with its `client_id`. */
   async function toPerson(id: string, k: string, text: string): Promise<void> {
     const clientId = find(current(), k)?.clientId ?? deps.newClientId();
-    const o = personSendOutcome(
-      await deps.toPerson(api, id, { content: text, client_id: clientId }),
-    );
-    if (o.kind !== 'missingRoute') {
-      update((n) => applyPersonSend(n, k, id, o, PERSON_NOTES));
-      return;
-    }
-    const r = await deps.db.insertUserMessage(id, text);
-    update((n) => ({
-      ...n,
-      items: r.ok
-        ? setServerId(setDelivery(n.items, k, 'sent'), k, r.value)
-        : setDelivery(n.items, k, 'failed', SUPPORT_UNREACHABLE),
-    }));
+    let o = personSendOutcome(await deps.toPerson(api, id, { content: text, client_id: clientId }));
+    if (o.kind === 'gone' && !(await confirmedClosed(id))) o = { kind: 'failed' };
+    const answer = o;
+    update((n) => (sentHere(n, k, id) ? applyPersonSend(n, k, id, answer, PERSON_NOTES) : n));
   }
 
   /** Sends the message `k` (already on screen as sending). Never retried on its own. */
@@ -237,8 +248,9 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
       return;
     }
     const before = serverIds(t);
+    const sentOn = t.conversationId;
     const o = await ask(t, k, text);
-    update((n) => applyOutcome(n, k, o, NORA_UNREACHABLE));
+    update((n) => (sentHere(n, k, sentOn) ? applyOutcome(n, k, o, NORA_UNREACHABLE) : n));
     if (o.kind === 'failed' || o.kind === 'unreachable') await recover(k, before);
     // A person took the chat meanwhile: read where it stands now (waiting, or who has it).
     if (o.kind === 'human') void refetch();
@@ -268,6 +280,13 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
     } finally {
       inFlight.current = false;
       setBusy(false);
+      // A notification tapped meanwhile: now it can switch.
+      const next = pendingOpen.current;
+      pendingOpen.current = null;
+      if (next !== null && current().conversationId !== next) {
+        switchTo(next);
+        void refetch();
+      }
     }
   }
 
@@ -328,14 +347,8 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
       case 'handed':
         status = o.status === 'active_human' ? 'active_human' : 'pending_human';
         break;
-      case 'missingRoute': {
-        // A web without the route: the direct update as before (see `noraDb`).
-        const r = await deps.db.handOff(id);
-        if (!r.ok) return 'failed';
-        status = 'pending_human';
-        break;
-      }
       case 'restart':
+        if (!(await confirmedClosed(id))) return 'failed';
         update((t) => (t.conversationId === id ? { ...t, status: 'resolved' } : t));
         return 'restart';
       case 'failed':

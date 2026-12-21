@@ -45,21 +45,13 @@ async function setup(
   const thread = jest.fn<ReturnType<NoraDb['thread']>, Parameters<NoraDb['thread']>>(() =>
     Promise.resolve(firstReads.shift() ?? opts.thread ?? ok(EMPTY)),
   );
-  const handOff = jest.fn<ReturnType<NoraDb['handOff']>, Parameters<NoraDb['handOff']>>(() =>
-    Promise.resolve(ok(undefined)),
-  );
-  const insert = jest.fn<
-    ReturnType<NoraDb['insertUserMessage']>,
-    Parameters<NoraDb['insertUserMessage']>
-  >(() => Promise.resolve(ok('m-ins')));
-  const db: NoraDb = { thread, handOff, insertUserMessage: insert };
-  // The support routes (web PR 287). By default a web without them (route-not-found 404), as
-  // deployed today, so the direct writes are used; tests of the routes answer for them.
-  const routeHandOff = jest.fn<ReturnType<NoraDeps['handOff']>, Parameters<NoraDeps['handOff']>>(
-    () => Promise.resolve(err({ kind: 'notFound' })),
+  const db: NoraDb = { thread };
+  // The support routes (web PR 287): handed off, and stored, unless a test answers otherwise.
+  const handOff = jest.fn<ReturnType<NoraDeps['handOff']>, Parameters<NoraDeps['handOff']>>(() =>
+    Promise.resolve(ok({ status: 'pending_human' })),
   );
   const toPerson = jest.fn<ReturnType<NoraDeps['toPerson']>, Parameters<NoraDeps['toPerson']>>(() =>
-    Promise.resolve(err({ kind: 'notFound' })),
+    Promise.resolve(ok({ id: 'm-route' })),
   );
   let n = 0;
   let cid = 0;
@@ -85,19 +77,18 @@ async function setup(
     sessionId: () => Promise.resolve('s1'),
     newKey: () => `k${String(++n)}`,
     newClientId: () => `cid${String(++cid)}`,
-    handOff: routeHandOff,
+    handOff,
     toPerson,
   };
   const qc = makeQueryClient();
-  const view = await renderHook(() => useNora('u1', deps, opts.open ?? null), {
+  const view = await renderHook((p: { open: string | null }) => useNora('u1', deps, p.open), {
     wrapper: wrapper(qc),
+    initialProps: { open: opts.open ?? null },
   });
   return {
     ...view,
     thread,
     handOff,
-    insert,
-    routeHandOff,
     toPerson,
     sent,
     subscribed,
@@ -228,14 +219,14 @@ it('talk to a person with no conversation: creates one through Nora, then hands 
     expect(result.current.phase).toBe('waiting');
   });
   expect(sent[0]?.messages).toEqual([{ role: 'user', content: HANDOFF_MESSAGE }]);
-  expect(handOff).toHaveBeenCalledWith('c1');
+  expect(handOff).toHaveBeenCalledWith(expect.anything(), 'c1');
 });
 
-it('a handoff that changed nothing says so', async () => {
+it('a 404 without the route’s code is a failed handoff, never a direct write', async () => {
   const { result, handOff } = await setup({
     thread: ok({ conversationId: 'c1', status: 'bot', rows: [] }),
   });
-  handOff.mockResolvedValueOnce(err({ kind: 'forbidden' }));
+  handOff.mockResolvedValueOnce(err({ kind: 'notFound' }));
   await waitFor(() => {
     expect(result.current.thread.conversationId).toBe('c1');
   });
@@ -249,7 +240,7 @@ it('a handoff that changed nothing says so', async () => {
 });
 
 it('with a person, messages go straight into the conversation, never to Nora', async () => {
-  const { result, sent, insert } = await setup({
+  const { result, sent, toPerson } = await setup({
     thread: ok({ conversationId: 'c1', status: 'pending_human', rows: [] }),
   });
   await waitFor(() => {
@@ -262,15 +253,18 @@ it('with a person, messages go straight into the conversation, never to Nora', a
     expect(result.current.busy).toBe(false);
   });
   expect(sent).toHaveLength(0);
-  expect(insert).toHaveBeenCalledWith('c1', 'Are you there?');
-  expect(result.current.thread.items[0]).toMatchObject({ delivery: 'sent', serverId: 'm-ins' });
+  expect(toPerson).toHaveBeenCalledWith(expect.anything(), 'c1', {
+    content: 'Are you there?',
+    client_id: 'cid1',
+  });
+  expect(result.current.thread.items[0]).toMatchObject({ delivery: 'sent', serverId: 'm-route' });
 });
 
 it('a failed direct message is marked not sent', async () => {
-  const { result, insert } = await setup({
+  const { result, toPerson } = await setup({
     thread: ok({ conversationId: 'c1', status: 'active_human', rows: [] }),
   });
-  insert.mockResolvedValueOnce(err({ kind: 'network' }));
+  toPerson.mockResolvedValueOnce(err({ kind: 'network' }));
   await waitFor(() => {
     expect(result.current.phase).toBe('human');
   });
@@ -426,7 +420,7 @@ describe('no duplicate after a failed send', () => {
     await waitFor(() => {
       expect(result.current.phase).toBe('waiting');
     });
-    expect(handOff).toHaveBeenCalledWith(C);
+    expect(handOff).toHaveBeenCalledWith(expect.anything(), C);
     expect(result.current.thread.items[0]).toMatchObject({ delivery: 'sent', serverId: 's1' });
   });
 
@@ -660,11 +654,11 @@ describe('polling while a person has the chat', () => {
 });
 
 describe('the support routes (web PR 287)', () => {
-  it('handoff goes through the route, not the direct update', async () => {
-    const { result, routeHandOff, handOff } = await setup({
+  it('handoff goes through the route', async () => {
+    const { result, handOff } = await setup({
       thread: ok({ conversationId: C, status: 'bot', rows: [] }),
     });
-    routeHandOff.mockResolvedValueOnce(ok({ status: 'pending_human' }));
+    handOff.mockResolvedValueOnce(ok({ status: 'pending_human' }));
     await waitFor(() => {
       expect(result.current.thread.conversationId).toBe(C);
     });
@@ -674,15 +668,14 @@ describe('the support routes (web PR 287)', () => {
     await waitFor(() => {
       expect(result.current.phase).toBe('waiting');
     });
-    expect(routeHandOff).toHaveBeenCalledWith(expect.anything(), C);
-    expect(handOff).not.toHaveBeenCalled();
+    expect(handOff).toHaveBeenCalledWith(expect.anything(), C);
   });
 
   it('a person already has it: the handoff answers their status', async () => {
-    const { result, routeHandOff } = await setup({
+    const { result, handOff } = await setup({
       thread: ok({ conversationId: C, status: 'bot', rows: [] }),
     });
-    routeHandOff.mockResolvedValueOnce(ok({ status: 'active_human' }));
+    handOff.mockResolvedValueOnce(ok({ status: 'active_human' }));
     await waitFor(() => {
       expect(result.current.thread.conversationId).toBe(C);
     });
@@ -694,12 +687,16 @@ describe('the support routes (web PR 287)', () => {
     });
   });
 
-  it('409 resolved: a new conversation through Nora, then the handoff once more', async () => {
-    const { result, routeHandOff, sent } = await setup({
-      thread: ok({ conversationId: C, status: 'bot', rows: [] }),
+  it('409 resolved, confirmed by a read: a new conversation through Nora, then one more handoff', async () => {
+    const { result, handOff, sent, thread } = await setup({
+      // The first read, then the read that confirms it closed.
+      threads: [
+        ok({ conversationId: C, status: 'bot', rows: [] }),
+        ok({ conversationId: C, status: 'resolved', rows: [] }),
+      ],
       replies: [ok({ reply: 'Hello', conversationId: 'c2' })],
     });
-    routeHandOff
+    handOff
       .mockResolvedValueOnce(
         err({ kind: 'conflict', code: 'wrong_status', body: { status: 'resolved' } }),
       )
@@ -717,7 +714,8 @@ describe('the support routes (web PR 287)', () => {
       conversationId: null,
       messages: [{ role: 'user', content: HANDOFF_MESSAGE }],
     });
-    expect(routeHandOff.mock.calls.map((c) => c[1])).toEqual([C, 'c2']);
+    expect(handOff.mock.calls.map((c) => c[1])).toEqual([C, 'c2']);
+    expect(thread).toHaveBeenCalledWith('u1', C);
     expect(result.current.thread.conversationId).toBe('c2');
     expect(result.current.handoffFailed).toBe(false);
   });
@@ -727,10 +725,10 @@ describe('the support routes (web PR 287)', () => {
     ['unavailable', { kind: 'unavailable', status: 503 } as const],
     ['signed out', { kind: 'auth' } as const],
   ])('a %s handoff is "couldn’t reach support", never a refusal', async (_n, e) => {
-    const { result, routeHandOff, handOff } = await setup({
+    const { result, handOff } = await setup({
       thread: ok({ conversationId: C, status: 'bot', rows: [] }),
     });
-    routeHandOff.mockResolvedValueOnce(err(e));
+    handOff.mockResolvedValueOnce(err(e));
     await waitFor(() => {
       expect(result.current.thread.conversationId).toBe(C);
     });
@@ -741,11 +739,10 @@ describe('the support routes (web PR 287)', () => {
       expect(result.current.handoffFailed).toBe(true);
     });
     expect(result.current.phase).toBe('bot');
-    expect(handOff).not.toHaveBeenCalled();
   });
 
   it('a message to a person goes through the route with a client_id, kept on retry', async () => {
-    const { result, toPerson, insert } = await setup({
+    const { result, toPerson } = await setup({
       thread: ok({ conversationId: C, status: 'active_human', rows: [] }),
     });
     toPerson
@@ -770,7 +767,6 @@ describe('the support routes (web PR 287)', () => {
       [C, { content: 'Hello?', client_id: 'cid1' }],
       [C, { content: 'Hello?', client_id: 'cid1' }],
     ]);
-    expect(insert).not.toHaveBeenCalled();
     expect(result.current.thread.items[0]).toMatchObject({
       delivery: 'sent',
       serverId: 'm-route',
@@ -895,6 +891,81 @@ describe('the support routes (web PR 287)', () => {
   });
 });
 
+describe('round 1: the route’s word is checked before closing', () => {
+  it('a handoff 404 not_found the read doesn’t confirm is a failure, the chat stays open', async () => {
+    const { result, handOff, sent } = await setup({
+      thread: ok({ conversationId: C, status: 'bot', rows: [] }),
+    });
+    handOff.mockResolvedValueOnce(err({ kind: 'notFound', code: 'not_found' }));
+    await waitFor(() => {
+      expect(result.current.thread.conversationId).toBe(C);
+    });
+    await act(() => {
+      result.current.handOff();
+    });
+    await waitFor(() => {
+      expect(result.current.handoffFailed).toBe(true);
+    });
+    expect(result.current.phase).toBe('bot');
+    expect(result.current.thread.conversationId).toBe(C);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('a message 404 not_found: closed only when the read finds nothing', async () => {
+    const { result, toPerson } = await setup({
+      threads: [ok({ conversationId: C, status: 'active_human', rows: [] }), ok(EMPTY)],
+    });
+    toPerson.mockResolvedValueOnce(err({ kind: 'notFound', code: 'not_found' }));
+    await waitFor(() => {
+      expect(result.current.phase).toBe('human');
+    });
+    await act(() => {
+      result.current.send('Hello?');
+    });
+    await idle(result);
+    expect(result.current.phase).toBe('closed');
+    expect(result.current.thread.items[0]).toMatchObject({ delivery: 'failed' });
+  });
+
+  it('a message 404 not_found the read contradicts: Not sent, to try again', async () => {
+    const { result, toPerson } = await setup({
+      thread: ok({ conversationId: C, status: 'active_human', rows: [] }),
+    });
+    toPerson.mockResolvedValueOnce(err({ kind: 'notFound', code: 'not_found' }));
+    await waitFor(() => {
+      expect(result.current.phase).toBe('human');
+    });
+    await act(() => {
+      result.current.send('Hello?');
+    });
+    await idle(result);
+    expect(result.current.phase).toBe('human');
+    expect(result.current.thread.items[0]).toMatchObject({
+      delivery: 'failed',
+      failNote: SUPPORT_UNREACHABLE,
+    });
+  });
+
+  it('a Realtime null clears the agent’s name', async () => {
+    const { result, live } = await setup({
+      thread: ok({ conversationId: C, status: 'active_human', rows: [], assignedName: 'Ada' }),
+    });
+    await waitFor(() => {
+      expect(result.current.assignedName).toBe('Ada');
+    });
+    await act(() => {
+      live()?.onStatus('active_human');
+    });
+    expect(result.current.assignedName).toBe('Ada');
+    await act(() => {
+      live()?.onStatus('pending_human', null);
+    });
+    await waitFor(() => {
+      expect(result.current.assignedName).toBeNull();
+    });
+  });
+});
+
 describe('opening a conversation from a notification', () => {
   it('reads that conversation, not the newest', async () => {
     const { result, thread } = await setup({
@@ -918,5 +989,37 @@ describe('opening a conversation from a notification', () => {
       expect(result.current.thread.conversationId).toBe(C);
     });
     expect(thread.mock.calls.map((c) => c[1])).toEqual(['c7', null]);
+  });
+});
+
+describe('a notification tapped during a send', () => {
+  it('waits for the send to end, then switches; the answer lands where it was sent', async () => {
+    const { result, rerender, release, thread } = await setup({
+      thread: ok({ conversationId: C, status: 'bot', rows: [] }),
+      hold: true,
+    });
+    await waitFor(() => {
+      expect(result.current.thread.conversationId).toBe(C);
+    });
+    await act(() => {
+      result.current.send('Hi');
+    });
+    thread.mockResolvedValue(ok({ conversationId: 'c7', status: 'active_human', rows: [] }));
+    await rerender({ open: 'c7' });
+    // Not switched mid-send: the message is still on screen.
+    expect(result.current.thread.conversationId).toBe(C);
+    expect(messages(result)).toEqual([['user', 'Hi', 'sending']]);
+    await act(() => {
+      release(ok({ reply: 'Hello', conversationId: C }));
+    });
+    await idle(result);
+    await waitFor(() => {
+      expect(result.current.thread.conversationId).toBe('c7');
+    });
+    await waitFor(() => {
+      expect(result.current.phase).toBe('human');
+    });
+    expect(result.current.thread.items).toEqual([]);
+    expect(thread).toHaveBeenLastCalledWith('u1', 'c7');
   });
 });
