@@ -38,6 +38,7 @@ function fromCode(b: ChatReply, conversationId: string | null): SendOutcome | nu
     case 'bad_request':
     case 'server_error':
       return b.reply === null ? null : { kind: 'failed', reply: b.reply, conversationId };
+    case undefined:
     default:
       return null;
   }

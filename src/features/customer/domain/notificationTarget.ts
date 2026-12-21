@@ -1,10 +1,17 @@
 import type { BookingKind, MyBooking } from '@/features/customer/domain/myBookings';
-import { isUuid, SHARE_RECEIVED } from '@/shared/push/pushTarget';
+import {
+  isUuid,
+  SHARE_RECEIVED,
+  SUPPORT_REPLY,
+  supportConversation,
+} from '@/shared/push/pushTarget';
 import type { NotificationRow } from '@/features/customer/schemas/notifications';
 
 export type NotificationTarget =
   | { kind: 'booking'; bookingKind: BookingKind; id: string }
   | { kind: 'ticketShare'; shareId: string }
+  /** A support reply: the Nora chat on that conversation (`null`: the newest open one). */
+  | { kind: 'support'; conversationId: string | null }
   | { kind: 'tab'; tab: 'bookings' | 'account' }
   | null;
 
@@ -45,6 +52,8 @@ export function notificationTarget(
     const shareId = notificationShareId(n);
     return shareId === null ? null : { kind: 'ticketShare', shareId };
   }
+  if (n.type === SUPPORT_REPLY)
+    return { kind: 'support', conversationId: supportConversation(n.data) };
   const id = bookingIdOf(n.data);
   const hit = id === null ? undefined : myBookings.find((b) => b.id === id);
   if (hit !== undefined) return { kind: 'booking', bookingKind: hit.kind, id: hit.id };

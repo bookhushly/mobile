@@ -78,6 +78,7 @@ async function open() {
     onOpenBooking: jest.fn(),
     onOpenTab: jest.fn(),
     onOpenShare: jest.fn(),
+    onOpenSupport: jest.fn(),
   };
   await render(
     <QueryClientProvider client={qc}>
@@ -171,6 +172,22 @@ it('a read one with an account link opens the tab without writing', async () => 
   await fireEvent.press(await screen.findByRole('button', { name: /^Payment received/ }));
   expect(db.markRead).not.toHaveBeenCalled();
   expect(h.onOpenTab).toHaveBeenCalledWith('account');
+});
+
+it('a support reply opens the Nora chat on its conversation', async () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  show([
+    note('reply', {
+      type: 'support_reply',
+      title: 'Ada from Bookhushly support',
+      data: { conversation_id: id },
+      link: `/help?support=${id}`,
+    }),
+  ]);
+  const h = await open();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Unread, Ada from/ }));
+  expect(h.onOpenSupport).toHaveBeenCalledWith(id);
+  expect(h.onOpenTab).not.toHaveBeenCalled();
 });
 
 it('one with no target is only marked read', async () => {

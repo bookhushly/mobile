@@ -96,17 +96,19 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
   const update = (f: (t: NoraThread) => NoraThread) => {
     qc.setQueryData<NoraThread>(key, (t) => f(t ?? EMPTY_THREAD));
   };
-  // A conversation named by a notification (`open`), until its first read: if that read finds it
-  // isn't this user's (or is gone), the newest open conversation is shown instead.
-  const opened = useRef<string | null>(null);
+  // A conversation named by a notification (`open`), switched to before the first read so the
+  // screen never flashes another one. Kept until that read: if it finds the conversation isn't
+  // this user's (or is gone), the newest open conversation is shown instead.
+  const [openedFirst] = useState(() => {
+    if (open === null || current().conversationId === open) return null;
+    qc.setQueryData<NoraThread>(key, { ...EMPTY_THREAD, conversationId: open });
+    return open;
+  });
+  const opened = useRef<string | null>(openedFirst);
   const switchTo = (id: string) => {
     opened.current = id;
     qc.setQueryData<NoraThread>(key, { ...EMPTY_THREAD, conversationId: id });
   };
-  // Before the first read, so the screen never flashes the other conversation.
-  useState(() => {
-    if (open !== null && current().conversationId !== open) switchTo(open);
-  });
 
   // The thread itself: never fetched, only written by the updaters below.
   const threadQ = useQuery({

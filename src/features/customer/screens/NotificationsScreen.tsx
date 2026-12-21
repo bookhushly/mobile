@@ -42,6 +42,8 @@ type Props = {
   onOpenTab: (tab: 'bookings' | 'account') => void;
   /** A friend's ticket request: Bookings, on that request. */
   onOpenShare: (shareId: string) => void;
+  /** A support reply: the Nora chat, on that conversation when it names one. */
+  onOpenSupport: (conversationId: string | null) => void;
 };
 
 // Spec C13; Mobbin §5.
@@ -51,6 +53,7 @@ export function NotificationsScreen({
   onOpenBooking,
   onOpenTab,
   onOpenShare,
+  onOpenSupport,
 }: Props) {
   const notes = useNotifications(userId);
   const my = useMyBookings(userId);
@@ -105,6 +108,7 @@ export function NotificationsScreen({
     if (target === null) return;
     if (target.kind === 'booking') onOpenBooking(target.bookingKind, target.id);
     else if (target.kind === 'ticketShare') onOpenShare(target.shareId);
+    else if (target.kind === 'support') onOpenSupport(target.conversationId);
     else onOpenTab(target.tab);
   };
   const markAll = () => {

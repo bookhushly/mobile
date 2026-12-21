@@ -79,6 +79,13 @@ function openPush(t: NonNullable<PushTarget>): void {
     case 'ticketShare':
       router.navigate({ pathname: '/bookings', params: { share: t.shareId } });
       return;
+    case 'support':
+      router.push(
+        t.conversationId === null
+          ? '/help/chat'
+          : { pathname: '/help/chat', params: { conversation: t.conversationId } },
+      );
+      return;
     case 'vendorRequest':
       router.push({ pathname: '/vendor/request/[id]', params: { id: t.id } });
       return;
