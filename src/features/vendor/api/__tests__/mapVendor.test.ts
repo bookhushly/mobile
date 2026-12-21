@@ -329,6 +329,20 @@ describe('payoutAccountFrom (GET /api/wallet/bank-accounts, web #274)', () => {
     expect(payoutAccountFrom(null)).toEqual({ state: 'unknown' });
   });
 
+  it('web #282 masked rows: account_last4, no full number', () => {
+    const masked = { id: 'ba1', bank_name: 'GTBank', account_last4: '9876', is_default: true };
+    expect(payoutAccountFrom([masked])).toEqual({ state: 'set', bankName: 'GTBank', last4: '9876' });
+  });
+
+  it('a masked row with too few digits shows the bank alone, still “set”', () => {
+    const short = { id: 'ba1', bank_name: 'GTBank', account_last4: null, is_default: true };
+    expect(payoutAccountFrom([short])).toEqual({ state: 'set', bankName: 'GTBank', last4: null });
+  });
+
+  it('a row with neither field is dropped', () => {
+    expect(payoutAccountFrom([{ bank_name: 'GTBank', is_default: true }])).toEqual({ state: 'none' });
+  });
+
   it('one odd row is dropped, not the whole list', () => {
     expect(
       payoutAccountFrom([{ is_default: true, bank_name: 7 }, row({ account_number: '12' }), row()]),
