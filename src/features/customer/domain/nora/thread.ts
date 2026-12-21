@@ -1,0 +1,126 @@
+import { addReply, addServerRows, setDelivery, type ChatItem, type ServerMessage } from './chat';
+import { nextConversationId, type SendOutcome } from './reply';
+import type { ConversationStatus } from './status';
+
+/** Everything the chat screen shows, kept in memory only (TanStack Query's cache). */
+export type NoraThread = {
+  conversationId: string | null;
+  status: ConversationStatus | null;
+  items: readonly ChatItem[];
+  /** The route's hourly limit was reached: no more messages to Nora on this screen. */
+  limited: boolean;
+};
+
+export const EMPTY_THREAD: NoraThread = {
+  conversationId: null,
+  status: null,
+  items: [],
+  limited: false,
+};
+
+/** A resolved conversation ends the thread: the next message starts a new one. */
+export function freshIfClosed(t: NoraThread): NoraThread {
+  return t.status === 'resolved' ? EMPTY_THREAD : t;
+}
+
+/** A server read of one conversation (or of none). */
+export type ThreadSnapshot = {
+  conversationId: string | null;
+  status: ConversationStatus | null;
+  rows: readonly ServerMessage[];
+};
+
+/**
+ * A server read folded into the thread on screen. `asked` is the conversation the read was for: if
+ * another one started meanwhile, the read is stale and the thread stays as it is.
+ */
+export function foldThread(t: NoraThread, asked: string | null, s: ThreadSnapshot): NoraThread {
+  if (t.conversationId !== asked) return t;
+  return {
+    ...t,
+    conversationId: s.conversationId ?? t.conversationId,
+    status: s.status ?? t.status,
+    items: addServerRows(t.items, s.rows),
+  };
+}
+
+/**
+ * After a send that failed on our side: the server may have stored the message anyway. A user
+ * row with the same text that wasn't there before sending (`before`: server ids already shown)
+ * is taken as this message, now sent; then the rows (a reply that came back) are folded in.
+ */
+export function recoverFailed(
+  t: NoraThread,
+  key: string,
+  before: ReadonlySet<string>,
+  rows: readonly ServerMessage[],
+): NoraThread {
+  const shown = new Set(
+    t.items.flatMap((it) => (it.kind === 'message' && it.serverId !== null ? [it.serverId] : [])),
+  );
+  const items = t.items.map((it) => {
+    if (it.kind !== 'message' || it.key !== key || it.delivery !== 'failed') return it;
+    const copy = rows.find(
+      (r) =>
+        r.role === 'user' &&
+        !before.has(r.id) &&
+        !shown.has(r.id) &&
+        r.content.trim() === it.content.trim(),
+    );
+    return copy === undefined
+      ? it
+      : { ...it, serverId: copy.id, delivery: 'sent' as const, failNote: null };
+  });
+  return { ...t, items: addServerRows(items, rows) };
+}
+
+/** The message `key` was stored by the server (it has a server id), whatever the answer. */
+function stored(t: NoraThread, key: string): boolean {
+  return t.items.some((it) => it.kind === 'message' && it.key === key && it.serverId !== null);
+}
+
+/** The route's answer to the message `key`, applied to the thread. */
+export function applyOutcome(
+  t: NoraThread,
+  key: string,
+  o: SendOutcome,
+  unreachable: string,
+): NoraThread {
+  const conversationId = nextConversationId(t.conversationId, o);
+  const status = t.status ?? (conversationId === null ? null : 'bot');
+  // A refetch during the send already found it on the server: never a "Not sent" duplicate. The
+  // reason stays as a quiet line; the composer is the way to ask again.
+  if ((o.kind === 'failed' || o.kind === 'unreachable') && stored(t, key)) {
+    return {
+      ...t,
+      conversationId,
+      status,
+      items: [
+        ...setDelivery(t.items, key, 'sent'),
+        { kind: 'notice', key: `${key}:failed`, text: o.kind === 'failed' ? o.reply : unreachable },
+      ],
+    };
+  }
+  switch (o.kind) {
+    case 'answered':
+      return {
+        ...t,
+        conversationId,
+        status,
+        items: addReply(setDelivery(t.items, key, 'sent'), key, o.reply),
+      };
+    case 'limit':
+      return {
+        ...t,
+        limited: true,
+        items: [
+          ...setDelivery(t.items, key, 'failed'),
+          { kind: 'notice', key: `${key}:limit`, text: o.reply },
+        ],
+      };
+    case 'failed':
+      return { ...t, conversationId, status, items: setDelivery(t.items, key, 'failed', o.reply) };
+    case 'unreachable':
+      return { ...t, items: setDelivery(t.items, key, 'failed', unreachable) };
+  }
+}

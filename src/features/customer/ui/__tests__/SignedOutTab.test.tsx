@@ -26,7 +26,7 @@ it('saved and account show their own heading', async () => {
 it('account shows its heading, help and legal links, and no delete or sign out', async () => {
   await render(<SignedOutTab tab="account" onSignIn={noop} onCreateAccount={noop} />);
   expect(screen.getByText('Your account lives here')).toBeTruthy();
-  expect(screen.getByText('Help')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Help centre, opens bookhushly.com' })).toBeTruthy();
   expect(screen.getByText('Terms')).toBeTruthy();
   expect(screen.getByText('Privacy')).toBeTruthy();
   expect(screen.queryByText('Delete account')).toBeNull();
@@ -59,4 +59,18 @@ it('opens with the tab’s page title as the header, as Explore does', async () 
 it('keeps 12 pt between the buttons', async () => {
   await render(<SignedOutTab tab="saved" onSignIn={noop} onCreateAccount={noop} />);
   expect(screen.getByTestId('signed-out-actions')).toHaveStyle({ gap: 12 });
+});
+
+it('account: Chat with Nora asks to sign in first', async () => {
+  const onChatWithNora = jest.fn();
+  await render(
+    <SignedOutTab
+      tab="account"
+      onSignIn={noop}
+      onCreateAccount={noop}
+      onChatWithNora={onChatWithNora}
+    />,
+  );
+  await fireEvent.press(screen.getByText('Chat with Nora'));
+  expect(onChatWithNora).toHaveBeenCalledTimes(1);
 });

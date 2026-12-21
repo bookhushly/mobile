@@ -40,7 +40,7 @@ function withProfile(p: ProfileRow | null, over: Partial<ReturnType<typeof usePr
 }
 
 async function open(over: { modeSwitcher?: React.ReactNode } = {}) {
-  const h = { onSignOut: jest.fn(), onPrivacy: jest.fn() };
+  const h = { onSignOut: jest.fn(), onPrivacy: jest.fn(), onChatWithNora: jest.fn() };
   await render(<AccountScreen userId="u1" email="ada@example.com" {...h} {...over} />);
   return h;
 }
@@ -82,7 +82,7 @@ it('shows the header, each detail, help links and the version', async () => {
   expect(screen.getByRole('button', { name: 'Address, 12 Marina Road, edit' })).toBeTruthy();
   expect(screen.getByText('Version 1.2.3')).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Help, opens bookhushly.com' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Help centre, opens bookhushly.com' }));
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/help');
   await fireEvent.press(screen.getByRole('button', { name: 'Terms, opens bookhushly.com' }));
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/terms');
@@ -257,4 +257,12 @@ it('the picture opens a sheet of people; the pick is shown and kept', async () =
   await fireEvent.press(screen.getByRole('radio', { name: 'Light skin tone' }));
   expect(screen.getByRole('radio', { name: 'Light skin tone' })).toBeChecked();
   expect(screen.getByRole('radio', { name: 'Woman in a hijab' })).toBeChecked();
+});
+
+it('Help: Chat with Nora opens the chat', async () => {
+  withProfile(full);
+  const h = await open();
+  expect(screen.getByRole('header', { name: 'Help' })).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('account-chat-with-nora'));
+  expect(h.onChatWithNora).toHaveBeenCalledTimes(1);
 });

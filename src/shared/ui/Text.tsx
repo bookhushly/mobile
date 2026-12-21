@@ -19,6 +19,8 @@ type Props = {
   selectable?: boolean;
   /** How many lines the text laid out in (a layout that changes when a label wraps). */
   onLines?: (lines: number) => void;
+  /** A link inside a line of text (nested in another Text); a standalone link is a TextLink. */
+  onPress?: () => void;
   style?: StyleProp<TextStyle>;
   children: ReactNode;
 };
@@ -35,6 +37,7 @@ export function Text({
   maxScale,
   selectable,
   onLines,
+  onPress,
   style,
   children,
 }: Props) {
@@ -46,6 +49,7 @@ export function Text({
       accessibilityLiveRegion={accessibilityLiveRegion}
       numberOfLines={numberOfLines}
       selectable={selectable}
+      onPress={onPress}
       onTextLayout={
         onLines === undefined
           ? undefined

@@ -1,6 +1,15 @@
-import { ExternalLink, Heart, Ticket, UserRound, type LucideIcon } from 'lucide-react-native';
+import {
+  ChevronRight,
+  ExternalLink,
+  Heart,
+  MessageCircle,
+  Ticket,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react-native';
 
 import { openWeb } from '@/features/customer/ui/links';
+import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { HELP_URL, PRIVACY_URL, TERMS_URL } from '@/shared/config/store';
 import {
   Button,
@@ -19,6 +28,8 @@ type Props = {
   tab: SignedOutTabName;
   onSignIn: () => void;
   onCreateAccount: () => void;
+  /** Account only: Chat with Nora, which asks this person to sign in first. */
+  onChatWithNora?: () => void;
 };
 
 const COPY: Record<
@@ -45,15 +56,28 @@ const COPY: Record<
   },
 };
 
-// Same links and config as AccountScreen's "Help and legal" section.
-const LINKS: { title: string; url: string }[] = [
-  { title: 'Help', url: HELP_URL },
+// Same links and config as AccountScreen's "Help" and "Legal" sections.
+const HELP_LINKS: { title: string; url: string }[] = [{ title: HELP_CENTRE, url: HELP_URL }];
+const LEGAL_LINKS: { title: string; url: string }[] = [
   { title: 'Terms', url: TERMS_URL },
   { title: 'Privacy', url: PRIVACY_URL },
 ];
 
+function WebLink({ title, url }: { title: string; url: string }) {
+  return (
+    <ListRow
+      title={title}
+      accessibilityLabel={`${title}, opens bookhushly.com`}
+      onPress={() => {
+        openWeb(url);
+      }}
+      trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
+    />
+  );
+}
+
 /** What Saved, Bookings and Account show to someone browsing without an account. */
-export function SignedOutTab({ tab, onSignIn, onCreateAccount }: Props) {
+export function SignedOutTab({ tab, onSignIn, onCreateAccount, onChatWithNora }: Props) {
   const { page, icon, title, message } = COPY[tab];
   return (
     // Every tab opens with its large title, as Explore does (Expedia's Trips and Account).
@@ -64,20 +88,29 @@ export function SignedOutTab({ tab, onSignIn, onCreateAccount }: Props) {
         <Button variant="secondary" label="Sign in" onPress={onSignIn} />
       </Stack>
       {tab === 'account' ? (
-        <Stack gap="s1">
-          <SectionHeader label="Help and legal" />
-          {LINKS.map((l) => (
-            <ListRow
-              key={l.title}
-              title={l.title}
-              accessibilityLabel={`${l.title}, opens bookhushly.com`}
-              onPress={() => {
-                openWeb(l.url);
-              }}
-              trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
-            />
-          ))}
-        </Stack>
+        <>
+          <Stack gap="s1">
+            <SectionHeader label="Help" />
+            {onChatWithNora === undefined ? null : (
+              <ListRow
+                title={CHAT_WITH_NORA}
+                leading={<Icon as={MessageCircle} size="md" />}
+                onPress={onChatWithNora}
+                trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
+                testID="signed-out-chat-with-nora"
+              />
+            )}
+            {HELP_LINKS.map((l) => (
+              <WebLink key={l.title} {...l} />
+            ))}
+          </Stack>
+          <Stack gap="s1">
+            <SectionHeader label="Legal" />
+            {LEGAL_LINKS.map((l) => (
+              <WebLink key={l.title} {...l} />
+            ))}
+          </Stack>
+        </>
       ) : null}
     </Screen>
   );

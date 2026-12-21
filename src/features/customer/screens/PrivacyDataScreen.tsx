@@ -8,6 +8,7 @@ import {
 } from 'lucide-react-native';
 
 import { openWeb } from '@/features/customer/ui/links';
+import { AI_PROVIDER_NOTE } from '@/features/customer/ui/noraWords';
 import { PRIVACY_URL } from '@/shared/config/store';
 import { Header, Icon, IconButton, ListRow, Screen, SectionHeader, Stack, Text } from '@/shared/ui';
 
@@ -50,6 +51,9 @@ export function PrivacyDataScreen({ onBack, onNotificationSettings, onDeleteAcco
           onPress={onNotificationSettings}
           trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
         />
+        <Text variant="bodySm" tone="textSecondary">
+          {AI_PROVIDER_NOTE}
+        </Text>
       </Stack>
       <Stack gap="s1">
         <SectionHeader label="Your account" />

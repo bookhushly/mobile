@@ -49,6 +49,7 @@ async function open(received: { fromName: string } | null) {
       onShowTickets={jest.fn()}
       onShowCheckInCode={jest.fn()}
       onTransferred={jest.fn()}
+      onHelp={jest.fn()}
       onPay={jest.fn()}
       onBookAgain={jest.fn()}
     />,
@@ -86,4 +87,9 @@ it('an own booking still has its Manage section and no "Sent by" line', async ()
 it('a sender without a name reads "Sent by a friend" (lowercase mid-sentence)', async () => {
   await open({ fromName: '' });
   expect(screen.getByText('Sent by a friend')).toBeTruthy();
+});
+
+it('a received booking still offers "Need help?"', async () => {
+  await open({ fromName: 'Ada' });
+  expect(screen.getByTestId('booking-need-help')).toBeTruthy();
 });

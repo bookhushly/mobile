@@ -3,6 +3,7 @@ import {
   CircleHelp,
   ExternalLink,
   FileText,
+  MessageCircle,
   ShieldCheck,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -16,6 +17,7 @@ import {
 import { useAvatar } from '@/features/customer/hooks/useAvatar';
 import { AvatarSheet } from '@/features/customer/ui/AvatarSheet';
 import { initials } from '@/features/customer/ui/initials';
+import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { openWeb } from '@/features/customer/ui/links';
 import { ProfileCard } from '@/features/customer/ui/ProfileCard';
 import { APP_VERSION } from '@/shared/api/instance';
@@ -44,10 +46,19 @@ type Props = {
   onSignOut: () => void;
   /** Privacy and data: the privacy policy, notifications, and deleting the account. */
   onPrivacy: () => void;
+  /** Opens the Nora support chat. */
+  onChatWithNora: () => void;
 };
 
 // Spec C14; Mobbin §6.
-export function AccountScreen({ userId, email, modeSwitcher, onSignOut, onPrivacy }: Props) {
+export function AccountScreen({
+  userId,
+  email,
+  modeSwitcher,
+  onSignOut,
+  onPrivacy,
+  onChatWithNora,
+}: Props) {
   const { profile, loading, refetch } = useProfile(userId);
   const { save, saving } = useSaveProfile(userId);
   // The field stays set while the sheet slides away; `opened` keys a fresh draft per open.
@@ -136,8 +147,18 @@ export function AccountScreen({ userId, email, modeSwitcher, onSignOut, onPrivac
         {details}
       </Stack>
       <Stack gap="s1">
-        <SectionHeader label="Help and legal" />
-        {link('Help', HELP_URL, CircleHelp)}
+        <SectionHeader label="Help" />
+        <ListRow
+          title={CHAT_WITH_NORA}
+          leading={<Icon as={MessageCircle} size="md" />}
+          onPress={onChatWithNora}
+          trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
+          testID="account-chat-with-nora"
+        />
+        {link(HELP_CENTRE, HELP_URL, CircleHelp)}
+      </Stack>
+      <Stack gap="s1">
+        <SectionHeader label="Legal" />
         {link('Terms', TERMS_URL, FileText)}
         <ListRow
           title="Privacy and data"

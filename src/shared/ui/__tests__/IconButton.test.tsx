@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Flashlight, Search } from 'lucide-react-native';
 
-import { space, typeVariants } from '@/shared/theme';
+import { color, space, typeVariants } from '@/shared/theme';
 import { DensityProvider } from '@/shared/ui/DensityProvider';
 import { IconButton } from '@/shared/ui/IconButton';
 import { TextLink } from '@/shared/ui/TextLink';
@@ -122,4 +122,27 @@ it('toggle centres face and label in one inner view with the s2 gap', async () =
   expect(column).toHaveStyle({ alignItems: 'center', gap: space.s2 });
   expect(column).toContainElement(screen.getByText('Torch'));
   expect(screen.getByText('Torch')).toHaveStyle({ textAlign: 'center' });
+});
+
+it('a disabled plain or filled icon button looks disabled: wash face, muted glyph', async () => {
+  await render(
+    <IconButton
+      icon={Search}
+      accessibilityLabel="Send"
+      variant="filled"
+      disabled
+      onPress={jest.fn()}
+    />,
+  );
+  expect(screen.getByTestId('icon-button-face')).toHaveStyle({ backgroundColor: color.wash });
+  // The glyph is drawn in the muted text colour (lucide passes it to the SVG).
+  expect(JSON.stringify(screen.toJSON())).toContain(color.textMuted);
+});
+
+it('an enabled filled icon button keeps the action fill', async () => {
+  await render(
+    <IconButton icon={Search} accessibilityLabel="Send" variant="filled" onPress={jest.fn()} />,
+  );
+  expect(screen.getByTestId('icon-button-face')).toHaveStyle({ backgroundColor: color.actionFill });
+  expect(JSON.stringify(screen.toJSON())).not.toContain(color.textMuted);
 });

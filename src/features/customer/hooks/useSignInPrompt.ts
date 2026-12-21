@@ -2,7 +2,8 @@ import { create } from 'zustand';
 
 import type { SavedInput } from '@/features/customer/api/savedDb';
 
-export type SignInReason = 'book' | 'save';
+/** `help`: Chat with Nora, which needs an account (signed-out people never reach the route). */
+export type SignInReason = 'book' | 'save' | 'help';
 
 type Store = {
   /** What the sheet is asking for; `null` when it's closed. */

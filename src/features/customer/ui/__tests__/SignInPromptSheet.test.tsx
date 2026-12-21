@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import { act } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Linking, Platform } from 'react-native';
 
 import type { SavedInput } from '@/features/customer/api/savedDb';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
@@ -156,4 +156,19 @@ it('Not now is a button, not a link', async () => {
   await mount();
   expect(screen.getByRole('button', { name: 'Not now' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Not now' })).toBeNull();
+});
+
+it('help: asks to sign in to chat with Nora, with an email line instead', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  useSignInPrompt.getState().ask('help');
+  await mount();
+  expect(screen.getByText('Sign in to chat with Nora')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Or email support@bookhushly.com'));
+  expect(openURL).toHaveBeenCalledWith('mailto:support@bookhushly.com');
+});
+
+it('the email line is only for help', async () => {
+  useSignInPrompt.getState().ask('book');
+  await mount();
+  expect(screen.queryByText('Or email support@bookhushly.com')).toBeNull();
 });

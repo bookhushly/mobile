@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { useSignInPrompt, type SignInReason } from '@/features/customer/hooks/useSignInPrompt';
-import { Button, Sheet, Text, useAnnounce } from '@/shared/ui';
+import { EMAIL_SUPPORT, SUPPORT_EMAIL } from '@/features/customer/ui/noraWords';
+import { Button, Sheet, Text, TextLink, useAnnounce } from '@/shared/ui';
 
 const COPY: Record<SignInReason, { title: string; body: string }> = {
   book: {
@@ -13,7 +14,15 @@ const COPY: Record<SignInReason, { title: string; body: string }> = {
     title: 'Sign in to save',
     body: 'We’ll save this to your account as soon as you’ve signed in.',
   },
+  help: {
+    title: 'Sign in to chat with Nora',
+    body: 'Nora answers questions about bookings, payments and your account, and can get you to a person.',
+  },
 };
+
+function emailSupport() {
+  void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => undefined);
+}
 
 type Props = { onCreateAccount: () => void; onSignIn: () => void };
 
@@ -66,6 +75,14 @@ export function SignInPromptSheet({ onCreateAccount, onSignIn }: Props) {
       }
     >
       <Text variant="body">{copy.body}</Text>
+      {shown === 'help' ? (
+        <TextLink
+          label={EMAIL_SUPPORT}
+          accessibilityLabel={`${EMAIL_SUPPORT}, opens your email app`}
+          onPress={emailSupport}
+          testID="sign-in-email-support"
+        />
+      ) : null}
     </Sheet>
   );
 }
