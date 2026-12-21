@@ -71,6 +71,11 @@ const messages = z.array(z.unknown()).transform((rows) =>
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
 );
 
+// Only what the app reads. `assigned_name` and `client_id` need migration 20261221140000, applied on
+// production 2026-12-21 (owner's check: both columns, the trigger and the index present).
+const CONVERSATION_COLUMNS = 'id, status, assigned_name';
+const MESSAGE_COLUMNS = 'id, role, content, created_at, client_id';
+
 /** RLS answers a write it refuses (or a stale session) with "0 rows". */
 const nothingChanged = (): Result<never, ApiError> => err({ kind: 'forbidden' });
 
@@ -86,7 +91,7 @@ export function createNoraDb(client: NoraClient) {
         const r = await read(
           client
             .from('support_conversations')
-            .select('*')
+            .select(CONVERSATION_COLUMNS)
             .eq('user_id', userId)
             .neq('status', 'resolved')
             .order('created_at', { ascending: false })
@@ -97,7 +102,7 @@ export function createNoraDb(client: NoraClient) {
         conv = r.value[0] ?? null;
       } else {
         const r = await read(
-          client.from('support_conversations').select('*').eq('id', conversationId).maybeSingle(),
+          client.from('support_conversations').select(CONVERSATION_COLUMNS).eq('id', conversationId).maybeSingle(),
           maybeConversation,
         );
         if (!r.ok) return r;
@@ -107,7 +112,7 @@ export function createNoraDb(client: NoraClient) {
       const m = await read(
         client
           .from('support_messages')
-          .select('*')
+          .select(MESSAGE_COLUMNS)
           .eq('conversation_id', conv.id)
           .order('created_at', { ascending: false })
           .limit(MESSAGES_LIMIT),

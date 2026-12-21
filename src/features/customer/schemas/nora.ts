@@ -22,7 +22,7 @@ export const handoffBody = z.object({ status: z.string() });
 export const personMessageBody = z.object({ id: z.string() });
 
 // support_conversations / support_messages rows (baseline migration), own rows under RLS.
-// `assigned_name` and `client_id` come with migration 20261221140000; absent before it.
+// `assigned_name` and `client_id` come with migration 20261221140000 (on production since 2026-12-21).
 export const conversationRow = z.object({
   id: conversationId,
   status: z.enum(CONVERSATION_STATUSES),

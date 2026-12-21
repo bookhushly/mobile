@@ -106,7 +106,10 @@ describe('thread', () => {
       },
     ]);
     const r = await db.thread('u1', null);
-    expect(calls.map((c) => c.op)).toEqual(['select *', 'select *']);
+    expect(calls.map((c) => c.op)).toEqual([
+      'select id, status, assigned_name',
+      'select id, role, content, created_at, client_id',
+    ]);
     expect(r).toMatchObject({ ok: true, value: { assignedName: 'Ada' } });
     if (!r.ok) throw new Error('read failed');
     expect(r.value.rows[0]?.clientId).toBe('cid-1');
