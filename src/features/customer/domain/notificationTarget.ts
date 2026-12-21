@@ -1,6 +1,6 @@
 import type { ListingKind } from '@/features/customer/domain/discover';
 import type { BookingKind, MyBooking } from '@/features/customer/domain/myBookings';
-import { isUuid, SHARE_RECEIVED } from '@/shared/push/pushTarget';
+import { EVENT_TYPES, eventIdOf, isUuid, SHARE_RECEIVED } from '@/shared/push/pushTarget';
 import type { NotificationRow } from '@/features/customer/schemas/notifications';
 
 export type NotificationTarget =
@@ -62,6 +62,11 @@ export function notificationTarget(
   if (n.type === SHARE_RECEIVED) {
     const shareId = notificationShareId(n);
     return shareId === null ? null : { kind: 'ticketShare', shareId };
+  }
+  // Web #285: tickets back on a waitlisted event, or a new event from an organiser I follow.
+  if (EVENT_TYPES.includes(n.type)) {
+    const eventId = eventIdOf(n.data?.listing_id, n.link);
+    if (eventId !== null) return { kind: 'listing', listingKind: 'event', id: eventId };
   }
   const id = bookingIdOf(n.data);
   const hit = id === null ? undefined : myBookings.find((b) => b.id === id);

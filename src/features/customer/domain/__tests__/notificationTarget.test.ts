@@ -134,6 +134,25 @@ describe('notificationTarget', () => {
     }
   });
 
+  it.each(['event_tickets_available', 'new_event_from_organizer'])(
+    '%s (web #285): data.listing_id first, else the link',
+    (type) => {
+      const OTHER = '99999999-2222-4333-8444-555555555555';
+      expect(
+        notificationTarget(
+          n({ type, data: { listing_id: EV }, link: `/services/${OTHER}` }),
+          bookings,
+        ),
+      ).toEqual({ kind: 'listing', listingKind: 'event', id: EV });
+      expect(notificationTarget(n({ type, link: `/services/${OTHER}` }), bookings)).toEqual({
+        kind: 'listing',
+        listingKind: 'event',
+        id: OTHER,
+      });
+      expect(notificationTarget(n({ type, data: { listing_id: 'x' } }), bookings)).toBeNull();
+    },
+  );
+
   it('stay pages open their listing too', () => {
     expect(notificationTarget(n({ link: `/services/hotels/${EV}` }), bookings)).toEqual({
       kind: 'listing',
