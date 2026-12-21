@@ -17,7 +17,7 @@ import {
 import { useAvatar } from '@/features/customer/hooks/useAvatar';
 import { AvatarSheet } from '@/features/customer/ui/AvatarSheet';
 import { initials } from '@/features/customer/ui/initials';
-import { CHAT_WITH_NORA } from '@/features/customer/ui/noraWords';
+import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { openWeb } from '@/features/customer/ui/links';
 import { ProfileCard } from '@/features/customer/ui/ProfileCard';
 import { APP_VERSION } from '@/shared/api/instance';
@@ -155,7 +155,7 @@ export function AccountScreen({
           trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
           testID="account-chat-with-nora"
         />
-        {link('Help', HELP_URL, CircleHelp)}
+        {link(HELP_CENTRE, HELP_URL, CircleHelp)}
       </Stack>
       <Stack gap="s1">
         <SectionHeader label="Legal" />

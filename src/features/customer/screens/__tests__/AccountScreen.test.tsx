@@ -82,7 +82,7 @@ it('shows the header, each detail, help links and the version', async () => {
   expect(screen.getByRole('button', { name: 'Address, 12 Marina Road, edit' })).toBeTruthy();
   expect(screen.getByText('Version 1.2.3')).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Help, opens bookhushly.com' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Help centre, opens bookhushly.com' }));
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/help');
   await fireEvent.press(screen.getByRole('button', { name: 'Terms, opens bookhushly.com' }));
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/terms');

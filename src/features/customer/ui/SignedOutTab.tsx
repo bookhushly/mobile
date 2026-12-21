@@ -9,7 +9,7 @@ import {
 } from 'lucide-react-native';
 
 import { openWeb } from '@/features/customer/ui/links';
-import { CHAT_WITH_NORA } from '@/features/customer/ui/noraWords';
+import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { HELP_URL, PRIVACY_URL, TERMS_URL } from '@/shared/config/store';
 import {
   Button,
@@ -57,7 +57,7 @@ const COPY: Record<
 };
 
 // Same links and config as AccountScreen's "Help" and "Legal" sections.
-const HELP_LINKS: { title: string; url: string }[] = [{ title: 'Help', url: HELP_URL }];
+const HELP_LINKS: { title: string; url: string }[] = [{ title: HELP_CENTRE, url: HELP_URL }];
 const LEGAL_LINKS: { title: string; url: string }[] = [
   { title: 'Terms', url: TERMS_URL },
   { title: 'Privacy', url: PRIVACY_URL },
