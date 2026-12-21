@@ -100,5 +100,6 @@ export function payoutAccountFrom(rows: readonly unknown[] | null): PayoutAccoun
   if (ok.length === 0) return { state: 'none' };
   const d = ok.find((r) => r.is_default === true);
   if (d === undefined) return { state: 'noDefault' };
-  return { state: 'set', bankName: d.bank_name.trim(), last4: d.account_number.slice(-4) };
+  const last4 = d.account_last4 !== undefined ? d.account_last4 : d.account_number?.slice(-4) ?? null;
+  return { state: 'set', bankName: d.bank_name.trim(), last4 };
 }

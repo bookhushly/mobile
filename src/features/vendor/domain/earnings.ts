@@ -23,7 +23,8 @@ export type Activity = {
  * `unknown`: it couldn't be read (try again), which is never shown as "no account".
  */
 export type PayoutAccount =
-  | { state: 'set'; bankName: string; last4: string }
+  /** `last4` is null when the server has too few digits to mask (web #282): show the bank alone. */
+  | { state: 'set'; bankName: string; last4: string | null }
   | { state: 'none' }
   | { state: 'noDefault' }
   /** The server won't pay this vendor out now (403: not approved, suspended): not "try again". */
@@ -39,9 +40,9 @@ export type Earnings = {
   activity: Activity[];
 };
 
-/** "GTBank •••• 1234". */
-export const accountLabel = (a: { bankName: string; last4: string }) =>
-  `${a.bankName} •••• ${a.last4}`;
+/** "GTBank •••• 1234", or "GTBank" when there are no digits to show. */
+export const accountLabel = (a: { bankName: string; last4: string | null }) =>
+  a.last4 === null ? a.bankName : `${a.bankName} •••• ${a.last4}`;
 
 export function activityLine(a: Activity): string {
   const day = shortDate(lagosToday(Date.parse(a.at)));
