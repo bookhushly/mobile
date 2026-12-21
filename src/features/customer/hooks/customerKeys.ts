@@ -45,6 +45,8 @@ export const customerKeys = {
   trip: (u: string, id: string) => ['customer', u, 'trips', id] as const,
   /** The Nora chat on screen: its conversation, status and messages (memory only). */
   nora: (u: string) => ['customer', u, 'nora'] as const,
+  /** The server read behind it; its result is folded into `nora`, never shown directly. */
+  noraRead: (u: string) => ['customer', u, 'noraRead'] as const,
 };
 
 export type ListingsWhere = { q: string; state?: string; city?: string };
