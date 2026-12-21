@@ -29,6 +29,9 @@ export default function NotificationsRoute() {
             : { pathname: '/help/chat', params: { conversation } },
         );
       }}
+      onOpenListing={(kind, id) => {
+        router.push({ pathname: '/listing/[kind]/[id]', params: { kind, id } });
+      }}
     />
   );
 }

@@ -55,7 +55,7 @@ describe('detail column constants', () => {
     );
     expect(PRICING_RULE_COLUMNS).toBe('id, label, start_date, end_date, price_per_night');
     expect(EVENT_COLUMNS).toBe(
-      'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy',
+      'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_id, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy',
     );
   });
 });

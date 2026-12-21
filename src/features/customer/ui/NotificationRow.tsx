@@ -1,9 +1,11 @@
 import {
   Bell,
   CalendarCheck,
+  CalendarPlus,
   CalendarX,
   CreditCard,
   Ellipsis,
+  Ticket,
   type LucideIcon,
 } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
@@ -16,8 +18,10 @@ const DOT = space.s3;
 
 // Decorative: the title carries the meaning. Types are free text on web (booking_confirmed,
 // payment_received, booking_cancelled, …), so match on the words.
-function typeIcon(type: string): LucideIcon {
+export function typeIcon(type: string): LucideIcon {
   const t = type.toLowerCase();
+  if (t === 'event_tickets_available') return Ticket;
+  if (t === 'new_event_from_organizer') return CalendarPlus;
   if (t.includes('cancel')) return CalendarX;
   if (/payment|payout|refund|deposit|withdraw|wallet|reversal/.test(t)) return CreditCard;
   if (t.includes('booking')) return CalendarCheck;

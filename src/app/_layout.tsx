@@ -86,6 +86,9 @@ function openPush(t: NonNullable<PushTarget>): void {
           : { pathname: '/help/chat', params: { conversation: t.conversationId } },
       );
       return;
+    case 'event':
+      router.push({ pathname: '/listing/[kind]/[id]', params: { kind: 'event', id: t.id } });
+      return;
     case 'vendorRequest':
       router.push({ pathname: '/vendor/request/[id]', params: { id: t.id } });
       return;

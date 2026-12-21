@@ -18,6 +18,8 @@ export type PushTarget =
   | { kind: 'ticketShare'; shareId: string }
   /** Support replied: the Nora chat on that conversation (`null`: the newest open one). */
   | { kind: 'support'; conversationId: string | null }
+  /** An event's page: tickets are back (waitlist) or an organiser I follow posted it (web #285). */
+  | { kind: 'event'; id: string }
   | { kind: 'inbox' }
   | null;
 
@@ -33,6 +35,10 @@ export function supportConversation(data: unknown): string | null {
   const p = conversationUuid.safeParse(field(data, 'conversation_id'));
   return p.success ? p.data : null;
 }
+/** Web #285: a waitlisted event has tickets again; an organiser I follow posted an event. */
+export const EVENT_TICKETS_AVAILABLE = 'event_tickets_available';
+export const NEW_EVENT_FROM_ORGANIZER = 'new_event_from_organizer';
+export const EVENT_TYPES: readonly string[] = [EVENT_TICKETS_AVAILABLE, NEW_EVENT_FROM_ORGANIZER];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const isUuid = (v: string): boolean => UUID.test(v);
@@ -53,6 +59,18 @@ const uuid = (data: unknown, key: string) => {
   return v !== null && UUID.test(v) ? v : null;
 };
 
+/**
+ * The event an event notification is about: `listing_id` first, else the id in its
+ * `/services/{id}` link (a path or an absolute URL). Untrusted: a UUID or null.
+ */
+export function eventIdOf(listingId: unknown, link: unknown): string | null {
+  if (typeof listingId === 'string' && UUID.test(listingId)) return listingId;
+  if (typeof link !== 'string') return null;
+  const m = /^(?:https?:\/\/[^/]+)?\/services\/([^/?#]+)\/?(?:[?#].*)?$/i.exec(link.trim());
+  const id = m?.[1];
+  return id !== undefined && UUID.test(id) ? id : null;
+}
+
 /** The nonce of the silent "confirm this device" push, or null for any other push. */
 export function isClaimPush(data: unknown): string | null {
   return field(data, 'type') === CLAIM_TYPE ? field(data, 'nonce') : null;
@@ -72,6 +90,11 @@ export function pushTarget(data: unknown, mode: string): PushTarget {
   if (field(data, 'type') === SHARE_RECEIVED) {
     const shareId = uuid(data, 'ticket_share_id');
     return shareId === null ? { kind: 'inbox' } : { kind: 'ticketShare', shareId };
+  }
+  const type = field(data, 'type');
+  if (type !== null && EVENT_TYPES.includes(type)) {
+    const id = eventIdOf(field(data, 'listing_id'), field(data, 'link'));
+    return id === null ? { kind: 'inbox' } : { kind: 'event', id };
   }
   const bookingKind = field(data, 'booking_type');
   const bookingId = uuid(data, 'booking_id');

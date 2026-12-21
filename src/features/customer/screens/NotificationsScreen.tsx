@@ -2,6 +2,7 @@ import { ArrowLeft, Bell } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
+import type { ListingKind } from '@/features/customer/domain/discover';
 import type { BookingKind } from '@/features/customer/domain/myBookings';
 import {
   notificationBookingId,
@@ -44,6 +45,8 @@ type Props = {
   onOpenShare: (shareId: string) => void;
   /** A support reply: the Nora chat, on that conversation when it names one. */
   onOpenSupport: (conversationId: string | null) => void;
+  /** A listing page (the waitlist and follow notifications link `/services/{id}`). */
+  onOpenListing: (kind: ListingKind, id: string) => void;
 };
 
 // Spec C13; Mobbin §5.
@@ -54,6 +57,7 @@ export function NotificationsScreen({
   onOpenTab,
   onOpenShare,
   onOpenSupport,
+  onOpenListing,
 }: Props) {
   const notes = useNotifications(userId);
   const my = useMyBookings(userId);
@@ -109,6 +113,7 @@ export function NotificationsScreen({
     if (target.kind === 'booking') onOpenBooking(target.bookingKind, target.id);
     else if (target.kind === 'ticketShare') onOpenShare(target.shareId);
     else if (target.kind === 'support') onOpenSupport(target.conversationId);
+    else if (target.kind === 'listing') onOpenListing(target.listingKind, target.id);
     else onOpenTab(target.tab);
   };
   const markAll = () => {

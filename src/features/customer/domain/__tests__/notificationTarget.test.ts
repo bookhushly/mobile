@@ -139,6 +139,56 @@ describe('notificationTarget', () => {
     ).toEqual({ kind: 'tab', tab: 'bookings' });
   });
 
+  const EV = '0b6f1f4e-2c1a-4f6e-9a39-6f0e7d2b9c11';
+  it('a waitlist or follow notification (/services/{id}) opens the event page', () => {
+    for (const link of [`/services/${EV}`, `https://bookhushly.com/services/${EV}?ref=n`]) {
+      expect(notificationTarget(n({ type: 'system', link }), bookings)).toEqual({
+        kind: 'listing',
+        listingKind: 'event',
+        id: EV,
+      });
+    }
+  });
+
+  it.each(['event_tickets_available', 'new_event_from_organizer'])(
+    '%s (web #285): data.listing_id first, else the link',
+    (type) => {
+      const OTHER = '99999999-2222-4333-8444-555555555555';
+      expect(
+        notificationTarget(
+          n({ type, data: { listing_id: EV }, link: `/services/${OTHER}` }),
+          bookings,
+        ),
+      ).toEqual({ kind: 'listing', listingKind: 'event', id: EV });
+      expect(notificationTarget(n({ type, link: `/services/${OTHER}` }), bookings)).toEqual({
+        kind: 'listing',
+        listingKind: 'event',
+        id: OTHER,
+      });
+      expect(notificationTarget(n({ type, data: { listing_id: 'x' } }), bookings)).toBeNull();
+    },
+  );
+
+  it('stay pages open their listing too', () => {
+    expect(notificationTarget(n({ link: `/services/hotels/${EV}` }), bookings)).toEqual({
+      kind: 'listing',
+      listingKind: 'hotel',
+      id: EV,
+    });
+    expect(
+      notificationTarget(n({ link: `/services/serviced-apartments/${EV}` }), bookings),
+    ).toEqual({ kind: 'listing', listingKind: 'apartment', id: EV });
+  });
+
+  it.each([
+    `/services/${EV}/extra`,
+    '/services/hotels',
+    '/services/hotels/abc',
+    `/services/x/${EV}`,
+  ])('%p → nothing (not a listing page the app has)', (link) => {
+    expect(notificationTarget(n({ link }), bookings)).toBeNull();
+  });
+
   it.each([null, '', '/vendor/dashboard', '/services/abc', '/dashboard/customers', 'Ethereum'])(
     '%p → nothing',
     (link) => {

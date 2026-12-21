@@ -2,7 +2,11 @@ import { ArrowLeft } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { View, type ScrollView } from 'react-native';
 
-import { webListingUrl, type ListingKind } from '@/features/customer/domain/discover';
+import {
+  waitlistOffered,
+  webListingUrl,
+  type ListingKind,
+} from '@/features/customer/domain/discover';
 import { policyText } from '@/features/customer/domain/plainText';
 import {
   apartmentSpecs,
@@ -23,6 +27,7 @@ import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { loadFailedMessage } from '@/features/customer/ui/discoverLabels';
 import { EventBody } from '@/features/customer/ui/EventBody';
 import { EventHero } from '@/features/customer/ui/EventHero';
+import { EventWaitlist } from '@/features/customer/ui/EventWaitlist';
 import { Gallery } from '@/features/customer/ui/Gallery';
 import { GalleryViewer } from '@/features/customer/ui/GalleryViewer';
 import { HotelBody } from '@/features/customer/ui/HotelBody';
@@ -30,6 +35,7 @@ import { openMaps, openWeb } from '@/features/customer/ui/links';
 import { ListingActions, shareListing } from '@/features/customer/ui/ListingActions';
 import { ListingFooter, WEB_NOTE } from '@/features/customer/ui/ListingFooter';
 import { OrganiserCard } from '@/features/customer/ui/OrganiserCard';
+import { OrganiserFollow } from '@/features/customer/ui/OrganiserFollow';
 import { listingSummary } from '@/features/customer/ui/listingSummary';
 import { ReadMoreText } from '@/features/customer/ui/ReadMoreText';
 import {
@@ -39,12 +45,15 @@ import {
 } from '@/features/customer/ui/ReviewsSection';
 import { SavedBanner, savedBannerShown } from '@/features/customer/ui/SavedBanner';
 import { SHEET_OVERLAP, StayOverview } from '@/features/customer/ui/StayOverview';
+import { TICKETS_BACK } from '@/features/customer/ui/waitlistWords';
 import { WhereSection } from '@/features/customer/ui/WhereSection';
 import { clock } from '@/shared/api/instance';
 import {
   CHECKOUT_EVENTS_ENABLED,
   CHECKOUT_PAYMENTS_ENABLED,
   CHECKOUT_STAYS_ENABLED,
+  EVENT_WAITLIST_ENABLED,
+  ORGANISER_FOLLOW_ENABLED,
 } from '@/shared/config/features';
 import {
   Banner,
@@ -105,6 +114,8 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   const [open, setOpen] = useState<Open>(null);
   // The one-time sign-in note, shown on the first tap of the hand-off (U1).
   const [noteOpen, setNoteOpen] = useState(false);
+  // A waitlist join found tickets on sale again (409): said once, above the booking that returns.
+  const [ticketsBack, setTicketsBack] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const roomsY = useRef<number | null>(null);
   const reviewsY = useRef<number | null>(null);
@@ -173,6 +184,9 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       : kind === 'hotel'
         ? 'Choose a room'
         : 'Book';
+  const offered = EVENT_WAITLIST_ENABLED && 'event_date' in data && waitlistOffered(data, now);
+  // Sold out again: the "tickets are back" note no longer holds.
+  if (ticketsBack && offered) setTicketsBack(false);
   const book = () => {
     if (blocked !== null) return;
     if (checkout) {
@@ -218,9 +232,38 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       onDismiss={closeNote}
       testID="web-note"
     />
+  ) : ticketsBack ? (
+    <Banner
+      tone="info"
+      message={TICKETS_BACK}
+      onDismiss={() => {
+        setTicketsBack(false);
+      }}
+      testID="tickets-back"
+    />
   ) : savedBannerShown(saved) ? (
     <SavedBanner saved={saved} onSignInAgain={onSignInAgain} />
   ) : null;
+  // Phase 5, behind its switch: a sold-out event offers its waitlist where booking would be. A
+  // join answered 409 `tickets_available` re-reads the listing; "Tickets are available again." is
+  // said only when the fresh read is no longer sold out (else the panel says try again).
+  const waitlist = offered ? (
+    <EventWaitlist
+      userId={userId}
+      eventId={id}
+      onTicketsBack={async () => {
+        const r = await listing.refetch();
+        const fresh = typeof r === 'object' && !r.isError ? r.data : undefined;
+        const back =
+          fresh !== undefined &&
+          fresh !== null &&
+          'event_date' in fresh &&
+          !waitlistOffered(fresh, minuteOf(clock.serverNow()));
+        setTicketsBack(back);
+        return back;
+      }}
+    />
+  ) : undefined;
   const footer = (
     <ListingFooter
       price={s.price}
@@ -230,6 +273,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       onBook={book}
       external={!checkout}
       notice={notice}
+      waitlist={waitlist}
     />
   );
 
@@ -348,7 +392,15 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
           ) : null}
           {data.vendor_name?.trim() ? (
             <DetailSection label="Organised by">
-              <OrganiserCard name={data.vendor_name.trim()} />
+              {ORGANISER_FOLLOW_ENABLED && data.vendor_id ? (
+                <OrganiserFollow
+                  userId={userId}
+                  vendorId={data.vendor_id}
+                  name={data.vendor_name.trim()}
+                />
+              ) : (
+                <OrganiserCard name={data.vendor_name.trim()} />
+              )}
             </DetailSection>
           ) : null}
         </>
