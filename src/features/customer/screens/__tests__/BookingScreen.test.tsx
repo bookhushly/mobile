@@ -506,7 +506,12 @@ describe('join online event', () => {
       loaded({ row: online() });
       // Not show(): it waits on the sharing read, which also pauses offline.
       await render(
-        <BookingScreen userId="u1" email="me@example.com" booking={{ kind: 'event', id: ID }} {...h} />,
+        <BookingScreen
+          userId="u1"
+          email="me@example.com"
+          booking={{ kind: 'event', id: ID }}
+          {...h}
+        />,
         { wrapper: wrapper(makeQueryClient()) },
       );
       expect(await screen.findByText('Couldn’t load your join link.')).toBeTruthy();

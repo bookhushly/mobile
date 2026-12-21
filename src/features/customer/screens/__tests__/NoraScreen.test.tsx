@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Linking, Platform } from 'react-native';
 
 import { EMPTY_THREAD, type ChatItem, type NoraThread } from '@/features/customer/domain/nora';
 import { useNora } from '@/features/customer/hooks/useNora';
@@ -25,6 +25,8 @@ function withNora(over: Partial<Nora> = {}, thread: Partial<NoraThread> = {}) {
     typing: false,
     canSend: true,
     limited: false,
+    off: false,
+    assignedName: null,
     handoffFailed: false,
     livePaused: false,
     send: jest.fn(() => true),
@@ -155,6 +157,33 @@ it.each([
   await open();
   expect(screen.getByText(line)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Talk to a person' })).toBeNull();
+});
+
+it('names the person helping when the server has their first name', async () => {
+  withNora({ phase: 'human', assignedName: 'Ada' });
+  await open();
+  expect(screen.getByText('Ada from Bookhushly is helping you.')).toBeTruthy();
+  expect(screen.getByTestId('nora-status-line')).toHaveProp('numberOfLines', 2);
+});
+
+it('Nora switched off: a note, the support email, no Send; a person can still be asked', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  withNora({ off: true, canSend: false });
+  await open();
+  expect(
+    screen.getByText('Nora isn’t answering right now. You can still talk to a person.'),
+  ).toBeTruthy();
+  expect(screen.getByTestId('nora-send')).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Talk to a person' })).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('nora-note-link'));
+  expect(openURL).toHaveBeenCalledWith('mailto:support@bookhushly.com');
+  openURL.mockRestore();
+});
+
+it('opens the conversation it is given', async () => {
+  withNora();
+  await render(<NoraScreen userId="u1" onBack={jest.fn()} conversationId="c7" />);
+  expect(jest.mocked(useNora)).toHaveBeenCalledWith('u1', undefined, 'c7');
 });
 
 it('Talk to a person hands off; a failed handoff says so', async () => {

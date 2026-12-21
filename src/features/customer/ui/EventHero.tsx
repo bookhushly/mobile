@@ -119,12 +119,7 @@ export function EventHero({
       <StatusBar style="light" />
       <Gallery kind="event" title={title} images={images} onOpen={onOpenPhoto} framed />
       <View style={{ gap: space.s2 }}>
-        <Text
-          variant="titleLg"
-          tone="onInverse"
-          accessibilityRole="header"
-          testID="listing-title"
-        >
+        <Text variant="titleLg" tone="onInverse" accessibilityRole="header" testID="listing-title">
           {title}
         </Text>
         {when !== null ? (

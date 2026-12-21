@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Platform, View } from 'react-native';
+import { FlatList, Linking, Platform, View } from 'react-native';
 
 import type { ChatItem } from '@/features/customer/domain/nora';
 import { useNora } from '@/features/customer/hooks/useNora';
@@ -9,12 +9,15 @@ import { NoraComposer } from '@/features/customer/ui/NoraComposer';
 import { NoraStatusBar } from '@/features/customer/ui/NoraStatusBar';
 import {
   AI_NOTICE,
+  EMAIL_SUPPORT,
   LIMIT_LINE,
   LOAD_FAILED_MESSAGE,
   LOAD_FAILED_TITLE,
   NORA_GREETING,
   NORA_TITLE,
   noraSaid,
+  OFF_LINE,
+  SUPPORT_EMAIL,
   supportSaid,
   TYPING,
   TYPING_SPOKEN,
@@ -31,7 +34,20 @@ import {
   useAnnounce,
 } from '@/shared/ui';
 
-type Props = { userId: string; onBack: () => void };
+type Props = {
+  userId: string;
+  onBack: () => void;
+  /** A conversation to open (a support reply notification); else the newest open one. */
+  conversationId?: string | null;
+};
+
+const EMAIL_LINK = {
+  label: EMAIL_SUPPORT,
+  accessibilityLabel: `${EMAIL_SUPPORT}, opens your email app`,
+  onPress: () => {
+    void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => undefined);
+  },
+};
 
 const GREETING: ChatItem = {
   kind: 'message',
@@ -65,8 +81,8 @@ function useAnnounceNew(text: string | null, ready: boolean): void {
 
 // Nora, the support assistant: a full-screen chat for signed-in customers. Newest at the bottom
 // (an inverted list), the composer in the footer above the keyboard.
-export function NoraScreen({ userId, onBack }: Props) {
-  const n = useNora(userId);
+export function NoraScreen({ userId, onBack, conversationId = null }: Props) {
+  const n = useNora(userId, undefined, conversationId);
   const [draft, setDraft] = useState('');
   const items = n.thread.items;
   // iOS has no live regions: new replies and the typing line are announced (not on opening).
@@ -105,7 +121,9 @@ export function NoraScreen({ userId, onBack }: Props) {
           value={draft}
           onChange={setDraft}
           enabled={n.canSend}
-          note={n.limited ? LIMIT_LINE : null}
+          note={n.off ? OFF_LINE : n.limited ? LIMIT_LINE : null}
+          // Nora is switched off: the way to reach us without her, as on the signed-out path.
+          noteLink={n.off ? EMAIL_LINK : null}
           hint={asked ? null : AI_NOTICE}
           onSend={() => {
             if (n.send(draft)) setDraft('');
@@ -118,6 +136,7 @@ export function NoraScreen({ userId, onBack }: Props) {
         busy={n.busy}
         handoffFailed={n.handoffFailed}
         livePaused={n.livePaused}
+        assignedName={n.assignedName}
         onHandOff={n.handOff}
       />
       <FlatList

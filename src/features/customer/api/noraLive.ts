@@ -11,12 +11,13 @@ import { supabase } from '@/shared/supabase/client';
 export type NoraLiveHandlers = {
   /** A new assistant or agent message (the user's own rows are left to the refetch). */
   onMessage: (m: ServerMessage) => void;
-  onStatus: (s: ConversationStatus) => void;
+  /** `assignedName`: the agent's first name, `undefined` when the payload has no such column. */
+  onStatus: (s: ConversationStatus, assignedName?: string | null) => void;
   /** `true` once joined (again): refetch to catch up; `false` while the channel is down. */
   onConnected: (up: boolean) => void;
 };
 
-const statusOnly = conversationRow.pick({ status: true });
+const statusOnly = conversationRow.pick({ status: true, assigned_name: true });
 const payloadNew = z.object({ new: z.unknown() });
 
 /**
@@ -71,7 +72,9 @@ export function subscribeNora(conversationId: string, h: NoraLiveHandlers): () =
         (payload) => {
           const p = payloadNew.safeParse(payload);
           const row = statusOnly.safeParse(p.success ? p.data.new : null);
-          if (row.success) h.onStatus(row.data.status);
+          if (!row.success) return;
+          if (row.data.assigned_name === undefined) h.onStatus(row.data.status);
+          else h.onStatus(row.data.status, row.data.assigned_name);
         },
       );
     channel.subscribe((status) => {

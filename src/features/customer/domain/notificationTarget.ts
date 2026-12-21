@@ -1,11 +1,20 @@
 import type { ListingKind } from '@/features/customer/domain/discover';
 import type { BookingKind, MyBooking } from '@/features/customer/domain/myBookings';
-import { EVENT_TYPES, eventIdOf, isUuid, SHARE_RECEIVED } from '@/shared/push/pushTarget';
+import {
+  EVENT_TYPES,
+  eventIdOf,
+  isUuid,
+  SHARE_RECEIVED,
+  SUPPORT_REPLY,
+  supportConversation,
+} from '@/shared/push/pushTarget';
 import type { NotificationRow } from '@/features/customer/schemas/notifications';
 
 export type NotificationTarget =
   | { kind: 'booking'; bookingKind: BookingKind; id: string }
   | { kind: 'ticketShare'; shareId: string }
+  /** A support reply: the Nora chat on that conversation (`null`: the newest open one). */
+  | { kind: 'support'; conversationId: string | null }
   | { kind: 'tab'; tab: 'bookings' | 'account' }
   /** A listing page (`/services/{id}`: the waitlist and follow notifications). */
   | { kind: 'listing'; listingKind: ListingKind; id: string }
@@ -63,6 +72,8 @@ export function notificationTarget(
     const shareId = notificationShareId(n);
     return shareId === null ? null : { kind: 'ticketShare', shareId };
   }
+  if (n.type === SUPPORT_REPLY)
+    return { kind: 'support', conversationId: supportConversation(n.data) };
   // Web #285: tickets back on a waitlisted event, or a new event from an organiser I follow.
   if (EVENT_TYPES.includes(n.type)) {
     const eventId = eventIdOf(n.data?.listing_id, n.link);

@@ -6,7 +6,7 @@ import { CharCounter } from '@/features/customer/ui/CharCounter';
 import { COMPOSER_LABEL, COMPOSER_PLACEHOLDER, SEND } from '@/features/customer/ui/noraWords';
 import { borderWidth, color, radius, space, typeVariants } from '@/shared/theme';
 import { fontFamily } from '@/shared/theme/fonts';
-import { IconButton, Text } from '@/shared/ui';
+import { IconButton, Text, TextLink } from '@/shared/ui';
 
 type Props = {
   value: string;
@@ -18,6 +18,8 @@ type Props = {
   note?: string | null;
   /** A quiet line above the field (the AI notice before the first message). */
   hint?: string | null;
+  /** Another way to reach us, under the note (Nora switched off: email support). */
+  noteLink?: { label: string; accessibilityLabel: string; onPress: () => void } | null;
 };
 
 const body = typeVariants.body;
@@ -32,6 +34,7 @@ export function NoraComposer({
   enabled,
   note = null,
   hint = null,
+  noteLink = null,
 }: Props) {
   const empty = value.trim() === '';
   return (
@@ -45,6 +48,14 @@ export function NoraComposer({
         <Text variant="bodySm" tone="textSecondary" testID="nora-composer-note">
           {note}
         </Text>
+      )}
+      {noteLink === null ? null : (
+        <TextLink
+          label={noteLink.label}
+          accessibilityLabel={noteLink.accessibilityLabel}
+          onPress={noteLink.onPress}
+          testID="nora-note-link"
+        />
       )}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.s3 }}>
         <TextInput

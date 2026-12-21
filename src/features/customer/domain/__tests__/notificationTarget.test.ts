@@ -88,6 +88,22 @@ describe('notificationTarget', () => {
     ).toBeNull();
   });
 
+  it('a support_reply opens the Nora chat on its conversation', () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    expect(
+      notificationTarget(
+        n({ type: 'support_reply', data: { conversation_id: id }, link: `/help?support=${id}` }),
+        [],
+      ),
+    ).toEqual({ kind: 'support', conversationId: id });
+  });
+
+  it('a support_reply without a UUID still opens the chat, on the newest', () => {
+    expect(
+      notificationTarget(n({ type: 'support_reply', data: { conversation_id: 'nope' } }), []),
+    ).toEqual({ kind: 'support', conversationId: null });
+  });
+
   it('ticket_share_accepted opens the booking', () => {
     expect(
       notificationTarget(

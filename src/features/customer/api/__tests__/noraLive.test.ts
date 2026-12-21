@@ -107,6 +107,19 @@ it('passes on assistant and agent rows and statuses; ignores user rows and junk'
   expect(h.onStatus.mock.calls).toEqual([['active_human']]);
 });
 
+it('passes on the agent’s first name when the update carries it', async () => {
+  const h = handlers();
+  subscribeNora(C1, h);
+  await flush();
+  const update = mockState.listeners[1];
+  update?.cb({ new: { id: C1, status: 'active_human', assigned_name: 'Ada' } });
+  update?.cb({ new: { id: C1, status: 'resolved', assigned_name: null } });
+  expect(h.onStatus.mock.calls).toEqual([
+    ['active_human', 'Ada'],
+    ['resolved', null],
+  ]);
+});
+
 it('unsubscribing removes the channel', async () => {
   const stop = subscribeNora(C1, handlers());
   await flush();

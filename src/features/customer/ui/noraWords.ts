@@ -38,3 +38,9 @@ export const noraSaid = (text: string) => `${NORA_LABEL}: ${text}`;
 export const supportSaid = (text: string) => `${AGENT_LABEL}: ${text}`;
 export const AI_PROVIDER_NOTE = 'Chats with Nora are processed by our AI provider.';
 export const HELP_CENTRE = 'Help centre';
+/** A message to a person that wasn't stored because the chat went back to Nora. */
+export const CHAT_CHANGED = 'This chat is back with Nora. Try again to ask her.';
+/** Nora is switched off on the server (`feature_off`): above the composer. */
+export const OFF_LINE = 'Nora isn’t answering right now. You can still talk to a person.';
+/** The status line while a person has the chat, when the server names them. */
+export const helpingLine = (name: string) => `${name} from Bookhushly is helping you.`;

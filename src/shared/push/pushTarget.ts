@@ -1,6 +1,9 @@
 // Where a tapped push goes (web `lib/push/dispatch.js`): `type`, `category`, `link` always;
 // `booking_type` and `booking_id` each on their own (route only when both came); `requestType`
-// with `requestId` as a pair, `offerId` when one quote is meant. Untrusted: ids must be UUIDs.
+// with `requestId` as a pair, `offerId` when one quote is meant; `conversation_id` on a
+// `support_reply` (web PR 287). Untrusted: ids must be UUIDs.
+
+import { z } from 'zod';
 
 export type PushTarget =
   | { kind: 'booking'; bookingKind: BookingKind; id: string }
@@ -13,6 +16,8 @@ export type PushTarget =
   | { kind: 'vendorRequest'; id: string }
   /** A friend sent me a ticket: Bookings, on that request. */
   | { kind: 'ticketShare'; shareId: string }
+  /** Support replied: the Nora chat on that conversation (`null`: the newest open one). */
+  | { kind: 'support'; conversationId: string | null }
   /** An event's page: tickets are back (waitlist) or an organiser I follow posted it (web #285). */
   | { kind: 'event'; id: string }
   | { kind: 'inbox' }
@@ -21,6 +26,15 @@ export type PushTarget =
 export const CLAIM_TYPE = 'push_token_claim';
 /** Web notification type for a ticket a friend sent me (accepted and declined go to the sender). */
 export const SHARE_RECEIVED = 'ticket_share_received';
+/** Web notification type for a support agent's reply (`docs/mobile/SUPPORT_CHAT_API.md` §5). */
+export const SUPPORT_REPLY = 'support_reply';
+const conversationUuid = z.uuid();
+
+/** The conversation a `support_reply` names, when it is a UUID. */
+export function supportConversation(data: unknown): string | null {
+  const p = conversationUuid.safeParse(field(data, 'conversation_id'));
+  return p.success ? p.data : null;
+}
 /** Web #285: a waitlisted event has tickets again; an organiser I follow posted an event. */
 export const EVENT_TICKETS_AVAILABLE = 'event_tickets_available';
 export const NEW_EVENT_FROM_ORGANIZER = 'new_event_from_organizer';
@@ -70,6 +84,8 @@ export function pushTarget(data: unknown, mode: string): PushTarget {
   const isRequest = isRequestType(requestType) && requestId !== null;
   if (mode === 'vendor') return isRequest ? { kind: 'vendorRequest', id: requestId } : null;
   if (mode !== 'customer') return null;
+  if (field(data, 'type') === SUPPORT_REPLY)
+    return { kind: 'support', conversationId: supportConversation(data) };
   // `booking_id` of a received share is the sender's booking, never one of mine: only the request.
   if (field(data, 'type') === SHARE_RECEIVED) {
     const shareId = uuid(data, 'ticket_share_id');

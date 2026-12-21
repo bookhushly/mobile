@@ -1,6 +1,7 @@
 // Nora's message list, pure. A message has a stable `key` (local until the server names it) and
 // the server's `serverId` once known, so a row that comes back over Realtime or a refetch is
-// matched to the copy already on screen rather than shown twice.
+// matched to the copy already on screen rather than shown twice. A message to a person also has a
+// `clientId` (minted once, reused on every retry), which the server stores and echoes.
 
 export const NORA_MAX_CHARS = 500;
 /** Turns of history sent to the route (it accepts any number; we cap it, BACKEND_STATUS §9 37c). */
@@ -21,15 +22,24 @@ export type ChatMessage = {
   delivery: Delivery;
   /** For `failed`: the line shown under it. */
   failNote: string | null;
+  /** The idempotency key sent with a message to a person (`client_id`); user messages only. */
+  clientId?: string;
 };
 /** A system line (the route's limit message). */
 export type ChatNotice = { kind: 'notice'; key: string; text: string };
 export type ChatItem = ChatMessage | ChatNotice;
 
-export type ServerMessage = { id: string; role: NoraRole; content: string; createdAt: string };
+export type ServerMessage = {
+  id: string;
+  role: NoraRole;
+  content: string;
+  createdAt: string;
+  /** `client_id` where the server stored one (web PR 287); absent from older rows and servers. */
+  clientId?: string | null;
+};
 export type WindowTurn = { role: 'user' | 'assistant'; content: string };
 
-export function userMessage(key: string, content: string): ChatMessage {
+export function userMessage(key: string, content: string, clientId?: string): ChatMessage {
   return {
     kind: 'message',
     key,
@@ -38,6 +48,7 @@ export function userMessage(key: string, content: string): ChatMessage {
     content,
     delivery: 'sending',
     failNote: null,
+    ...(clientId === undefined ? {} : { clientId }),
   };
 }
 
@@ -84,9 +95,27 @@ export function setServerId(items: readonly ChatItem[], key: string, serverId: s
 const same = (m: ChatMessage, role: NoraRole, content: string) =>
   m.role === role && m.content.trim() === content.trim();
 
+/** The local copy a server row is: by `client_id` when the row has one, else by role and text. */
+function localCopy(list: readonly ChatItem[], r: ServerMessage): number {
+  const cid = r.clientId ?? null;
+  if (cid !== null) {
+    return list.findIndex(
+      (it) => it.kind === 'message' && it.serverId === null && it.clientId === cid,
+    );
+  }
+  return list.findIndex(
+    (it) =>
+      it.kind === 'message' &&
+      it.serverId === null &&
+      it.delivery !== 'failed' &&
+      same(it, r.role, r.content),
+  );
+}
+
 /**
  * Rows from the server (a refetch or one Realtime INSERT), oldest first. A row already shown is
- * skipped; a local copy with the same role and text (not failed) takes its id; anything else is
+ * skipped; the local copy it is (same `client_id`, or with none the same role and text and not
+ * failed) takes its id and is sent (the server has it, whatever our side saw); anything else is
  * added at the end.
  */
 export function addServerRows(
@@ -98,17 +127,15 @@ export function addServerRows(
   for (const r of sorted) {
     const list: readonly ChatItem[] = out ?? items;
     if (list.some((it) => it.kind === 'message' && it.serverId === r.id)) continue;
-    const local = list.findIndex(
-      (it) =>
-        it.kind === 'message' &&
-        it.serverId === null &&
-        it.delivery !== 'failed' &&
-        same(it, r.role, r.content),
-    );
+    const local = localCopy(list, r);
     if (local >= 0) {
-      out = list.map((it, i) =>
-        i === local && it.kind === 'message' ? { ...it, serverId: r.id } : it,
-      );
+      out = list.map((it, i) => {
+        if (i !== local || it.kind !== 'message') return it;
+        // Matched by `client_id`: stored, even if our request looked failed.
+        return it.delivery === 'failed'
+          ? { ...it, serverId: r.id, delivery: 'sent' as const, failNote: null }
+          : { ...it, serverId: r.id };
+      });
     } else {
       out = [
         ...list,

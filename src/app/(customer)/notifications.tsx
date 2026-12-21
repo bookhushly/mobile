@@ -22,6 +22,13 @@ export default function NotificationsRoute() {
       onOpenShare={(share) => {
         router.navigate({ pathname: '/bookings', params: { share } });
       }}
+      onOpenSupport={(conversation) => {
+        router.push(
+          conversation === null
+            ? '/help/chat'
+            : { pathname: '/help/chat', params: { conversation } },
+        );
+      }}
       onOpenListing={(kind, id) => {
         router.push({ pathname: '/listing/[kind]/[id]', params: { kind, id } });
       }}

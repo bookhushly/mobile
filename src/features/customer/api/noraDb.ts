@@ -1,19 +1,14 @@
 import { z } from 'zod';
 
 import { read, type DbRow } from '@/features/customer/api/customerDb';
-import {
-  NORA_MAX_CHARS,
-  type ConversationStatus,
-  type ServerMessage,
-} from '@/features/customer/domain/nora';
+import type { ConversationStatus, ServerMessage } from '@/features/customer/domain/nora';
 import { conversationRow, messageRow } from '@/features/customer/schemas/nora';
 import type { ApiError } from '@/shared/lib/errors';
-import { err, ok, type Result } from '@/shared/lib/result';
+import { ok, type Result } from '@/shared/lib/result';
 import { supabase } from '@/shared/supabase/client';
 
 // support_conversations / support_messages under the customer's own-row RLS (BACKEND_STATUS §7).
-// The handoff and the messages sent to a person are direct writes, as the web widget does them,
-// until the web adds server routes and locks the tables (§9 item 37d).
+// Reads only: the handoff and the messages to a person go through the web's routes (`noraApi`).
 
 /** The newest messages of a conversation that are read; older ones are not shown. */
 const MESSAGES_LIMIT = 200;
@@ -25,13 +20,9 @@ export type NoraQuery = PromiseLike<DbRow> & {
   limit(count: number): NoraQuery;
   maybeSingle(): PromiseLike<DbRow>;
 };
-type Returning = { select(columns: 'id'): PromiseLike<DbRow> };
-type Filtered = { eq(column: string, value: string): Filtered } & Returning;
 export type NoraClient = {
   from(table: 'support_conversations' | 'support_messages'): {
     select(columns: string): NoraQuery;
-    insert(values: Record<string, unknown>): Returning;
-    update(values: Record<string, unknown>): Filtered;
   };
 };
 
@@ -39,11 +30,12 @@ export type Thread = {
   conversationId: string | null;
   status: ConversationStatus | null;
   rows: ServerMessage[];
+  /** The helping agent's first name; `undefined` before migration 20261221140000. */
+  assignedName?: string | null;
 };
 
 const conversations = z.array(conversationRow);
 const maybeConversation = conversationRow.nullable();
-const ids = z.array(z.object({ id: z.string() }));
 // A row the app can't read (a role added later) is left out, never fatal.
 const messages = z.array(z.unknown()).transform((rows) =>
   rows
@@ -56,6 +48,7 @@ const messages = z.array(z.unknown()).transform((rows) =>
               role: p.data.role,
               content: p.data.content,
               createdAt: p.data.created_at,
+              ...(p.data.client_id == null ? {} : { clientId: p.data.client_id }),
             },
           ]
         : [];
@@ -63,8 +56,10 @@ const messages = z.array(z.unknown()).transform((rows) =>
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
 );
 
-/** RLS answers a write it refuses (or a stale session) with "0 rows". */
-const nothingChanged = (): Result<never, ApiError> => err({ kind: 'forbidden' });
+// Only what the app reads. `assigned_name` and `client_id` need migration 20261221140000, applied on
+// production 2026-12-21 (owner's check: both columns, the trigger and the index present).
+const CONVERSATION_COLUMNS = 'id, status, assigned_name';
+const MESSAGE_COLUMNS = 'id, role, content, created_at, client_id';
 
 export function createNoraDb(client: NoraClient) {
   return {
@@ -78,7 +73,7 @@ export function createNoraDb(client: NoraClient) {
         const r = await read(
           client
             .from('support_conversations')
-            .select('id, status')
+            .select(CONVERSATION_COLUMNS)
             .eq('user_id', userId)
             .neq('status', 'resolved')
             .order('created_at', { ascending: false })
@@ -91,8 +86,10 @@ export function createNoraDb(client: NoraClient) {
         const r = await read(
           client
             .from('support_conversations')
-            .select('id, status')
+            .select(CONVERSATION_COLUMNS)
             .eq('id', conversationId)
+            // RLS already limits it to own rows; named too, so another's id never reads.
+            .eq('user_id', userId)
             .maybeSingle(),
           maybeConversation,
         );
@@ -103,50 +100,19 @@ export function createNoraDb(client: NoraClient) {
       const m = await read(
         client
           .from('support_messages')
-          .select('id, role, content, created_at')
+          .select(MESSAGE_COLUMNS)
           .eq('conversation_id', conv.id)
           .order('created_at', { ascending: false })
           .limit(MESSAGES_LIMIT),
         messages,
       );
       if (!m.ok) return m;
-      return ok({ conversationId: conv.id, status: conv.status, rows: m.value });
-    },
-
-    /** Talk to a person: the own row to `pending_human`, checked to have changed. */
-    async handOff(conversationId: string): Promise<Result<void, ApiError>> {
-      const r = await read(
-        client
-          .from('support_conversations')
-          .update({ status: 'pending_human' })
-          .eq('id', conversationId)
-          .select('id'),
-        ids,
-      );
-      if (!r.ok) return r;
-      return r.value.length === 0 ? nothingChanged() : ok(undefined);
-    },
-
-    /** A message to a person: only ever `role: 'user'`, never through the route (no bot reply). */
-    async insertUserMessage(
-      conversationId: string,
-      text: string,
-    ): Promise<Result<string, ApiError>> {
-      const r = await read(
-        client
-          .from('support_messages')
-          .insert({
-            conversation_id: conversationId,
-            role: 'user',
-            content: text.trim().slice(0, NORA_MAX_CHARS),
-            status: 'sent',
-          })
-          .select('id'),
-        ids,
-      );
-      if (!r.ok) return r;
-      const id = r.value[0]?.id;
-      return id === undefined ? nothingChanged() : ok(id);
+      return ok({
+        conversationId: conv.id,
+        status: conv.status,
+        rows: m.value,
+        ...(conv.assigned_name === undefined ? {} : { assignedName: conv.assigned_name }),
+      });
     },
   };
 }
@@ -155,14 +121,6 @@ export type NoraDb = ReturnType<typeof createNoraDb>;
 const live: NoraClient = {
   from: (table) => ({
     select: (columns) => supabase.from(table).select<string, unknown>(columns),
-    insert: (values) => ({ select: (c) => supabase.from(table).insert(values).select(c) }),
-    update: (values) => {
-      const wrapUpdate = (b: ReturnType<ReturnType<typeof supabase.from>['update']>): Filtered => ({
-        eq: (column, value) => wrapUpdate(b.eq(column, value)),
-        select: (c) => b.select(c),
-      });
-      return wrapUpdate(supabase.from(table).update(values));
-    },
   }),
 };
 export const noraDb = createNoraDb(live);

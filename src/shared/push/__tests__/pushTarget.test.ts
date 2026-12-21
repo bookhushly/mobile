@@ -77,6 +77,28 @@ describe('pushTarget (web lib/push/dispatch.js data)', () => {
     ).toEqual({ kind: 'inbox' });
     expect(pushTarget({ type: 'ticket_share_received' }, 'customer')).toEqual({ kind: 'inbox' });
   });
+  it('a support_reply opens the Nora chat on its conversation', () => {
+    expect(
+      pushTarget(
+        { type: 'support_reply', category: 'message', link: '/help', conversation_id: UUID },
+        'customer',
+      ),
+    ).toEqual({ kind: 'support', conversationId: UUID });
+  });
+  it('a support_reply with no usable conversation id still opens the chat, on the newest', () => {
+    expect(pushTarget({ type: 'support_reply', conversation_id: 'x,eq.y' }, 'customer')).toEqual({
+      kind: 'support',
+      conversationId: null,
+    });
+    expect(pushTarget({ type: 'support_reply' }, 'customer')).toEqual({
+      kind: 'support',
+      conversationId: null,
+    });
+  });
+  it('a support_reply opens nothing outside customer mode', () => {
+    expect(pushTarget({ type: 'support_reply', conversation_id: UUID }, 'vendor')).toBeNull();
+    expect(pushTarget({ type: 'support_reply', conversation_id: UUID }, 'gate')).toBeNull();
+  });
   it('a customer’s request push opens the request, or the one quote it names', () => {
     expect(
       pushTarget({ type: 'new_offer', requestType: 'car_rental', requestId: UUID }, 'customer'),

@@ -1,6 +1,7 @@
 import { userMessage } from '@/features/customer/domain/nora/chat';
 import {
   applyOutcome,
+  applyPersonSend,
   EMPTY_THREAD,
   foldThread,
   freshIfClosed,
@@ -58,6 +59,50 @@ it('unreachable: not sent, our own line', () => {
   const t = applyOutcome(start, 'l1', { kind: 'unreachable' }, UNREACHABLE);
   expect(t.items[0]).toMatchObject({ delivery: 'failed', failNote: UNREACHABLE });
   expect(t.limited).toBe(false);
+});
+
+it('human: sent, no assistant bubble, waiting for the person', () => {
+  const t = applyOutcome(
+    { ...start, conversationId: 'c1', status: 'bot' },
+    'l1',
+    { kind: 'human', conversationId: 'c1' },
+    UNREACHABLE,
+  );
+  expect(t.items).toHaveLength(1);
+  expect(t.items[0]).toMatchObject({ role: 'user', delivery: 'sent' });
+  expect(t.status).toBe('pending_human');
+  expect(t.conversationId).toBe('c1');
+});
+
+it('human with no conversation at all is a failure, not waiting', () => {
+  const t = applyOutcome(start, 'l1', { kind: 'human', conversationId: null }, UNREACHABLE);
+  expect(t.status).toBeNull();
+  expect(t.conversationId).toBeNull();
+  expect(t.items[0]).toMatchObject({ delivery: 'failed', failNote: UNREACHABLE });
+});
+
+it('human keeps a person who already has it', () => {
+  const t = applyOutcome(
+    { ...start, conversationId: 'c1', status: 'active_human' },
+    'l1',
+    { kind: 'human', conversationId: 'c1' },
+    UNREACHABLE,
+  );
+  expect(t.status).toBe('active_human');
+});
+
+it('off: sent, the server’s text shown, Nora sends stop', () => {
+  const t = applyOutcome(
+    start,
+    'l1',
+    { kind: 'off', reply: 'Nora is resting', conversationId: 'c1' },
+    UNREACHABLE,
+  );
+  expect(t.off).toBe(true);
+  expect(t.conversationId).toBe('c1');
+  expect(t.status).toBe('bot');
+  expect(t.items[0]).toMatchObject({ delivery: 'sent' });
+  expect(t.items[1]).toMatchObject({ role: 'assistant', content: 'Nora is resting' });
 });
 
 it('an existing status is kept', () => {
@@ -164,6 +209,13 @@ describe('foldThread', () => {
     expect(foldThread(now, null, snap)).toBe(now);
   });
 
+  it('takes the assigned name the read gives, keeps it when the read doesn’t say', () => {
+    const named = foldThread(EMPTY_THREAD, null, { ...snap, assignedName: 'Ada' });
+    expect(named.assignedName).toBe('Ada');
+    expect(foldThread(named, 'c1', snap).assignedName).toBe('Ada');
+    expect(foldThread(named, 'c1', { ...snap, assignedName: null }).assignedName).toBeNull();
+  });
+
   it('keeps local messages that the server lacks', () => {
     const now: NoraThread = {
       ...EMPTY_THREAD,
@@ -171,5 +223,52 @@ describe('foldThread', () => {
       items: [userMessage('l1', 'x')],
     };
     expect(foldThread(now, 'c1', snap).items.map((i) => i.key)).toEqual(['l1', 's9']);
+  });
+});
+
+describe('applyPersonSend', () => {
+  const notes = { unreachable: 'Couldn’t reach support.', changed: 'Back with Nora.' };
+  const withPerson: NoraThread = {
+    ...EMPTY_THREAD,
+    conversationId: 'c1',
+    status: 'active_human',
+    items: [userMessage('l1', 'Hi', 'cid-1')],
+  };
+
+  it('stored: sent, with the server id', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'stored', id: 'm1' }, notes);
+    expect(t.items[0]).toMatchObject({ delivery: 'sent', serverId: 'm1', clientId: 'cid-1' });
+  });
+
+  it('failed: not sent, to try again (with the same client_id)', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'failed' }, notes);
+    expect(t.items[0]).toMatchObject({
+      delivery: 'failed',
+      failNote: notes.unreachable,
+      clientId: 'cid-1',
+    });
+    expect(t.status).toBe('active_human');
+  });
+
+  it('moved back to Nora: not sent, the chat is Nora’s again', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'moved', status: 'bot' }, notes);
+    expect(t.status).toBe('bot');
+    expect(t.items[0]).toMatchObject({ delivery: 'failed', failNote: notes.changed });
+  });
+
+  it('closed: not sent, the chat is closed', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'moved', status: 'resolved' }, notes);
+    expect(t.status).toBe('resolved');
+    expect(t.items[0]).toMatchObject({ delivery: 'failed', failNote: null });
+  });
+
+  it('gone: closed for this screen, so the next message starts a new conversation', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c1', { kind: 'gone' }, notes);
+    expect(t.status).toBe('resolved');
+  });
+
+  it('a status for another conversation is not applied', () => {
+    const t = applyPersonSend(withPerson, 'l1', 'c0', { kind: 'moved', status: 'bot' }, notes);
+    expect(t.status).toBe('active_human');
   });
 });

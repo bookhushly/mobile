@@ -43,6 +43,8 @@ type Props = {
   onOpenTab: (tab: 'bookings' | 'account') => void;
   /** A friend's ticket request: Bookings, on that request. */
   onOpenShare: (shareId: string) => void;
+  /** A support reply: the Nora chat, on that conversation when it names one. */
+  onOpenSupport: (conversationId: string | null) => void;
   /** A listing page (the waitlist and follow notifications link `/services/{id}`). */
   onOpenListing: (kind: ListingKind, id: string) => void;
 };
@@ -54,6 +56,7 @@ export function NotificationsScreen({
   onOpenBooking,
   onOpenTab,
   onOpenShare,
+  onOpenSupport,
   onOpenListing,
 }: Props) {
   const notes = useNotifications(userId);
@@ -109,6 +112,7 @@ export function NotificationsScreen({
     if (target === null) return;
     if (target.kind === 'booking') onOpenBooking(target.bookingKind, target.id);
     else if (target.kind === 'ticketShare') onOpenShare(target.shareId);
+    else if (target.kind === 'support') onOpenSupport(target.conversationId);
     else if (target.kind === 'listing') onOpenListing(target.listingKind, target.id);
     else onOpenTab(target.tab);
   };

@@ -1,5 +1,13 @@
-import { addReply, addServerRows, setDelivery, type ChatItem, type ServerMessage } from './chat';
+import {
+  addReply,
+  addServerRows,
+  setDelivery,
+  setServerId,
+  type ChatItem,
+  type ServerMessage,
+} from './chat';
 import { nextConversationId, type SendOutcome } from './reply';
+import type { PersonSendOutcome } from './routes';
 import type { ConversationStatus } from './status';
 
 /** Everything the chat screen shows, kept in memory only (TanStack Query's cache). */
@@ -9,6 +17,10 @@ export type NoraThread = {
   items: readonly ChatItem[];
   /** The route's hourly limit was reached: no more messages to Nora on this screen. */
   limited: boolean;
+  /** Nora is switched off on the server (`feature_off`): no more messages to Nora here. */
+  off: boolean;
+  /** The first name of the person helping (`assigned_name`), when the server has one. */
+  assignedName: string | null;
 };
 
 export const EMPTY_THREAD: NoraThread = {
@@ -16,6 +28,8 @@ export const EMPTY_THREAD: NoraThread = {
   status: null,
   items: [],
   limited: false,
+  off: false,
+  assignedName: null,
 };
 
 /** A resolved conversation ends the thread: the next message starts a new one. */
@@ -28,6 +42,8 @@ export type ThreadSnapshot = {
   conversationId: string | null;
   status: ConversationStatus | null;
   rows: readonly ServerMessage[];
+  /** `undefined`: the read didn't say (an older database), so what we had is kept. */
+  assignedName?: string | null;
 };
 
 /**
@@ -40,6 +56,8 @@ export function foldThread(t: NoraThread, asked: string | null, s: ThreadSnapsho
     ...t,
     conversationId: s.conversationId ?? t.conversationId,
     status: s.status ?? t.status,
+    assignedName:
+      s.conversationId === null || s.assignedName === undefined ? t.assignedName : s.assignedName,
     items: addServerRows(t.items, s.rows),
   };
 }
@@ -118,9 +136,63 @@ export function applyOutcome(
           { kind: 'notice', key: `${key}:limit`, text: o.reply },
         ],
       };
+    case 'human':
+      // No conversation to wait on (the server named none): nothing to show it went anywhere.
+      if (conversationId === null)
+        return { ...t, items: setDelivery(t.items, key, 'failed', unreachable) };
+      // A person took the chat meanwhile: the message was stored for them; no bubble from Nora.
+      return {
+        ...t,
+        conversationId,
+        status:
+          t.status === 'pending_human' || t.status === 'active_human' ? t.status : 'pending_human',
+        items: setDelivery(t.items, key, 'sent'),
+      };
+    case 'off':
+      return {
+        ...t,
+        off: true,
+        conversationId,
+        status,
+        items: addReply(setDelivery(t.items, key, 'sent'), key, o.reply),
+      };
     case 'failed':
       return { ...t, conversationId, status, items: setDelivery(t.items, key, 'failed', o.reply) };
     case 'unreachable':
       return { ...t, items: setDelivery(t.items, key, 'failed', unreachable) };
+  }
+}
+
+/**
+ * The messages route's answer to the message `key`, sent on `conversationId`. `gone` only once a
+ * read confirmed it. `changed`: the line under a message the chat moved away from.
+ */
+export function applyPersonSend(
+  t: NoraThread,
+  key: string,
+  conversationId: string,
+  o: PersonSendOutcome,
+  notes: { unreachable: string; changed: string },
+): NoraThread {
+  const here = t.conversationId === conversationId;
+  switch (o.kind) {
+    case 'stored':
+      return { ...t, items: setServerId(setDelivery(t.items, key, 'sent'), key, o.id) };
+    case 'moved':
+      // Back with Nora: Try again asks her. Closed: the status line says to start a new chat.
+      return {
+        ...t,
+        status: here ? o.status : t.status,
+        items: setDelivery(t.items, key, 'failed', o.status === 'bot' ? notes.changed : null),
+      };
+    case 'gone':
+      // Not this user's any more: the next message starts a new conversation.
+      return {
+        ...t,
+        status: here ? 'resolved' : t.status,
+        items: setDelivery(t.items, key, 'failed'),
+      };
+    case 'failed':
+      return { ...t, items: setDelivery(t.items, key, 'failed', notes.unreachable) };
   }
 }

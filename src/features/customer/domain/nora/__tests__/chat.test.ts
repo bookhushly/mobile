@@ -114,6 +114,41 @@ describe('addServerRows (dedupe)', () => {
   });
 });
 
+describe('addServerRows (client_id)', () => {
+  const withCid = (id: string, content: string, clientId: string | null) => ({
+    ...row(id, 'user', content),
+    clientId,
+  });
+
+  it('matches its local copy by client_id, even with other text (html stripped)', () => {
+    const local = userMessage('l1', 'Hi <b>there</b>', 'cid-1');
+    const out = addServerRows([local], [withCid('s1', 'Hi there', 'cid-1')]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ key: 'l1', serverId: 's1' });
+  });
+
+  it('a failed copy whose client_id the server has is sent after all', () => {
+    const failed = setDelivery([userMessage('l1', 'Hi', 'cid-1')], 'l1', 'failed', 'Couldn’t');
+    const out = addServerRows(failed, [withCid('s1', 'Hi', 'cid-1')]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ serverId: 's1', delivery: 'sent', failNote: null });
+  });
+
+  it('a row with a client_id never takes a same-text copy with another or none', () => {
+    const a = userMessage('l1', 'Hi', 'cid-1');
+    const b = userMessage('l2', 'Hi');
+    const out = addServerRows([a, b], [withCid('s1', 'Hi', 'cid-other')]);
+    expect(out).toHaveLength(3);
+    expect(out[2]).toMatchObject({ key: 's1', serverId: 's1' });
+  });
+
+  it('a row without one still matches by text', () => {
+    const out = addServerRows([userMessage('l1', 'Hi', 'cid-1')], [withCid('s1', 'Hi', null)]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ key: 'l1', serverId: 's1' });
+  });
+});
+
 describe('addReply', () => {
   it('skips a reply that realtime already delivered after the user message', () => {
     const items = addServerRows([userMessage('l1', 'Hi')], [row('s2', 'assistant', 'Hello')]);
