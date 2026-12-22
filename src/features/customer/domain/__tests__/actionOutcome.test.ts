@@ -2,6 +2,7 @@ import {
   cancelOutcome,
   cancelShareOutcome,
   claimOutcome,
+  notFoundOrSharingOff,
   refundOutcome,
   respondOutcome,
   reviewOutcome,
@@ -183,4 +184,18 @@ describe('ticket sharing', () => {
       );
     },
   );
+});
+
+describe('notFoundOrSharingOff: a share write’s 404 told apart by re-reading my outgoing list', () => {
+  it('the list 404s too: the sharing switch is off', () => {
+    expect(notFoundOrSharingOff(err({ kind: 'notFound', code: 'not_found' }))).toBe('sharingOff');
+  });
+  it.each<[string, Parameters<typeof notFoundOrSharingOff>[0]]>([
+    ['the list answers', ok([])],
+    ['the list fails', err({ kind: 'network' })],
+    ['the list is rate limited', err({ kind: 'rateLimited' })],
+    ['the list 503s', err({ kind: 'unavailable', status: 503 })],
+  ])('%s: it stays not found', (_name, list) => {
+    expect(notFoundOrSharingOff(list)).toBe('notFound');
+  });
 });
