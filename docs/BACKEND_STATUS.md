@@ -335,7 +335,7 @@ Everything else in this section is history: fixed items are marked below. Items 
 
 **Owner or ops**
 
-13. Set the Android fingerprints so `/.well-known/assetlinks.json` stops answering 404 (Android app links).
+13. ~~Set the Android fingerprints so `/.well-known/assetlinks.json` stops answering 404 (Android app links).~~ **Done (verified 2026-12-22):** production serves `assetlinks.json` (200) for `com.bookhushly.app` with one SHA-256 fingerprint, `28:FB:B9:…:38:47`, which matches the signing certificate of the latest EAS `preview` APK (read from its v2 signature block); `app.json` has the matching `autoVerify` intent filter for `https://bookhushly.com/payment/app-return`. When the app ships on Google Play with Play App Signing, add Play's app-signing key fingerprint to `ANDROID_SHA256_CERT_FINGERPRINTS` (comma-separated) and redeploy.
 14. Confirm `TICKET_TOKEN_FORMAT=2` (keys are live; are customer tickets issued as BH2?).
 15. ~~Confirm the `expire-holds` cron job is registered.~~ **Done 2026-12-22 (owner):** the cron-job.org job (POST `https://bookhushly.com/api/bookings/expire-holds`, Bearer `CRON_SECRET`, every 10 min) is up and running; a read-only check the same day found no unpaid hotel or apartment hold older than 45 minutes.
 16. Native auth: confirm `mailer_otp_exp` and the live Send Email hook; turn off raw anon sign-up (orphan auth users); say whether recovery reaches an unconfirmed account. **Mostly done 2026-12-22 (owner, Supabase dashboard):** OTP expiry is 3600 s; the Send Email hook is on; raw sign-up stays on by the owner's decision. Still unanswered: whether recovery reaches an unconfirmed account.
