@@ -2,6 +2,7 @@ import {
   cancelNotice,
   cancelShareNotice,
   refundNotice,
+  shareNotice,
   transferNotice,
 } from '@/features/customer/ui/actionText';
 
@@ -38,6 +39,7 @@ describe('cancelShareNotice: each refusal in its own words, never "pull to refre
     ['forbidden', 'danger', 'This ticket isn’t on your account.'],
     ['notFound', 'warning', 'This send is no longer waiting to be accepted.'],
     ['sharingClosed', 'warning', 'Sending closes 2 hours before the event'],
+    ['sharingOff', 'warning', 'Ticket sharing is turned off for now. Your ticket stays with you.'],
   ] as const)('%s', (reason, tone, message) => {
     const n = cancelShareNotice({ kind: 'refused', reason });
     expect(n).toEqual({ tone, message });
@@ -48,4 +50,14 @@ describe('cancelShareNotice: each refusal in its own words, never "pull to refre
     expect(cancelShareNotice({ kind: 'uncertain' }).tone).toBe('neutral');
     expect(cancelShareNotice({ kind: 'rateLimited', retryAfterSec: 3 }).tone).toBe('neutral');
   });
+});
+
+it('a send while the sharing switch is off says so, not "isn’t on your account"', () => {
+  expect(shareNotice({ kind: 'refused', reason: 'sharingOff' })).toEqual({
+    tone: 'warning',
+    message: 'Ticket sharing is turned off for now. Your ticket stays with you.',
+  });
+  expect(shareNotice({ kind: 'refused', reason: 'notFound' }).message).toBe(
+    'This ticket isn’t on your account.',
+  );
 });

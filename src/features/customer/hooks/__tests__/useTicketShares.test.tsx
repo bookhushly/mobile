@@ -177,10 +177,16 @@ describe('lost answers (D)', () => {
   });
 
   async function hookOf<T>(use: () => T) {
-    const qc = client();
-    const h = await renderHook(use, { wrapper: wrapper(qc) });
-    return h.result;
+    return (await hookWithClient(use)).result;
   }
+
+  async function hookWithClient<T>(use: () => T) {
+    const qc = client();
+    const invalidate = jest.spyOn(qc, 'invalidateQueries');
+    const h = await renderHook(use, { wrapper: wrapper(qc) });
+    return { result: h.result, invalidate };
+  }
+  const outgoingKey = { queryKey: customerKeys.shares(USER, 'outgoing') };
 
   describe('useShareTicket', () => {
     it('a lost send with nothing on the list yet stays unsure while it may still land', async () => {
@@ -333,6 +339,100 @@ describe('lost answers (D)', () => {
         await r.current.accept();
       });
       expect(r.current.state.kind).toBe('uncertain');
+    });
+  });
+
+  describe('a 404 on a share write (switch off vs. not found)', () => {
+    const NOT_FOUND = { ok: false as const, error: { kind: 'notFound' as const, code: 'not_found' } };
+
+    it('send: the list 404s too, so sharing is off (and the list is re-read)', async () => {
+      shareMock.mockResolvedValue(NOT_FOUND);
+      listMock.mockResolvedValue(NOT_FOUND);
+      const r = await hookOf(() => useShareTicket(USER, 't1'));
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(r.current.state).toMatchObject({ kind: 'refused', reason: 'sharingOff' });
+      expect(listMock).toHaveBeenCalledWith(expect.anything(), 'outgoing');
+    });
+
+    it('send: the list answers, so it really is not found', async () => {
+      shareMock.mockResolvedValue(NOT_FOUND);
+      listMock.mockResolvedValue(ok([]));
+      const r = await hookOf(() => useShareTicket(USER, 't1'));
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(r.current.state).toMatchObject({ kind: 'refused', reason: 'notFound' });
+    });
+
+    it('send: sharing off re-reads the outgoing list (hides the section) and clears the latch', async () => {
+      shareMock.mockResolvedValue(NOT_FOUND);
+      listMock.mockResolvedValue(NOT_FOUND);
+      const { result: r, invalidate } = await hookWithClient(() => useShareTicket(USER, 't1'));
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(invalidate).toHaveBeenCalledWith(outgoingKey);
+      expect(unsettled.get(USER, 'event', 't1')).toBeNull();
+      // A decided answer: pressing Send again posts again, it doesn't just re-read.
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(shareMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('send: a list that fails for a moment keeps "not found", never "sharing off"', async () => {
+      shareMock.mockResolvedValue(NOT_FOUND);
+      listMock.mockResolvedValue(LOST);
+      const r = await hookOf(() => useShareTicket(USER, 't1'));
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(r.current.state).toMatchObject({ kind: 'refused', reason: 'notFound' });
+    });
+
+    it('cancel: the list answers, so it really is not found', async () => {
+      cancelMock.mockResolvedValue(NOT_FOUND);
+      listMock.mockResolvedValue(ok([share()]));
+      const r = await hookOf(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state).toMatchObject({ kind: 'refused', reason: 'notFound' });
+    });
+
+    it('a lost send whose re-read 404s stays unsure but hides the section', async () => {
+      shareMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(NOT_FOUND);
+      const { result: r, invalidate } = await hookWithClient(() => useShareTicket(USER, 't1'));
+      await act(async () => {
+        await r.current.send('p@x.com');
+      });
+      expect(r.current.state.kind).toBe('uncertain');
+      expect(invalidate).toHaveBeenCalledWith(outgoingKey);
+    });
+
+    it('a lost cancel whose re-read 404s stays unsure but hides the section', async () => {
+      cancelMock.mockResolvedValue(LOST);
+      listMock.mockResolvedValue(NOT_FOUND);
+      const { result: r, invalidate } = await hookWithClient(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state.kind).toBe('uncertain');
+      expect(invalidate).toHaveBeenCalledWith(outgoingKey);
+    });
+
+    it('cancel: the list 404s too, so sharing is off; never re-sends the DELETE', async () => {
+      cancelMock.mockResolvedValue(NOT_FOUND);
+      listMock.mockResolvedValue(NOT_FOUND);
+      const r = await hookOf(() => useCancelShare(USER, 't1'));
+      await act(async () => {
+        await r.current.cancel();
+      });
+      expect(r.current.state).toMatchObject({ kind: 'refused', reason: 'sharingOff' });
+      expect(cancelMock).toHaveBeenCalledTimes(1);
     });
   });
 

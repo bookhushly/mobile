@@ -100,7 +100,9 @@ const shareRow = z
 /**
  * One odd row (an unknown status, a ticket or event the server couldn't join) is dropped on its
  * own, as the received groups are: the rest of the list still shows. A share without its booking,
- * ticket or event couldn't be drawn honestly, so it isn't made nullable.
+ * ticket or event couldn't be drawn honestly, so it isn't made nullable. Nothing answerable is
+ * lost: the server marks a pending share whose ticket or event it can't find `expired`
+ * (web app/api/tickets/shares/route.js, effectiveStatus: no cutoff → expired).
  */
 export const sharesBody = z
   .object({ shares: z.array(shareRow.nullable().catch(null)) })
@@ -117,12 +119,17 @@ export const respondBody = z
     z.object({
       status: z.literal('accepted'),
       ticket_id: z.string(),
-      booking_id: z.string(),
+      // Null when the server's follow-up ticket read failed; the accept itself went through.
+      booking_id: z.string().nullable(),
     }),
     z.object({ status: z.literal('declined') }),
   ])
   .transform((b): RespondResult =>
     b.status === 'accepted'
-      ? { status: 'accepted', ticketId: b.ticket_id, bookingId: b.booking_id }
+      ? {
+          status: 'accepted',
+          ticketId: b.ticket_id,
+          ...(b.booking_id === null ? {} : { bookingId: b.booking_id }),
+        }
       : { status: 'declined' },
   );
