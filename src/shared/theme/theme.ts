@@ -12,9 +12,17 @@ export const color = {
   actionFill: palette.violet600,
   actionPressed: palette.violet700,
   onAction: palette.white,
-  // Links are text-coloured and underlined; violet is saved for the primary action.
-  linkText: palette.ink,
+  // Brand violet carries the 10 % (2026-12-22, owner: "we pushed the brand colour away"): the
+  // primary action, links (violet 700, 7.1:1, still underlined), selected states and focus. Pages,
+  // text and structure stay white, grey and ink (the 60 and the 30).
+  linkText: palette.violet700,
   selectedWash: palette.violet100,
+  // A selected chip, toggle or tab: violet fill, white label (5.7:1); its text-only form is 700.
+  selectedFill: palette.violet600,
+  onSelected: palette.white,
+  selectedText: palette.violet700,
+  // The 2 px ring on a focused field.
+  focus: palette.violet600,
   // The opening screen only: matches the native splash (app.json), so the hand-over is seamless.
   brand: palette.violet600,
   // The scanner's dark surface (camera letterbox, top/bottom bars over the camera).
@@ -57,6 +65,7 @@ export const textTone = {
   textMuted: color.textMuted,
   onAction: color.onAction,
   linkText: color.linkText,
+  selectedText: color.selectedText,
   onInverse: color.onInverse,
   onInverseMuted: color.onInverseMuted,
   successFg: color.status.success.fg,

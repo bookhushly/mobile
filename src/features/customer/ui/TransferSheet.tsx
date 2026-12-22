@@ -130,7 +130,7 @@ export function TransferSheet(p: Props) {
       );
   } else {
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <Text variant="body" tone="textSecondary">
           They’ll get the tickets by email and see them in their Bookhushly account.
         </Text>

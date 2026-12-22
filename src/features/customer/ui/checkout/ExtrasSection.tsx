@@ -82,17 +82,17 @@ export function ExtrasSection({
       ? `Airport transfer · ${formatNaira(flatFee)}`
       : 'Airport transfer';
   return (
-    <Stack gap="s4" testID="extras">
+    <Stack gap="s5" testID="extras">
       <Text variant="title" accessibilityRole="header">
         Extras
       </Text>
       {extras.breakfast.map((b) => (
         <View
           key={b.id}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}
           testID={`breakfast-${b.id}`}
         >
-          <View style={{ flex: 1, gap: space.s1 }}>
+          <View style={{ flex: 1, gap: space.s2 }}>
             <Text variant="bodyStrong">{b.name}</Text>
             <Text variant="bodySm" tone="textSecondary" tabular>
               {`${formatNaira(b.pricePerPerson)} per person`}

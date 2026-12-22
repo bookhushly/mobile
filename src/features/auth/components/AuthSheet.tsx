@@ -146,7 +146,7 @@ export function AuthSheet({
           <View
             testID="auth-sheet-logo-wrap"
             // The mark belongs with the headline: 20 below it, not the 32 between sections.
-            style={{ marginBottom: space.s6 - space.s8 }}
+            style={{ marginBottom: space.s7 - space.s8 }}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >

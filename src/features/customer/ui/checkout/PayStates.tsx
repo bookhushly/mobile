@@ -142,7 +142,7 @@ export function PayStates(props: Props) {
       }
       footer={footer}
     >
-      <View style={{ gap: space.s4, paddingTop: space.s9 }} testID={`pay-${state}`}>
+      <View style={{ gap: space.s5, paddingTop: space.s9 }} testID={`pay-${state}`}>
         {state === 'checking' ? (
           <>
             <Spinner tone="textSecondary" />

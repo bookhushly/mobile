@@ -34,7 +34,7 @@ export function EmptyState({
   return (
     <View
       testID={testID}
-      style={{ alignItems: 'center', gap: space.s4, paddingVertical: space.s9 }}
+      style={{ alignItems: 'center', gap: space.s5, paddingVertical: space.s9 }}
     >
       {illustration !== undefined ? (
         <Illustration name={illustration} size={128} />

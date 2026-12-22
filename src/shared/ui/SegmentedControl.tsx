@@ -26,8 +26,8 @@ export function SegmentedControl<T extends string>({ value, options, onChange, t
         flexDirection: 'row',
         backgroundColor: color.wash,
         borderRadius: radius.rFull,
-        padding: space.s1,
-        gap: space.s1,
+        padding: space.s2,
+        gap: space.s2,
       }}
     >
       {options.map((o) => {
@@ -55,7 +55,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, t
           >
             <Text
               variant="label"
-              tone={selected ? 'textPrimary' : 'textSecondary'}
+              tone={selected ? 'selectedText' : 'textSecondary'}
               numberOfLines={2}
               align="center"
               maxScale={1.3}

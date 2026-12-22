@@ -2,7 +2,6 @@
 import { eventWhen } from '@/features/customer/domain/detailText';
 import {
   effectivePackagePrice,
-  roomTypeFrom,
   type EventStock,
   type ListingKind,
   type PackageLike,
@@ -20,17 +19,6 @@ export function httpsImages(urls: readonly string[] | null): string[] {
     .map((u) => u.trim())
     .filter((u) => u.toLowerCase().startsWith('https://'));
   return [...new Set(out)];
-}
-
-/** The lowest "from" price over the room types (D5), or null when none has a price. */
-export function hotelFromPrice(
-  roomTypes: readonly { id: string; base_price: number | null }[],
-  rates: readonly { room_type_id: string; price_per_night: number | null }[],
-): number | null {
-  const prices = roomTypes
-    .map((t) => roomTypeFrom(t, rates))
-    .filter((p): p is number => p !== null);
-  return prices.length > 0 ? Math.min(...prices) : null;
 }
 
 /** "1 king bed, 2 queen beds"; null without beds. */

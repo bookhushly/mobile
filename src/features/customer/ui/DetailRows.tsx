@@ -49,8 +49,8 @@ export function DetailRows({ rows, testID }: Props) {
                   key={c.label}
                   style={{
                     flex: 1,
-                    gap: space.s1,
-                    paddingLeft: i === 0 ? 0 : space.s4,
+                    gap: space.s2,
+                    paddingLeft: i === 0 ? 0 : space.s5,
                     borderLeftWidth: i === 0 ? 0 : borderWidth.hairline,
                     borderLeftColor: color.border,
                   }}
@@ -70,7 +70,7 @@ export function DetailRows({ rows, testID }: Props) {
             </View>
           );
         const text = (
-          <View style={{ flex: 1, gap: space.s1 }}>
+          <View style={{ flex: 1, gap: space.s2 }}>
             <Text variant="label" tone="textSecondary">
               {r.label}
             </Text>

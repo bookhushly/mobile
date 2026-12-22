@@ -142,7 +142,7 @@ function Details({ l }: { l: ListingCardModel }) {
               alignSelf: 'flex-start',
               gap: space.s2,
               paddingHorizontal: space.s3,
-              paddingVertical: space.s1,
+              paddingVertical: space.s2,
               borderRadius: radius.r2,
               backgroundColor: color.wash,
             }}
@@ -213,7 +213,7 @@ function FeatureDetails({ l }: { l: ListingCardModel }) {
     (x): x is string => x !== null,
   );
   return (
-    <View style={{ gap: space.s1 }}>
+    <View style={{ gap: space.s2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
         <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
           {l.title ?? KIND_WORD[l.kind]}
@@ -295,7 +295,7 @@ function ListingCardView({
       ]}
     >
       <PressableScale accessibilityRole="button" accessibilityLabel={spoken} onPress={open}>
-        <View style={{ gap: space.s4 }}>
+        <View style={{ gap: space.s5 }}>
           <Photo l={l} />
           {variant === 'feature' ? <FeatureDetails l={l} /> : <Details l={l} />}
         </View>

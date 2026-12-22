@@ -22,10 +22,10 @@ export function BellButton({ unread, onPress }: { unread: number; onPress: () =>
           accessibilityElementsHidden
           style={{
             position: 'absolute',
-            top: -space.s1,
-            right: -space.s1,
-            minWidth: space.s6,
-            paddingHorizontal: space.s1,
+            top: -space.s2,
+            right: -space.s2,
+            minWidth: space.s7,
+            paddingHorizontal: space.s2,
             borderRadius: radius.rFull,
             backgroundColor: color.actionFill,
             alignItems: 'center',

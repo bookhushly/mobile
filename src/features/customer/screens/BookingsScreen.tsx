@@ -152,7 +152,7 @@ export function BookingsScreen({
   const incoming = <IncomingShares userId={userId} highlightId={highlightShareId} />;
   if (lists === null) {
     body = (
-      <View style={{ gap: space.s4 }}>
+      <View style={{ gap: space.s5 }}>
         {incoming}
         {my.loading ? (
           <SkeletonRows count={6} />
@@ -217,7 +217,7 @@ export function BookingsScreen({
         : { type: 'request', key: `${x.item.service}:${x.item.r.id}`, req: x.item },
     );
     const header = (
-      <View style={{ gap: space.s4, paddingBottom: space.s3 }}>
+      <View style={{ gap: space.s5, paddingBottom: space.s3 }}>
         {my.saved !== null ? (
           <Banner
             tone="neutral"
@@ -285,7 +285,7 @@ export function BookingsScreen({
     else if (cars.loading || sends.loading || guards.loading) empty = <SkeletonRows count={2} />;
     else if (nothing)
       empty = (
-        <View style={{ gap: space.s4 }}>
+        <View style={{ gap: space.s5 }}>
           <EmptyState
             icon={Ticket}
             title="No bookings yet"

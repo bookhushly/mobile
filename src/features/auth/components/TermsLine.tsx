@@ -1,45 +1,38 @@
-import { View } from 'react-native';
-
 import { PRIVACY_URL, TERMS_URL } from '@/shared/config/store';
-import { space } from '@/shared/theme';
-import { Text, TextLink } from '@/shared/ui';
+import { Text } from '@/shared/ui';
 
-// Footer line under the Sign in and Create account forms, where the agreement happens: fine print (14) with two links at the same size.
+// Footer line under the Sign in and Create account forms, where the agreement happens: one centred
+// paragraph of fine print with the two links nested in it, so it wraps like a sentence. (As separate
+// 48 pt link boxes in a wrapping row, "Privacy policy" dropped to its own line with a gap above it.)
+// Inline links in a sentence are WCAG 2.5.8's own exception to the target size.
 export function TermsLine({ onOpenLink }: { onOpenLink: (url: string) => void }) {
-  const textTone = 'textSecondary';
-  const linkTone = 'link';
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'center',
-        columnGap: space.s1,
-      }}
-    >
-      <Text variant="bodySm" tone={textTone}>
-        By continuing you agree to our
-      </Text>
-      <TextLink
-        label="Terms"
-        inline
-        tone={linkTone}
+    <Text variant="bodySm" tone="textSecondary" align="center">
+      By continuing you agree to our{' '}
+      <Text
+        variant="bodySm"
+        tone="linkText"
+        accessibilityRole="link"
+        style={{ textDecorationLine: 'underline' }}
         onPress={() => {
           onOpenLink(TERMS_URL);
         }}
-      />
-      <Text variant="bodySm" tone={textTone}>
-        and
-      </Text>
-      <TextLink
-        label="Privacy policy"
-        inline
-        tone={linkTone}
+      >
+        Terms
+      </Text>{' '}
+      and{' '}
+      <Text
+        variant="bodySm"
+        tone="linkText"
+        accessibilityRole="link"
+        style={{ textDecorationLine: 'underline' }}
         onPress={() => {
           onOpenLink(PRIVACY_URL);
         }}
-      />
-    </View>
+      >
+        Privacy policy
+      </Text>
+      .
+    </Text>
   );
 }

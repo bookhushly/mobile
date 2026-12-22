@@ -44,13 +44,14 @@ export const palette = {
   scrimEnd: 'rgba(0,0,0,0.8)',
 } as const;
 
+// 8 pt grid (2026-12-22, owner): every step is a multiple of 8, with 4 as the one half-step for
+// tight inline pairs (icon beside label, title over its subline). The off-grid steps s1 (2), s4 (12)
+// and s6 (20) were removed and their uses rounded up to s2, s5 and s7. Keys keep their names so the
+// remaining steps read the same everywhere.
 export const space = {
-  s1: 2,
   s2: 4,
   s3: 8,
-  s4: 12,
   s5: 16,
-  s6: 20,
   s7: 24,
   s8: 32,
   s9: 40,

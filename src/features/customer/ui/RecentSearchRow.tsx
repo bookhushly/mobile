@@ -40,13 +40,13 @@ export function RecentSearchRow({ item, onPress, onRemove, testID }: Props) {
           minHeight: d.rowMin,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: space.s4,
+          gap: space.s5,
           paddingVertical: space.s3,
           backgroundColor: pressed ? color.wash : 'transparent',
         })}
       >
         <Icon as={Clock} size="sm" tone="textMuted" />
-        <View style={{ flex: 1, gap: space.s1 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text variant="bodyStrong" numberOfLines={1}>
             {item.label}
           </Text>

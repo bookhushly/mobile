@@ -52,13 +52,13 @@ export function ReviewsSection({ reviews: r, rating, onSeeAll }: Props) {
   if (!r.loading && !r.failed && r.reviews.length === 0) return null;
   const word = rating === null ? null : ratingWord(rating.avg, rating.count);
   return (
-    <View testID="reviews" style={{ gap: space.s4 }}>
+    <View testID="reviews" style={{ gap: space.s5 }}>
       <SectionHeader label="Reviews" />
       {rating !== null ? (
         <View
           accessible
           accessibilityLabel={`Rated ${rating.avg.toFixed(1)} out of 5${word === null ? '' : `, ${word}`}, ${String(rating.count)} reviews`}
-          style={{ gap: space.s1 }}
+          style={{ gap: space.s2 }}
         >
           <Text variant="display" tabular>
             {`${rating.avg.toFixed(1)}/5`}
@@ -79,11 +79,11 @@ export function ReviewsSection({ reviews: r, rating, onSeeAll }: Props) {
           keyExtractor={(review) => review.id}
           renderItem={({ item }) => <ReviewCard r={item} />}
           showsHorizontalScrollIndicator={false}
-          snapToInterval={REVIEW_CARD_WIDTH + space.s4}
+          snapToInterval={REVIEW_CARD_WIDTH + space.s5}
           decelerationRate="fast"
           // Full bleed, so the next card peeks at the screen's edge (there's more to swipe).
           style={{ marginHorizontal: -gutter }}
-          contentContainerStyle={{ gap: space.s4, paddingHorizontal: gutter }}
+          contentContainerStyle={{ gap: space.s5, paddingHorizontal: gutter }}
         />
       ) : null}
       {r.total > FIRST_REVIEWS ? (
@@ -127,7 +127,7 @@ export function AllReviewsSheet({ reviews: r, onClose }: SheetProps) {
         windowSize={5}
         ListHeaderComponent={r.loading ? <Spinner label="Loading reviews" /> : null}
         ListFooterComponent={
-          <View style={{ gap: space.s3, paddingVertical: space.s4 }}>
+          <View style={{ gap: space.s3, paddingVertical: space.s5 }}>
             {r.loadingMore ? <Spinner label="Loading more" /> : null}
             {/* After a first page, "Load more" asks again; before it, "Try again". */}
             {r.failed && r.reviews.length === 0 ? <ReviewsFailed r={r} /> : null}

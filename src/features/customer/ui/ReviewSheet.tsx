@@ -64,7 +64,7 @@ export function ReviewSheet({ visible, title, when, state, onPost, onClose }: Pr
         ? null
         : reviewNotice(state);
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <BookingSummary title={title} when={when} />
         <Stack gap="s2">
           <StarRating value={rating} onChange={setRating} disabled={busy} />

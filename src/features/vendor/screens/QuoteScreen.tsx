@@ -90,7 +90,7 @@ export function QuoteScreen({
         </View>
       }
     >
-      <View style={{ gap: space.s6, paddingBottom: space.s7 }}>
+      <View style={{ gap: space.s7, paddingBottom: space.s7 }}>
         <View style={{ gap: space.s2 }}>
           <Text variant="titleLg" accessibilityRole="header">
             Your price

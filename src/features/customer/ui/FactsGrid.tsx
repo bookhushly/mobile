@@ -20,7 +20,7 @@ export function FactsGrid({ facts, testID }: Props) {
           style={{
             flexGrow: 1,
             flexBasis: '45%',
-            gap: space.s1,
+            gap: space.s2,
             paddingVertical: space.s3,
           }}
         >

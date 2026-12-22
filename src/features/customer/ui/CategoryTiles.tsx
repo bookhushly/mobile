@@ -23,8 +23,8 @@ type Props<T extends string> = {
 };
 
 const WIDE_HEIGHT = 200;
-const HALF_HEIGHT = 180;
-const ARROW_DISC = 36;
+const HALF_HEIGHT = 176;
+const ARROW_DISC = 40;
 
 // Owner's pick (2026-11-15), after corner and Google Arts & Culture on Mobbin: big photo cards, the
 // first across the row and the rest sharing the row below. The name is large and white on a deep
@@ -70,10 +70,10 @@ export function CategoryTiles<T extends string>({ tiles, onPress, testID }: Prop
           <View
             style={{
               position: 'absolute',
-              top: space.s4,
-              left: space.s4,
+              top: space.s5,
+              left: space.s5,
               paddingHorizontal: space.s3,
-              paddingVertical: space.s1,
+              paddingVertical: space.s2,
               borderRadius: radius.rFull,
               backgroundColor: color.surface,
             }}
@@ -88,7 +88,7 @@ export function CategoryTiles<T extends string>({ tiles, onPress, testID }: Prop
             flexDirection: 'row',
             alignItems: 'flex-end',
             gap: space.s3,
-            padding: space.s4,
+            padding: space.s5,
           }}
         >
           <View style={{ flex: 1 }}>

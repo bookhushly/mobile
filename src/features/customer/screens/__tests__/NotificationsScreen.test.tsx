@@ -297,11 +297,11 @@ it('long press opens a sheet to mark unread or delete', async () => {
   });
 });
 
-it('each row has a visible More button (44 pt) that opens the same sheet', async () => {
+it('each row has a visible More button (48 pt) that opens the same sheet', async () => {
   show([booked, paid]);
   await open();
   const more = await screen.findByRole('button', { name: 'More actions for Payment received' });
-  expect(within(more).getByTestId('icon-button-face')).toHaveStyle({ width: 44, height: 44 });
+  expect(within(more).getByTestId('icon-button-face')).toHaveStyle({ width: 48, height: 48 });
   await fireEvent.press(more);
   await fireEvent.press(screen.getByRole('button', { name: 'Mark as unread' }));
   expect(db.markUnread).toHaveBeenCalledWith('u1', ['paid']);

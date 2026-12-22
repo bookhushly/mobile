@@ -6,7 +6,7 @@ type Props = { title: string; message?: string | null };
 // result is the one in-body heading a sheet keeps (titleLg, not the display: UX review U6).
 export function ActionDone({ title, message }: Props) {
   return (
-    <Stack gap="s4">
+    <Stack gap="s5">
       <SuccessMark size={64} animate />
       <Text variant="titleLg" accessibilityRole="header" accessibilityLiveRegion="polite">
         {title}

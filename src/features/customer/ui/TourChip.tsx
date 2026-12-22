@@ -26,7 +26,7 @@ export function TourChip({ icon, label, tone = 'surface' }: Props) {
           alignItems: 'center',
           gap: space.s2,
           paddingVertical: space.s2,
-          paddingHorizontal: space.s4,
+          paddingHorizontal: space.s5,
           borderRadius: radius.rFull,
           backgroundColor: t.bg,
         },

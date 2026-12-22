@@ -103,7 +103,7 @@ export function TourScreen({ onDone }: Props) {
                 key={p.scene}
                 style={{
                   // The current page is a short bar, so it reads by shape as well as colour.
-                  width: i === page ? space.s6 : space.s3,
+                  width: i === page ? space.s7 : space.s3,
                   height: space.s3,
                   borderRadius: radius.rFull,
                   backgroundColor: i === page ? color.actionFill : color.border,

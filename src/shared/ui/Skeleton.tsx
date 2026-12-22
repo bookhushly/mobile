@@ -7,7 +7,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { color, radius as radii, space, type RadiusKey } from '@/shared/theme';
+import { color, radius as radii, skeletonLine, space, type RadiusKey } from '@/shared/theme';
 
 import { useMotionTier } from './motion';
 
@@ -65,13 +65,13 @@ export function Skeleton({
 // Mirrors ListRow: leading square, two lines. Announced once as "Loading".
 export function SkeletonRows({ count }: { count: number }) {
   return (
-    <View accessibilityLabel="Loading" accessible style={{ gap: space.s4 }}>
+    <View accessibilityLabel="Loading" accessible style={{ gap: space.s5 }}>
       {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: space.s4, alignItems: 'center' }}>
+        <View key={i} style={{ flexDirection: 'row', gap: space.s5, alignItems: 'center' }}>
           <Skeleton width={48} height={48} radius="r3" />
           <View style={{ flex: 1, gap: space.s2 }}>
-            <Skeleton height={16} width="70%" />
-            <Skeleton height={12} width="45%" />
+            <Skeleton height={skeletonLine.title} width="70%" />
+            <Skeleton height={skeletonLine.caption} width="45%" />
           </View>
         </View>
       ))}

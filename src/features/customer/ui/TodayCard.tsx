@@ -64,9 +64,9 @@ export function TodayCard({
           <View
             style={{
               position: 'absolute',
-              top: space.s4,
-              left: space.s4,
-              paddingHorizontal: space.s4,
+              top: space.s5,
+              left: space.s5,
+              paddingHorizontal: space.s5,
               paddingVertical: space.s2,
               borderRadius: radius.rFull,
               backgroundColor: color.surface,
@@ -89,7 +89,7 @@ export function TodayCard({
           {b.next}
         </Text>
         <StatusPill tone={chipTone(b.tone)} label={b.status} size="sm" />
-        <View style={{ gap: space.s4, marginTop: space.s2 }}>
+        <View style={{ gap: space.s5, marginTop: space.s2 }}>
           <Button
             variant={primary && action !== 'open' ? 'primary' : 'secondary'}
             label={LABEL[action]}

@@ -162,7 +162,7 @@ export function TripFlowScreen({ userId, onClose, onCreated }: Props) {
         </View>
       }
     >
-      <View style={{ flex: step === 'when' ? 1 : undefined, gap: space.s6, paddingTop: space.s5 }}>
+      <View style={{ flex: step === 'when' ? 1 : undefined, gap: space.s7, paddingTop: space.s5 }}>
         {step === 'when' ? null : heading}
         {body}
       </View>

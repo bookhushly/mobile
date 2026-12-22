@@ -27,7 +27,7 @@ export function RoomTile({ room, onPress, testID }: Props) {
         flex: 1,
         minWidth: ROOM_TILE_MIN_WIDTH,
         gap: space.s2,
-        padding: space.s4,
+        padding: space.s5,
         borderRadius: radius.r4,
         borderWidth: borderWidth.hairline,
         borderColor: color.border,

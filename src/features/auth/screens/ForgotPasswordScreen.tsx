@@ -82,6 +82,8 @@ export function ForgotPasswordScreen({ initialEmail, onSubmit, onSent, onBack }:
             void submit();
           }}
           keyboardType="email-address"
+          autoCorrect={false}
+          spellCheck={false}
           autoCapitalize="none"
           autoComplete="email"
           textContentType="emailAddress"

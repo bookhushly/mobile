@@ -22,7 +22,7 @@ export function BookingSummary({ title, when, extra, image, children }: Props) {
   return (
     <Card>
       <Stack gap="s3">
-        <View style={{ flexDirection: 'row', gap: space.s4, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: space.s5, alignItems: 'center' }}>
           {image !== undefined && image !== null ? (
             <Image
               source={{ uri: image }}
@@ -38,7 +38,7 @@ export function BookingSummary({ title, when, extra, image, children }: Props) {
               testID="summary-photo"
             />
           ) : null}
-          <View style={{ flex: 1, gap: space.s1 }}>
+          <View style={{ flex: 1, gap: space.s2 }}>
             <Text variant="bodyStrong">{title}</Text>
             {when !== '' ? (
               <Text variant="bodySm" tone="textSecondary">

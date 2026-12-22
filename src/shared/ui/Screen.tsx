@@ -19,6 +19,7 @@ import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-cont
 import { borderWidth, color, layout, space } from '@/shared/theme';
 
 import { useDensityName } from './DensityProvider';
+import { useInTabs } from './TabScreens';
 import { refreshColors } from './refreshColors';
 import { useWide } from './useWide';
 
@@ -89,11 +90,11 @@ export function Screen({
     alignSelf: 'center' as const,
   };
   const top = overlayHeader ? [] : (['top'] as const);
+  // On a tab the bar below already covers the bottom safe area.
+  const inTabs = useInTabs();
+  const bottom = footer !== undefined || inTabs ? [] : (['bottom'] as const);
   return (
-    <SafeAreaView
-      edges={footer !== undefined ? [...top] : [...top, 'bottom']}
-      style={{ flex: 1, backgroundColor: color[page] }}
-    >
+    <SafeAreaView edges={[...top, ...bottom]} style={{ flex: 1, backgroundColor: color[page] }}>
       {header !== undefined && !overlayHeader ? (
         <View style={{ paddingHorizontal: gutter }}>{header}</View>
       ) : null}

@@ -56,9 +56,9 @@ it('opens with the tab’s page title as the header, as Explore does', async () 
   expect(screen.getByText('Your saved places live here')).toBeTruthy();
 });
 
-it('keeps 12 pt between the buttons', async () => {
+it('keeps 16 pt between the buttons (8 pt grid)', async () => {
   await render(<SignedOutTab tab="saved" onSignIn={noop} onCreateAccount={noop} />);
-  expect(screen.getByTestId('signed-out-actions')).toHaveStyle({ gap: 12 });
+  expect(screen.getByTestId('signed-out-actions')).toHaveStyle({ gap: 16 });
 });
 
 it('account: Chat with Nora asks to sign in first', async () => {

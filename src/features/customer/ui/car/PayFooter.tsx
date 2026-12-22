@@ -35,7 +35,7 @@ export function PayFooter({ state, amount, note, onPay, onCheckAgain, cancel }: 
     <View style={{ gap: space.s3 }}>
       {words === undefined ? null : <Banner tone="neutral" message={words} />}
       {amount === null || state.kind === 'notYet' || state.kind === 'refunded' ? null : (
-        <View style={{ gap: space.s1 }}>
+        <View style={{ gap: space.s2 }}>
           <Text variant="title" tabular testID="car-pay-total">
             {formatNaira(amount)}
           </Text>

@@ -53,18 +53,20 @@ export function FilterChips<T extends string>({
             style={{
               minHeight: d.minTarget,
               justifyContent: 'center',
-              paddingHorizontal: space.s5,
               borderRadius: radius.rFull,
-              // Selected is solid ink with white text (Airbnb, Expedia): unmistakable without hue,
-              // and violet stays for the one action on the screen.
-              backgroundColor: checked ? color.textPrimary : color.surface,
-              borderWidth: borderWidth.hairline,
-              borderColor: checked ? color.textPrimary : color.borderStrong,
+              // Chosen, app-wide (2026-12-22): the violet wash with a 2 pt violet 700 outline and an
+              // ink label, as the amenity pills and toggle tiles; the heavier border is the cue that
+              // doesn't rely on hue. Solid violet is kept for the screen's one action. The side
+              // padding gives back the extra border so the label never shifts.
+              paddingHorizontal: space.s5 - (checked ? borderWidth.thick - borderWidth.hairline : 0),
+              backgroundColor: checked ? color.selectedWash : color.surface,
+              borderWidth: checked ? borderWidth.thick : borderWidth.hairline,
+              borderColor: checked ? color.selectedText : color.borderStrong,
             }}
           >
             <Text
               variant="label"
-              tone={checked ? 'onInverse' : 'textPrimary'}
+              tone="textPrimary"
               numberOfLines={1}
               maxScale={1.3}
               tabular

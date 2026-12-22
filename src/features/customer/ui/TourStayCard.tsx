@@ -16,7 +16,7 @@ export function TourStayCard({ photo, name, place, nightly }: Props) {
         style={{ width: '100%', aspectRatio: 16 / 10, borderRadius: radius.r3 }}
         contentFit="cover"
       />
-      <View style={{ paddingHorizontal: space.s2, paddingBottom: space.s2, gap: space.s1 }}>
+      <View style={{ paddingHorizontal: space.s2, paddingBottom: space.s2, gap: space.s2 }}>
         <Text variant="labelSm" numberOfLines={1}>
           {name}
         </Text>

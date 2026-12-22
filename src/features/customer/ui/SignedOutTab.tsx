@@ -83,13 +83,13 @@ export function SignedOutTab({ tab, onSignIn, onCreateAccount, onChatWithNora }:
     // Every tab opens with its large title, as Explore does (Expedia's Trips and Account).
     <Screen scroll header={<Header title={page} />}>
       <EmptyState testID={`signed-out-${tab}`} icon={icon} title={title} message={message} />
-      <Stack gap="s4" testID="signed-out-actions">
+      <Stack gap="s5" testID="signed-out-actions">
         <Button label="Create account" onPress={onCreateAccount} />
         <Button variant="secondary" label="Sign in" onPress={onSignIn} />
       </Stack>
       {tab === 'account' ? (
         <>
-          <Stack gap="s1">
+          <Stack gap="s2">
             <SectionHeader label="Help" />
             {onChatWithNora === undefined ? null : (
               <ListRow
@@ -104,7 +104,7 @@ export function SignedOutTab({ tab, onSignIn, onCreateAccount, onChatWithNora }:
               <WebLink key={l.title} {...l} />
             ))}
           </Stack>
-          <Stack gap="s1">
+          <Stack gap="s2">
             <SectionHeader label="Legal" />
             {LEGAL_LINKS.map((l) => (
               <WebLink key={l.title} {...l} />

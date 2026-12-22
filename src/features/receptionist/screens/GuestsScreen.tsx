@@ -48,7 +48,7 @@ const EMPTY: Record<GuestTab, string> = {
   inHouse: 'No guests checked in',
   leaving: 'Nobody is due out today',
 };
-const LIST_PANE_WIDTH = 380;
+const LIST_PANE_WIDTH = 384;
 
 // Spec §3 Guests: segmented tabs with counts, search, rows → booking. Tablet: list | detail (R12).
 export function GuestsScreen({ tab, onTabChange, onOpenBooking, onChooseRoom, onCheckOut }: Props) {
@@ -120,7 +120,7 @@ export function GuestsScreen({ tab, onTabChange, onOpenBooking, onChooseRoom, on
   }
 
   const left = (
-    <View style={{ flex: 1, gap: space.s4 }}>
+    <View style={{ flex: 1, gap: space.s5 }}>
       {freshness !== null ? (
         <Text variant="bodySm" tone="textMuted" accessibilityLiveRegion="polite">
           {freshness}

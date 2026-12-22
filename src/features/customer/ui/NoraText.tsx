@@ -27,7 +27,7 @@ export function NoraText({ text, tone = 'textPrimary', selectable = false, testI
             // Segments never move: the index is their identity.
             key={i}
             variant="body"
-            tone={tone}
+            tone={tone === 'textPrimary' ? 'linkText' : tone}
             accessibilityRole="link"
             style={{ textDecorationLine: 'underline' }}
             onPress={() => {

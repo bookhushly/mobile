@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { kindWord, type BookingKind, type MyBooking } from '@/features/customer/domain/myBookings';
 import { chipTone } from '@/features/customer/ui/chipTone';
 import { dayParts, shortDate } from '@/shared/lib/lagosDay';
-import { color, radius, space } from '@/shared/theme';
+import { color, radius, space, typeVariants } from '@/shared/theme';
 import { DateTile, Icon, ListRow, StatusPill, Text } from '@/shared/ui';
 
 export const HIDDEN_LINE = 'Details aren’t available right now';
@@ -40,10 +40,14 @@ export function BookingRow({ booking: b, onPress }: Props) {
       title={title}
       accessibilityLabel={spoken}
       note={
-        <View style={{ gap: space.s1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
-            <Icon as={KIND_ICON[b.kind]} size="sm" tone="textSecondary" />
-            <Text variant="bodySm" tone="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <View style={{ gap: space.s2 }}>
+          {/* Two lines: at the 16 pt secondary size one line cut "Finish paying to confirm" off. The
+              icon sits level with the first line. */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s2 }}>
+            <View style={{ height: typeVariants.bodySm.lineHeight, justifyContent: 'center' }}>
+              <Icon as={KIND_ICON[b.kind]} size="sm" tone="textSecondary" />
+            </View>
+            <Text variant="bodySm" tone="textSecondary" numberOfLines={2} style={{ flexShrink: 1 }}>
               {subtitle}
             </Text>
           </View>

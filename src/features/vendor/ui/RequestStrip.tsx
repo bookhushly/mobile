@@ -25,7 +25,7 @@ export function RequestStrip({ requests, nowMs, onOpen, gutter }: Props) {
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -gutter }}
-      contentContainerStyle={{ paddingHorizontal: gutter, gap: space.s4 }}
+      contentContainerStyle={{ paddingHorizontal: gutter, gap: space.s5 }}
     >
       {requests.slice(0, vendorSize.todayRequests).map((r) => (
         <Pressable
@@ -48,7 +48,7 @@ export function RequestStrip({ requests, nowMs, onOpen, gutter }: Props) {
           <ServicePhoto photo={r.photo} height={vendorSize.requestPhoto}>
             <TimePill icon={Clock} label={timeLeft(r.closesAt, nowMs)} />
           </ServicePhoto>
-          <View style={{ padding: space.s4, gap: space.s1 }}>
+          <View style={{ padding: space.s5, gap: space.s2 }}>
             <Text variant="labelSm" numberOfLines={1}>
               {r.title}
             </Text>

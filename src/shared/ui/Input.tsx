@@ -120,7 +120,7 @@ export function Input({
   const border = error
     ? color.status.danger.solid
     : focused
-      ? color.textPrimary
+      ? color.focus
       : color.borderStrong;
   return (
     <Stack gap="s3">

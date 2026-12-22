@@ -44,7 +44,7 @@ function Row({
         minHeight: d.rowMin,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
+        gap: space.s5,
         padding: space.s3,
         borderRadius: radius.r4,
         borderCurve: 'continuous',
@@ -79,7 +79,7 @@ function Row({
           }}
         />
       )}
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="bodyStrong" numberOfLines={1}>
           {title}
         </Text>

@@ -130,7 +130,7 @@ export function ChooseRoomBody({ booking, r, now, onClose, onOpenRooms }: BodyPr
         />
       );
     return (
-      <View style={{ flex: 1, gap: space.s4 }}>
+      <View style={{ flex: 1, gap: space.s5 }}>
         {taken !== null ? <Banner tone={taken.tone} message={taken.message} /> : null}
         {list}
       </View>
@@ -148,7 +148,7 @@ export function ChooseRoomBody({ booking, r, now, onClose, onOpenRooms }: BodyPr
     case 'confirm':
     case 'sending':
       return (
-        <Stack gap="s4">
+        <Stack gap="s5">
           {question}
           {state.step === 'confirm' && state.notDone ? (
             <Banner tone="neutral" message="The move hasn't gone through yet. You can try again." />
@@ -160,7 +160,7 @@ export function ChooseRoomBody({ booking, r, now, onClose, onOpenRooms }: BodyPr
       );
     case 'uncertain':
       return (
-        <Stack gap="s4">
+        <Stack gap="s5">
           {question}
           <Banner
             tone="neutral"
@@ -171,7 +171,7 @@ export function ChooseRoomBody({ booking, r, now, onClose, onOpenRooms }: BodyPr
       );
     case 'rechecking':
       return (
-        <View style={{ alignItems: 'center', gap: space.s3, paddingVertical: space.s6 }}>
+        <View style={{ alignItems: 'center', gap: space.s3, paddingVertical: space.s7 }}>
           <Spinner label="Checking" />
           <Text variant="body" tone="textSecondary">
             Checking…
@@ -181,7 +181,7 @@ export function ChooseRoomBody({ booking, r, now, onClose, onOpenRooms }: BodyPr
     case 'rateLimited': {
       const s = secondsLeft(state.untilMs, now);
       return (
-        <Stack gap="s4">
+        <Stack gap="s5">
           {question}
           <Banner
             tone="neutral"
@@ -197,7 +197,7 @@ export function ChooseRoomBody({ booking, r, now, onClose, onOpenRooms }: BodyPr
     case 'refused': {
       const t = refusalText(state.refusal, { act: 'reassign', roomNumber: state.room.room_number });
       return (
-        <Stack gap="s4">
+        <Stack gap="s5">
           {question}
           <Banner tone={t.tone} message={t.message} live="assertive" />
           <Button variant="secondary" label="Close" onPress={onClose} />

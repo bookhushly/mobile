@@ -50,6 +50,7 @@ export function StayOverview({
         <Icon as={MapPin} size="sm" />
         <Text
           variant="bodySm"
+          tone={onOpenMap !== undefined ? 'linkText' : 'textPrimary'}
           numberOfLines={1}
           style={[
             { flexShrink: 1 },
@@ -81,7 +82,7 @@ export function StayOverview({
         borderTopRightRadius: radius.r4,
         borderCurve: 'continuous',
         backgroundColor: color.surface,
-        gap: space.s4,
+        gap: space.s5,
       }}
     >
       <View style={{ gap: space.s2 }}>

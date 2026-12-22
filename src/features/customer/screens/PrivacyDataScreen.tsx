@@ -32,7 +32,7 @@ export function PrivacyDataScreen({ onBack, onNotificationSettings, onDeleteAcco
         />
       }
     >
-      <Stack gap="s1">
+      <Stack gap="s2">
         <SectionHeader label="Your privacy" />
         <ListRow
           title="Privacy policy"
@@ -55,7 +55,7 @@ export function PrivacyDataScreen({ onBack, onNotificationSettings, onDeleteAcco
           {AI_PROVIDER_NOTE}
         </Text>
       </Stack>
-      <Stack gap="s1">
+      <Stack gap="s2">
         <SectionHeader label="Your account" />
         <ListRow
           title="Delete account"

@@ -45,7 +45,7 @@ export function PhotoChoice({ title, blurb, image, checked, onPress, testID }: P
           accessible={false}
           style={{ height: PHOTO, backgroundColor: color.wash }}
         />
-        <View style={{ padding: space.s4, gap: space.s1 }}>
+        <View style={{ padding: space.s5, gap: space.s2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
             <Text variant="bodyStrong" style={{ flex: 1 }}>
               {title}

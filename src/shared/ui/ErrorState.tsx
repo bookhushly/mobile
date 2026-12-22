@@ -31,7 +31,7 @@ export function ErrorState({
   return (
     <View
       testID={testID}
-      style={{ alignItems: 'center', gap: space.s4, paddingVertical: space.s8 }}
+      style={{ alignItems: 'center', gap: space.s5, paddingVertical: space.s8 }}
     >
       <View
         style={{

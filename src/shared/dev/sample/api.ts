@@ -1,6 +1,7 @@
 import { signUp } from './auth';
 import { reviewsFor } from './data/people';
 import { FREE_ROOMS } from './data/stays';
+import { apartmentQuote, hotelQuote } from './pricing';
 import { run, tables, type Row } from './db';
 import { bodyOf, headerOf, json, userOfToken, type Handled } from './respond';
 import { day, minutesFromNow, uid } from './time';
@@ -20,7 +21,7 @@ const REVIEW_COUNTS: Record<string, number> = {
 
 function listItems(category: string): Row[] {
   if (category === 'hotels')
-    return (tables.hotels ?? []).map((h) => ({
+    return (tables.hotels_with_pricing ?? []).map((h) => ({
       id: h.id,
       title: h.name,
       location: h.address,
@@ -155,6 +156,17 @@ function nightsBetween(a: string, b: string): number {
   return Math.max(1, Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000));
 }
 
+/** SAVE10 (the one sample code) as the server re-reads it from `promo_code_id`. */
+const promoPercentOf = (body: Record<string, unknown>) =>
+  body.promo_code_id === uid(4001) ? 10 : undefined;
+const airportOf = (body: Record<string, unknown>) =>
+  body.airport_transfer === true
+    ? {
+        code: typeof body.airport_code === 'string' ? body.airport_code : null,
+        type: str(body.airport_transfer_type) || 'pickup',
+      }
+    : undefined;
+
 function createStay(
   kind: 'hotel' | 'apartment',
   body: Record<string, unknown>,
@@ -163,6 +175,8 @@ function createStay(
   const checkIn = str(body.check_in_date);
   const checkOut = str(body.check_out_date);
   const nights = nightsBetween(checkIn, checkOut);
+  const promoPercent = promoPercentOf(body);
+  const airport = airportOf(body);
   const n =
     7500 +
     payments.size +
@@ -176,7 +190,21 @@ function createStay(
     if (rt === undefined || h === undefined) return json({ error: 'not_found' }, 404);
     if ((FREE_ROOMS[str(rt.id)] ?? 0) === 0)
       return json({ error: 'No rooms left', code: 'unavailable' }, 409);
-    const total = num(rt.base_price) * nights;
+    // Priced as the server does: the chosen rate, promo, airport and paid breakfast.
+    const quote = hotelQuote({
+      hotel: h,
+      roomType: rt,
+      rates: tables.hotel_room_rates ?? [],
+      breakfastOptions: (tables.hotel_breakfast_options ?? []).filter((b) => b.hotel_id === h.id),
+      nights,
+      rateId: typeof body.rate_id === 'string' ? body.rate_id : null,
+      ...(promoPercent !== undefined ? { promoPercent } : {}),
+      ...(airport !== undefined ? { airport } : {}),
+      breakfast: list(body.breakfast_selections).filter(
+        (l): l is Row => typeof l === 'object' && l !== null,
+      ),
+    });
+    const total = quote.total;
     tables.hotel_bookings?.unshift({
       id,
       customer_id: userId,
@@ -221,7 +249,12 @@ function createStay(
           guest_name: str(body.guest_name),
           guest_email: str(body.guest_email),
           guest_phone: str(body.guest_phone),
-          pricing: { base: total, service_charge: 0 },
+          pricing: {
+            room_total: quote.roomTotal,
+            airport_fee: quote.airportFee,
+            breakfast_total: quote.breakfastTotal,
+            discount_amount: quote.discount,
+          },
           created_at: created,
           hotel: { id: h.id, name: h.name },
           room_type: { id: rt.id, name: rt.name },
@@ -235,7 +268,16 @@ function createStay(
   }
   const a = tables.serviced_apartments?.find((x) => x.id === body.apartment_id);
   if (a === undefined) return json({ error: 'not_found' }, 404);
-  const total = num(a.price_per_night) * nights;
+  // Priced as the server does: rules or bundles, promo, priced airport code, plus the deposit.
+  const quote = apartmentQuote({
+    apartment: a,
+    rules: (tables.apartment_pricing_rules ?? []).filter((r) => r.apartment_id === a.id),
+    checkIn,
+    nights,
+    ...(promoPercent !== undefined ? { promoPercent } : {}),
+    ...(airport !== undefined ? { airport } : {}),
+  });
+  const total = quote.total;
   tables.apartment_bookings?.unshift({
     id,
     user_id: userId,
@@ -277,7 +319,14 @@ function createStay(
         guest_name: str(body.guest_name),
         guest_email: str(body.guest_email),
         guest_phone: str(body.guest_phone),
-        pricing: { base: total },
+        pricing: {
+          price_per_night: num(a.price_per_night),
+          subtotal: quote.subtotal,
+          service_fee: 0,
+          caution_deposit: quote.deposit,
+          airport_fee: quote.airportFee,
+          discount_amount: quote.discount,
+        },
         created_at: created,
         apartment: { id: a.id, name: a.name },
       },

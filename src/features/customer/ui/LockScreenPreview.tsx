@@ -12,8 +12,8 @@ const mark = require('../../../../assets/images/brand-mark-white.png') as number
 const PHONE_WIDTH = 280;
 const BEZEL = 8;
 const SCREEN_RADIUS = 40;
-const APP_ICON = 36;
-const APP_MARK = 22;
+const APP_ICON = 40;
+const APP_MARK = 24;
 // White glass over the photo: readable, with the picture still showing through at the edges.
 const GLASS = 0.92;
 
@@ -43,7 +43,7 @@ function Notification({ sample }: { sample: Sample }) {
   return (
     <View style={{ borderRadius: radius.r4, borderCurve: 'continuous', overflow: 'hidden' }}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: color.surface, opacity: GLASS }]} />
-      <View style={{ flexDirection: 'row', gap: space.s4, padding: space.s4 }}>
+      <View style={{ flexDirection: 'row', gap: space.s5, padding: space.s5 }}>
         <View
           style={{
             width: APP_ICON,
@@ -109,7 +109,7 @@ export function LockScreenPreview() {
         >
           <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim[1] }]} />
-          <View style={{ alignItems: 'center', paddingTop: space.s8, gap: space.s1 }}>
+          <View style={{ alignItems: 'center', paddingTop: space.s8, gap: space.s2 }}>
             <Text variant="labelSm" tone="onInverse">
               Saturday
             </Text>

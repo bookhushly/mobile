@@ -26,7 +26,7 @@ export function PlaceStep({ draft, end, onChange }: Props) {
   const sameState =
     end === 'dropoff' && draft.pickup.state !== null && place.state === draft.pickup.state;
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <Input
         label="Street address"
         value={place.address}
@@ -40,6 +40,8 @@ export function PlaceStep({ draft, end, onChange }: Props) {
         autoCapitalize="words"
         maxLength={500}
         testID={`logistics-${end}-address`}
+        autoCorrect={false}
+        spellCheck={false}
       />
       <Input
         label="Landmark (optional)"
@@ -51,6 +53,8 @@ export function PlaceStep({ draft, end, onChange }: Props) {
         autoCapitalize="sentences"
         maxLength={200}
         testID={`logistics-${end}-landmark`}
+        autoCorrect={false}
+        spellCheck={false}
       />
       <StateField
         label="State"

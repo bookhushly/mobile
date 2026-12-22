@@ -33,13 +33,13 @@ export function TicketTypeRow({ ticket: t, stepper }: Props) {
         minHeight: d.rowMin,
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: space.s4,
-        paddingVertical: space.s4,
+        gap: space.s5,
+        paddingVertical: space.s5,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
       }}
     >
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="bodyStrong">{t.name}</Text>
         {t.description !== null ? (
           <Text variant="bodySm" tone="textSecondary">

@@ -216,7 +216,7 @@ export function CodeScreen({
         <Text variant="displaySm" accessibilityRole="header">
           {TITLE[purpose]}
         </Text>
-        <Inline gap="s1" style={{ flexWrap: 'wrap' }}>
+        <Inline gap="s2" style={{ flexWrap: 'wrap' }}>
           <Text variant="subtitle" tone="textSecondary">
             Sent to {maskEmail(email)}
           </Text>
@@ -229,6 +229,7 @@ export function CodeScreen({
           value={code}
           onChangeText={changeCode}
           length={CODE_LENGTH}
+          error={fieldMessage ?? undefined}
           autoFocus
         />
         {verifying ? (
@@ -238,11 +239,6 @@ export function CodeScreen({
               {VERIFYING_MESSAGE}
             </Text>
           </Inline>
-        ) : null}
-        {fieldMessage !== null ? (
-          <Text variant="bodySm" tone="textSecondary" accessibilityLiveRegion="polite">
-            {fieldMessage}
-          </Text>
         ) : null}
         {notice?.kind === 'neutral' || notice?.kind === 'retry' ? (
           <Banner tone="neutral" message={notice.message} live="polite" />

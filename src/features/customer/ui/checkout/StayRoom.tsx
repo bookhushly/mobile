@@ -21,9 +21,9 @@ const rateTitle = (r: RoomRate) => r.label ?? bedsLine(r.beds) ?? 'Room rate';
 export function StayRoom({ roomType, rates, rateId, beds, onRate }: Props) {
   const sleeps = roomType.max_occupancy;
   return (
-    <Stack gap="s4">
+    <Stack gap="s5">
       <Card>
-        <View style={{ gap: space.s1 }} testID="room-summary">
+        <View style={{ gap: space.s2 }} testID="room-summary">
           <Text variant="headline">{roomType.name ?? 'Room'}</Text>
           {beds !== null ? (
             <Text variant="bodySm" tone="textSecondary">

@@ -149,6 +149,8 @@ export function SignUpScreen({
           error={fieldErrors.email}
           returnKeyType="next"
           keyboardType="email-address"
+          autoCorrect={false}
+          spellCheck={false}
           autoCapitalize="none"
           autoComplete="email"
           textContentType="emailAddress"

@@ -79,14 +79,14 @@ it('toggle flips back to off when checked and can hide its visible label', async
   expect(onChange).toHaveBeenCalledWith(false);
 });
 
-it('text link has a 44 pt target', async () => {
+it('text link has a 48 pt target', async () => {
   await render(<TextLink label="Change event" onPress={jest.fn()} />);
-  expect(screen.getByRole('link', { name: 'Change event' })).toHaveStyle({ minHeight: 44 });
+  expect(screen.getByRole('link', { name: 'Change event' })).toHaveStyle({ minHeight: 48 });
 });
 
-it('a small text link is caption-sized and keeps its 44 pt target', async () => {
+it('a small text link is caption-sized and keeps its 48 pt target', async () => {
   await render(<TextLink label="Terms" size="sm" onPress={jest.fn()} />);
-  expect(screen.getByRole('link', { name: 'Terms' })).toHaveStyle({ minHeight: 44 });
+  expect(screen.getByRole('link', { name: 'Terms' })).toHaveStyle({ minHeight: 48 });
   expect(screen.getByText('Terms')).toHaveStyle({ fontSize: typeVariants.caption.size });
 });
 

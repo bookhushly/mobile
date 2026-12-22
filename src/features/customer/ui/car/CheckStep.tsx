@@ -56,13 +56,13 @@ export function Answer({
         minHeight: d.rowMin,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
-        paddingVertical: space.s4,
+        gap: space.s5,
+        paddingVertical: space.s5,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
       }}
     >
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="caption" tone="textSecondary">
           {label}
         </Text>
@@ -128,7 +128,7 @@ export function CheckStep({
     draft.notes.trim() === '' ? null : 'Note added',
   ].filter((s): s is string => s !== null);
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <View>
         <Answer
           label="Where"
@@ -172,7 +172,7 @@ export function CheckStep({
         />
       </View>
       {guide !== null && draft.pricingModel !== null && draft.pickupState !== null ? (
-        <View style={{ gap: space.s1 }} testID="check-guide">
+        <View style={{ gap: space.s2 }} testID="check-guide">
           <Text variant="bodyStrong">{guideWords(guide, draft.pricingModel)}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {`A guide from ${stateName(draft.pickupState)} companies’ rates; quotes can differ.`}

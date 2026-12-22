@@ -187,7 +187,7 @@ export function ClaimSheet({
   let footer: ReactNode;
   if (step === 'done' && state.kind === 'done') {
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <SuccessMark size={64} animate />
         <Text variant="titleLg" accessibilityRole="header" accessibilityLiveRegion="polite">
           {state.total === null
@@ -204,7 +204,7 @@ export function ClaimSheet({
     footer = <Button label="Done" onPress={close} />;
   } else if (step === 'code') {
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <Stack gap="s2">
           <Text variant="titleLg" accessibilityRole="header">
             Enter the 6-digit code
@@ -271,7 +271,7 @@ export function ClaimSheet({
     );
   } else {
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <Text variant="body" tone="textSecondary">
           We’ll email a 6-digit code to {maskEmail(email)}. Enter it here and the bookings you made
           as a guest with this email are added to your account.

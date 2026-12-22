@@ -142,7 +142,7 @@ export function BookingScreen({ state, busy, problem, onBack, onMove, onFrontDes
 
   return (
     <Screen scroll header={header} footer={footer}>
-      <View style={{ gap: space.s6, paddingBottom: space.s7 }}>
+      <View style={{ gap: space.s7, paddingBottom: space.s7 }}>
         <View style={{ gap: space.s2 }}>
           <Text variant="caption" tone="textSecondary">
             {b.unit}

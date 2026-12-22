@@ -13,8 +13,8 @@ const tiers = {
 };
 
 // Event listings (table `listings`, category events). Each one exercises a state the screens
-// handle: on sale, free, sold out, low stock, early bird, many tiers, long text, no photo, tonight,
-// multi-day, a broken photo, and one in another city.
+// handle: on sale, free, sold out, low stock, early bird, many tiers, tonight, multi-day, and one in
+// another city. Long-text, no-photo and broken-photo events live in the unit tests' fixtures.
 export const EVENTS: Row[] = [
   {
     id: uid(1001),

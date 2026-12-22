@@ -27,9 +27,9 @@ export function PromoRow({ state, stale, amount, onApply, onRemove }: Props) {
     return (
       <View
         testID="promo-applied"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}
       >
-        <View style={{ flex: 1, gap: space.s1 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text variant="bodyStrong">{state.promo.code}</Text>
           <Text variant="bodySm" tone="successFg" tabular>
             {`−${formatNaira(state.promo.discount)}`}

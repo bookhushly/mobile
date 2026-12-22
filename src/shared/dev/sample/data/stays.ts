@@ -69,7 +69,6 @@ export const HOTELS: Row[] = [
     avg_rating: 4.6,
     review_count: 47,
     nihotour_certified: true,
-    min_room_price: 85000,
   },
   {
     id: uid(2002),
@@ -93,7 +92,6 @@ export const HOTELS: Row[] = [
     avg_rating: null,
     review_count: 0,
     nihotour_certified: false,
-    min_room_price: 28000,
   },
   {
     id: uid(2006),
@@ -117,7 +115,6 @@ export const HOTELS: Row[] = [
     avg_rating: 4.9,
     review_count: 128,
     nihotour_certified: true,
-    min_room_price: 70000,
   },
 ];
 

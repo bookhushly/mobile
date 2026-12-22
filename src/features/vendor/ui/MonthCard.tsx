@@ -51,7 +51,7 @@ export function MonthCard({ now, then, daysInMonth, thisMonth, lastMonth }: Prop
         backgroundColor: color.wash,
         borderRadius: radius.r4,
         padding: space.s5,
-        gap: space.s4,
+        gap: space.s5,
       }}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -63,10 +63,10 @@ export function MonthCard({ now, then, daysInMonth, thisMonth, lastMonth }: Prop
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: space.s1,
+              gap: space.s2,
               backgroundColor: color.surface,
               borderRadius: radius.rFull,
-              paddingVertical: space.s1,
+              paddingVertical: space.s2,
               paddingHorizontal: space.s3,
             }}
           >
@@ -79,17 +79,17 @@ export function MonthCard({ now, then, daysInMonth, thisMonth, lastMonth }: Prop
         style={{
           flexDirection: stacked ? 'column' : 'row',
           justifyContent: 'space-between',
-          gap: space.s4,
+          gap: space.s5,
         }}
       >
-        <View style={{ gap: space.s1, flexShrink: 1 }}>
+        <View style={{ gap: space.s2, flexShrink: 1 }}>
           <Text variant="title" tabular numberOfLines={1}>
             {formatNaira(nowTotal)}
           </Text>
           <Text variant="labelSm">{thisMonth}</Text>
         </View>
         <View
-          style={{ gap: space.s1, flexShrink: 1, alignItems: stacked ? 'flex-start' : 'flex-end' }}
+          style={{ gap: space.s2, flexShrink: 1, alignItems: stacked ? 'flex-start' : 'flex-end' }}
         >
           <Text variant="title" tone="textMuted" tabular numberOfLines={1}>
             {formatNaira(thenTotal)}

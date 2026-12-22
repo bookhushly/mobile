@@ -24,14 +24,14 @@ it('filter chips are a single-choice group with counts in the label', async () =
   expect(onChange).toHaveBeenCalledWith('dirty');
 });
 
-it('each chip is a 44 pt pill; the chosen one is solid ink with white text', async () => {
+it('each chip is a 48 pt pill; the chosen one is the violet wash with a violet outline', async () => {
   await render(
     <FilterChips label="Room status" value="dirty" options={OPTIONS} onChange={jest.fn()} />,
   );
-  expect(screen.getByRole('radio', { name: 'All 24' })).toHaveStyle({ minHeight: 44 });
+  expect(screen.getByRole('radio', { name: 'All 24' })).toHaveStyle({ minHeight: 48 });
   expect(screen.getByRole('radio', { name: 'Dirty 3' })).toHaveStyle({
-    backgroundColor: color.textPrimary,
-    borderColor: color.textPrimary,
+    backgroundColor: color.selectedWash,
+    borderColor: color.selectedText,
     borderRadius: radius.rFull,
   });
   expect(screen.getByRole('radio', { name: 'All 24' })).toHaveStyle({
@@ -39,7 +39,7 @@ it('each chip is a 44 pt pill; the chosen one is solid ink with white text', asy
     borderColor: color.borderStrong,
     borderWidth: borderWidth.hairline,
   });
-  expect(screen.getByText('Dirty 3')).toHaveStyle({ color: color.onInverse });
+  expect(screen.getByText('Dirty 3')).toHaveStyle({ color: color.textPrimary });
 });
 
 it('chips sit the density target gap apart (at least 8 pt)', async () => {

@@ -44,7 +44,7 @@ export function CountCard({ counts, onPress, testID }: Props) {
                 minHeight: d.minTarget,
                 paddingVertical: space.s3,
                 paddingHorizontal: space.s3,
-                gap: space.s1,
+                gap: space.s2,
                 // Inside a 16 pt card, a 12 pt press highlight sits concentric.
                 borderRadius: radius.r3,
                 backgroundColor: pressed ? color.wash : 'transparent',

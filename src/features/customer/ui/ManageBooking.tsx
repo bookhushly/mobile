@@ -50,7 +50,7 @@ export function ManageBooking({
     minHeight: d.rowMin,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: space.s4,
+    gap: space.s5,
     paddingVertical: space.s3,
     borderBottomWidth: borderWidth.hairline,
     borderBottomColor: color.border,

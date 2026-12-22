@@ -19,17 +19,17 @@ type Props = {
 export function IconRow({ icon, title, subtitle, onPress, accessibilityLabel, testID }: Props) {
   const d = useDensity();
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s5 }}>
       {/* Icon rules (DESIGN_SYSTEM §6): bare, ink, 24 pt beside a row's text, no disc. */}
       <View style={{ height: typeVariants.bodyStrong.lineHeight, justifyContent: 'center' }}>
         <Icon as={icon} size="md" />
       </View>
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="bodyStrong">{title}</Text>
         {subtitle !== undefined && subtitle !== null && subtitle !== '' ? (
           <Text
             variant="bodySm"
-            tone="textSecondary"
+            tone={onPress !== undefined ? 'linkText' : 'textSecondary'}
             style={onPress !== undefined ? { textDecorationLine: 'underline' } : undefined}
           >
             {subtitle}

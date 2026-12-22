@@ -52,7 +52,7 @@ export function EventTodayScreen({
             borderColor: color.border,
             borderRadius: radius.r4,
             padding: space.s5,
-            gap: space.s4,
+            gap: space.s5,
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>

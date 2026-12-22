@@ -186,6 +186,8 @@ export function ProfileFieldSheet({
         maxLength={ADDRESS_MAX}
         hint={`${String(text.length)} of ${String(ADDRESS_MAX)} characters`}
         autoComplete="street-address"
+        autoCorrect={false}
+        spellCheck={false}
         style={{ textAlignVertical: 'top', paddingVertical: space.s3 }}
       />
     );

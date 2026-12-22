@@ -38,7 +38,7 @@ export function CameraPrompt({
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: 'center',
-        padding: space.s6,
+        padding: space.s7,
         gap: space.s5,
       }}
       keyboardShouldPersistTaps="handled"

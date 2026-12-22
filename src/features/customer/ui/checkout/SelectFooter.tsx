@@ -93,8 +93,8 @@ export function SelectFooter({
           {problem}
         </Text>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
-        <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text
             variant={blocked !== null ? 'bodySm' : 'bodyStrong'}
             tone={blocked !== null ? 'dangerFg' : 'textPrimary'}

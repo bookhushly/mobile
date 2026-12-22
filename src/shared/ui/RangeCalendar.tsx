@@ -17,8 +17,6 @@ type Props = {
   /** Spoken after a chosen day: "check-in" / "pick-up". */
   startWord: string;
   endWord: string;
-  /** The days between: violet wash (stays) or the neutral grey band (car rentals). */
-  band?: 'selected' | 'neutral';
   /**
    * Content that scrolls away above the months (a title, the chosen dates). With it, each month
    * carries its own weekday row, so the whole page scrolls and small phones with large text still
@@ -83,7 +81,7 @@ const Month = memo(function Month({ month, weekdays, ...o }: MonthProps) {
   const rows: (IsoDate | null)[][] = [];
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
   return (
-    <View style={{ paddingBottom: space.s6 }}>
+    <View style={{ paddingBottom: space.s7 }}>
       <Text variant="headline" accessibilityRole="header" style={{ paddingBottom: space.s3 }}>
         {month.title}
       </Text>
@@ -109,7 +107,6 @@ function Day({
   onPick,
   startWord,
   endWord,
-  band,
 }: DayOpts & { day: IsoDate }) {
   const { minTarget } = useDensity();
   const past = day < today;
@@ -142,9 +139,9 @@ function Day({
         backgroundColor: edge
           ? color.actionFill
           : between
-            ? band === 'neutral'
-              ? color.wash
-              : color.selectedWash
+            ? // The days between in the violet wash everywhere (stays, cars, trips), so a range
+              // looks the same in every flow (2026-12-22).
+              color.selectedWash
             : 'transparent',
         borderRadius: edge ? radius.r3 : 0,
       }}

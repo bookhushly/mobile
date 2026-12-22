@@ -15,14 +15,14 @@ export function ActivityRow({ activity: a }: { activity: Activity }) {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
-        paddingVertical: space.s4,
+        gap: space.s5,
+        paddingVertical: space.s5,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
       }}
     >
       <Icon as={out ? ArrowUpRight : ArrowDownLeft} size="md" />
-      <View style={{ flex: 1, minWidth: 0, gap: space.s1 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: space.s2 }}>
         <Text variant="label" numberOfLines={1}>
           {a.title}
         </Text>

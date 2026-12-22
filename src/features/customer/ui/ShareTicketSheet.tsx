@@ -85,7 +85,7 @@ export function ShareTicketSheet(p: Props) {
   if (state.kind === 'done' && state.value.ended === 'notTaken') {
     // The send ended without the friend taking it (declined, cancelled, expired): never "waiting".
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <Text variant="titleLg" accessibilityRole="header" accessibilityLiveRegion="polite">
           Not taken
         </Text>
@@ -127,7 +127,7 @@ export function ShareTicketSheet(p: Props) {
         ? shareNotice(state)
         : null;
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <Text variant="titleLg" accessibilityRole="header">
           {sentTo === null ? 'Check before you send' : sendReviewTitle(sentTo)}
         </Text>
@@ -170,7 +170,7 @@ export function ShareTicketSheet(p: Props) {
       );
   } else {
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <Text variant="body" tone="textSecondary">
           They’ll get the ticket by email and see it in their Bookhushly account once they accept.
         </Text>

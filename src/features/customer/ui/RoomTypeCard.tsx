@@ -51,7 +51,7 @@ export function RoomTypeCard({ room, onSelect }: { room: RoomTypeModel; onSelect
         borderCurve: 'continuous',
         overflow: 'hidden',
         borderWidth: borderWidth.hairline,
-        borderColor: room.lowest === true ? color.actionFill : color.border,
+        borderColor: color.border,
         backgroundColor: color.surface,
       }}
     >
@@ -61,10 +61,12 @@ export function RoomTypeCard({ room, onSelect }: { room: RoomTypeModel; onSelect
           style={{
             paddingHorizontal: space.s5,
             paddingVertical: space.s2,
-            backgroundColor: color.actionFill,
+            // A deal tag, not an action: the yellow accent (DESIGN_SYSTEM §4), so the screen's one
+            // violet stays on Continue.
+            backgroundColor: color.accent.deal.bg,
           }}
         >
-          <Text variant="labelSm" tone="onAction">
+          <Text variant="labelSm">
             Lowest price
           </Text>
         </View>

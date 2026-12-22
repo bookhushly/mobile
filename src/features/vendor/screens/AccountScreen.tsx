@@ -33,7 +33,7 @@ export function AccountScreen({
 }: Props) {
   return (
     <Screen scroll>
-      <View style={{ gap: space.s6, paddingTop: space.s5, paddingBottom: space.s8 }}>
+      <View style={{ gap: space.s7, paddingTop: space.s5, paddingBottom: space.s8 }}>
         <Text variant="titleLg" accessibilityRole="header">
           Account
         </Text>
@@ -46,7 +46,7 @@ export function AccountScreen({
             gap: space.s3,
           }}
         >
-          <View style={{ gap: space.s1 }}>
+          <View style={{ gap: space.s2 }}>
             <Text variant="headline">{businessName}</Text>
             <Text variant="caption" tone="textSecondary">
               {kindWord}
@@ -62,7 +62,7 @@ export function AccountScreen({
               borderWidth: borderWidth.hairline,
               borderColor: color.border,
               borderRadius: radius.rFull,
-              paddingVertical: space.s1,
+              paddingVertical: space.s2,
               paddingHorizontal: space.s3,
             }}
           >
@@ -106,7 +106,7 @@ export function AccountScreen({
         </View>
 
         <View style={{ gap: space.s3 }}>
-          <View style={{ gap: space.s1 }}>
+          <View style={{ gap: space.s2 }}>
             <Text variant="caption" tone="textSecondary">
               Signed in as
             </Text>

@@ -9,7 +9,6 @@ import {
   apartmentSpecs,
   hotelFacts,
   stayKindLine,
-  hotelFromPrice,
   httpsImages,
   pricingRuleLine,
   reviewDate,
@@ -30,22 +29,6 @@ describe('httpsImages', () => {
       ]),
     ).toEqual(['https://a.test/1.jpg']);
     expect(httpsImages(null)).toEqual([]);
-  });
-});
-
-describe('hotelFromPrice', () => {
-  it('is the lowest room-type from-price, or null when no room has one', () => {
-    const types = [
-      { id: 'a', base_price: 60000 },
-      { id: 'b', base_price: 0 },
-    ];
-    const rates = [
-      { room_type_id: 'a', price_per_night: 55000 },
-      { room_type_id: 'b', price_per_night: 70000 },
-    ];
-    expect(hotelFromPrice(types, rates)).toBe(55000);
-    expect(hotelFromPrice([{ id: 'c', base_price: null }], [])).toBeNull();
-    expect(hotelFromPrice([], [])).toBeNull();
   });
 });
 
@@ -163,6 +146,7 @@ const HOTEL: HotelDetail = {
   avg_rating: null,
   review_count: null,
   nihotour_certified: null,
+  min_room_price: null,
 };
 
 describe('hotelFacts', () => {

@@ -127,7 +127,7 @@ export function RequestScreen({ nowMs, state, onBack, onQuote, onOpenJobs, withd
 
   return (
     <Screen scroll header={header} footer={footer}>
-      <View style={{ gap: space.s6, paddingBottom: space.s7 }}>
+      <View style={{ gap: space.s7, paddingBottom: space.s7 }}>
         <View style={{ borderRadius: radius.r4, overflow: 'hidden' }}>
           <ServicePhoto photo={r.photo} height={vendorSize.heroPhoto} />
         </View>

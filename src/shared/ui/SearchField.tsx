@@ -1,6 +1,8 @@
 import { Search, X } from 'lucide-react-native';
 import { Pressable } from 'react-native';
 
+import { iconSize } from '@/shared/theme';
+
 import { useDensity } from './DensityProvider';
 import { Icon } from './Icon';
 import { Input } from './Input';
@@ -60,7 +62,9 @@ export function SearchField({
             style={{
               width: d.minTarget,
               height: d.minTarget,
-              marginRight: -d.minTarget / 4,
+              // Pull the target into the field's 16 inset by the gap around the glyph, so the glyph's
+              // edge lines up with the text inset: (target − glyph) / 2.
+              marginRight: -(d.minTarget - iconSize.sm) / 2,
               alignItems: 'center',
               justifyContent: 'center',
             }}

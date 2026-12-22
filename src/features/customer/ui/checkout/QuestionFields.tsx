@@ -20,7 +20,7 @@ const ANSWER_MAX = 500;
 export function QuestionFields({ questions, answers, missing, onAnswer, inputRef }: Props) {
   if (questions.length === 0) return null;
   return (
-    <Stack gap="s4" testID="questions">
+    <Stack gap="s5" testID="questions">
       <Text variant="title" accessibilityRole="header">
         Questions from the organiser
       </Text>

@@ -15,7 +15,7 @@ export function LiveClock() {
       testID="live-clock"
       accessible
       accessibilityLabel="Live ticket"
-      style={{ alignItems: 'center', gap: space.s1 }}
+      style={{ alignItems: 'center', gap: space.s2 }}
     >
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Text variant="titleLg" tabular align="center" maxScale={1}>

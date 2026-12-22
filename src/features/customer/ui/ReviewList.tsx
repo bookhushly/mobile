@@ -69,7 +69,7 @@ export function ReviewCard({ r }: { r: Review }) {
           {r.comment}
         </Text>
       ) : null}
-      <View style={{ marginTop: 'auto', gap: space.s1 }}>
+      <View style={{ marginTop: 'auto', gap: space.s2 }}>
         <Text variant="bodySm" tone="textSecondary" numberOfLines={1}>
           {byline(r)}
         </Text>
@@ -90,12 +90,12 @@ export function ReviewItem({ r }: { r: Review }) {
       testID={`review-${r.id}`}
       style={{
         gap: space.s3,
-        paddingVertical: space.s6,
+        paddingVertical: space.s7,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
       }}
     >
-      <View accessible accessibilityLabel={spoken(r)} style={{ gap: space.s1 }}>
+      <View accessible accessibilityLabel={spoken(r)} style={{ gap: space.s2 }}>
         <Text variant="headline" tabular>
           {heading(r)}
         </Text>
@@ -109,7 +109,7 @@ export function ReviewItem({ r }: { r: Review }) {
         <View
           style={{
             gap: space.s2,
-            padding: space.s4,
+            padding: space.s5,
             borderRadius: radius.r3,
             backgroundColor: color.wash,
           }}

@@ -9,10 +9,13 @@ describe('brand parity with the web', () => {
   });
 });
 
-// Owner decision 2026-11-13: neutral text and links; violet only where it means "act" or "chosen".
-describe('neutral foundation', () => {
-  it('text and links are neutral, not brand-tinted', () => {
+// Owner decisions: neutral text (2026-11-13); violet back as the brand's 10 % (2026-12-22): links
+// in violet 700, selected states in violet 600, the focus ring.
+describe('60/30/10', () => {
+  it('text is neutral ink; links, selection and focus carry the brand violet', () => {
     expect(color.textPrimary).toBe('#141414');
-    expect(color.linkText).toBe(color.textPrimary);
+    expect(color.linkText).toBe(color.actionPressed);
+    expect(color.selectedFill).toBe(color.actionFill);
+    expect(color.focus).toBe(color.actionFill);
   });
 });

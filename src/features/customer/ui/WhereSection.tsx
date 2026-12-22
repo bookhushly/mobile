@@ -37,7 +37,7 @@ export function WhereSection({ place, query }: Props) {
   let body;
   if (point !== null) {
     body = (
-      <View style={{ gap: space.s4 }}>
+      <View style={{ gap: space.s5 }}>
         <View
           style={{
             aspectRatio: MAP_RATIO,
@@ -78,7 +78,7 @@ export function WhereSection({ place, query }: Props) {
             })}
           />
         </View>
-        <View style={{ gap: space.s1 }}>
+        <View style={{ gap: space.s2 }}>
           <Text variant="bodyStrong">{place}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {query}

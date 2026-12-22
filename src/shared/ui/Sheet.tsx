@@ -11,7 +11,7 @@ import { Text } from './Text';
 
 // Room for a text action on the right ("Clear") and the same on the left, so the title centres.
 const SIDE = 88;
-const MIN_SIDE = 44;
+const MIN_SIDE = 48;
 
 type Props = {
   visible: boolean;
@@ -49,7 +49,7 @@ export function Sheet({
   const side = right === undefined ? MIN_SIDE : SIDE;
   // Context, not the hook: the hook throws without a provider, which bare unit renders lack.
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
-  const body = { padding: space.s5, gap: space.s4 };
+  const body = { padding: space.s5, gap: space.s5 };
   const requestClose =
     onRequestClose ??
     (() => {
@@ -76,7 +76,7 @@ export function Sheet({
             alignItems: 'center',
             gap: space.s3,
             paddingHorizontal: space.s5,
-            paddingTop: space.s4,
+            paddingTop: space.s5,
             paddingBottom: space.s3,
           }}
         >

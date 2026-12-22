@@ -43,9 +43,9 @@ export function AccountSheet({
     >
       <Stack gap="s5">
         <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
             <Icon as={UserRound} size="lg" tone="textSecondary" />
-            <Stack gap="s1" flex={1}>
+            <Stack gap="s2" flex={1}>
               <Text variant="label" tone="textMuted">
                 Signed in as
               </Text>

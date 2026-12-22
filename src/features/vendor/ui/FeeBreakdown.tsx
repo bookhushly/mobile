@@ -24,7 +24,7 @@ export function FeeBreakdown({ feeRate, split }: Props) {
       {feeRate === undefined ? (
         <SkeletonRows count={2} />
       ) : feeRate === null ? (
-        <Text variant="caption" tone="textSecondary" style={{ paddingVertical: space.s4 }}>
+        <Text variant="caption" tone="textSecondary" style={{ paddingVertical: space.s5 }}>
           Bookhushly’s fee comes off this price. You’ll see what you receive on the job once the
           customer chooses you.
         </Text>
@@ -34,7 +34,7 @@ export function FeeBreakdown({ feeRate, split }: Props) {
             style={{
               flexDirection: 'row',
               justifyContent: 'space-between',
-              paddingVertical: space.s4,
+              paddingVertical: space.s5,
             }}
           >
             <Text variant="caption" tone="textSecondary">
@@ -48,7 +48,7 @@ export function FeeBreakdown({ feeRate, split }: Props) {
             style={{
               flexDirection: 'row',
               justifyContent: 'space-between',
-              paddingVertical: space.s4,
+              paddingVertical: space.s5,
               borderTopWidth: borderWidth.hairline,
               borderTopColor: color.border,
             }}

@@ -26,16 +26,16 @@ export const layout = {
 export const cardSize = { railWidth: 240, rowImage: 96, avatarLg: 96 } as const;
 
 /** Skeleton bars standing in for a line of text: a title line and a caption line. */
-export const skeletonLine = { title: 16, caption: 12 } as const;
+export const skeletonLine = { title: 16, caption: 8 } as const;
 
 /** Vendor Today (design v13): photo-card sizes, the route's marks, the month chart. */
 export const vendorSize = {
   jobPhoto: 128,
-  requestCard: 220,
+  requestCard: 224,
   requestPhoto: 104,
   /** A request row's square photo, and a request's own photo at the top. */
   rowPhoto: 64,
-  heroPhoto: 220,
+  heroPhoto: 224,
   routeMark: 12,
   routeLine: 2,
   chartHeight: 88,

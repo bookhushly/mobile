@@ -18,7 +18,7 @@ import { Button, Stack, Text } from '@/shared/ui';
 type Props = { request: LogisticsRequest; stage: Stage; nowMs: number };
 
 const THUMB = 72;
-const PROOF_H = 180;
+const PROOF_H = 176;
 
 const HEAD = {
   paid: 'Booked',
@@ -48,7 +48,7 @@ export function TrackingView({ request: r, stage, nowMs }: Props) {
         ? 'We’re looking into it'
         : HEAD[phase];
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <View style={{ gap: space.s2 }}>
         <Text variant="label" tone="textSecondary" testID="logistics-stage">
           {`${stage === 'refunded' ? 'Refunded' : stage === 'problem' ? 'Problem reported' : 'Paid'} · ${shortDate(r.pickupDate)}`}
@@ -62,9 +62,9 @@ export function TrackingView({ request: r, stage, nowMs }: Props) {
           </Text>
         ) : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
         <CarPhoto source={photo} width={THUMB} height={THUMB} icon={Truck} />
-        <View style={{ flex: 1, gap: space.s1 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text variant="bodyStrong">{name}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {offer === null ? company : `${company} · ${formatNaira(offer.amount)} quote`}

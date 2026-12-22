@@ -30,8 +30,8 @@ function DateBox({
     <View
       style={{
         flex: 1,
-        gap: space.s1,
-        padding: space.s4,
+        gap: space.s2,
+        padding: space.s5,
         borderRadius: radius.r3,
         borderWidth: active ? borderWidth.thick : borderWidth.hairline,
         borderColor: active ? color.textPrimary : color.borderStrong,
@@ -97,7 +97,6 @@ export function LogisticsWhenStep({ draft, today, title, onChange }: Props) {
         onPick={pick}
         startWord="pick-up"
         endWord="arrive by"
-        band="neutral"
         testID="logistics-calendar"
       />
     </View>

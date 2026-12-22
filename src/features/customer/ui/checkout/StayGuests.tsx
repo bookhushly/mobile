@@ -19,8 +19,8 @@ const UNKNOWN_MAX = 10;
 
 function Row({ label, sub, children }: { label: string; sub?: string; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
-      <View style={{ flex: 1, gap: space.s1 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="bodyStrong">{label}</Text>
         {sub !== undefined ? (
           <Text variant="bodySm" tone="textSecondary">

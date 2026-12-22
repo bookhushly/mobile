@@ -28,7 +28,7 @@ export function UpdateRequiredScreen({ storeUrl, platform, onOpen }: UpdateRequi
         ) : undefined
       }
     >
-      <View style={{ alignItems: 'center', gap: space.s4, paddingVertical: space.s8 }}>
+      <View style={{ alignItems: 'center', gap: space.s5, paddingVertical: space.s8 }}>
         <Icon as={Download} size="lg" tone="textSecondary" />
         <Text variant="headline" align="center" accessibilityRole="header">
           Update Bookhushly
@@ -72,7 +72,7 @@ export function WebOnlyScreen({ email, onOpenWeb, onSignOut }: WebOnlyProps) {
         </>
       }
     >
-      <Stack gap="s1">
+      <Stack gap="s2">
         <Text variant="caption" tone="textSecondary">
           Signed in as
         </Text>

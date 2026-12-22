@@ -23,11 +23,11 @@ it('password field toggles visibility', async () => {
   expect(screen.getByRole('button', { name: 'Hide password' })).toBeTruthy();
 });
 
-it('password eye is a 44 pt box whose slop never reaches into the text', async () => {
+it('password eye is a 48 pt box whose slop never reaches into the text', async () => {
   await render(<PasswordField label="Password" value="x" onChangeText={jest.fn()} />);
   const eye = screen.getByRole('button', { name: 'Show password' });
-  expect(eye).toHaveStyle({ minWidth: 44, minHeight: 44 });
-  expect(eye.props.hitSlop).toEqual({ left: 0, right: 12, top: 12, bottom: 12 });
+  expect(eye).toHaveStyle({ minWidth: 48, minHeight: 48 });
+  expect(eye.props.hitSlop).toEqual({ left: 0, right: 8, top: 8, bottom: 8 });
 });
 
 it('code field shows digits, autofills one-time codes and strips paste noise', async () => {
@@ -104,9 +104,14 @@ it('rule list moves the live region to the changed row on Android', async () => 
   expect(spy).not.toHaveBeenCalled();
 });
 
-it.each(['camera', 'noEvents', 'offline', 'search'] as const)('renders the %s scene', async (name) => {
-  await render(<Illustration name={name} />);
-  // Decorative: hidden from screen readers, so the query must opt in to hidden elements.
-  expect(screen.queryByTestId(`illustration-${name}`)).toBeNull();
-  expect(screen.getByTestId(`illustration-${name}`, { includeHiddenElements: true })).toBeTruthy();
-});
+it.each(['camera', 'noEvents', 'offline', 'search'] as const)(
+  'renders the %s scene',
+  async (name) => {
+    await render(<Illustration name={name} />);
+    // Decorative: hidden from screen readers, so the query must opt in to hidden elements.
+    expect(screen.queryByTestId(`illustration-${name}`)).toBeNull();
+    expect(
+      screen.getByTestId(`illustration-${name}`, { includeHiddenElements: true }),
+    ).toBeTruthy();
+  },
+);

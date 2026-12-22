@@ -26,7 +26,7 @@ export function Header({ title, subtitle, left, right }: Props) {
       }}
     >
       {left}
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         {/* No title (a back button over a page with its own heading): no empty heading for readers. */}
         {title === '' ? null : (
           <Text
