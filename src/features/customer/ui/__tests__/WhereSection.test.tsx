@@ -44,3 +44,14 @@ it('falls back to the address row with no point (Android, no match, failed looku
   expect(screen.getByRole('link', { name: 'Ikeja, Lagos, open in Maps' })).toBeTruthy();
   expect(screen.getByText('Open in Maps')).toBeTruthy();
 });
+
+// Apple's map reports no tile failure to JS, so a map that draws no tiles would leave only a grey
+// grid. The address and a plain "Open in Maps" link always sit under it (2026-12-23).
+it('keeps the address and an Open in Maps link under the map', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  mockGeocode.mockReturnValue({ point: { latitude: 9.08, longitude: 7.49 }, pending: false });
+  await render(<WhereSection {...props} />);
+  expect(screen.getByText('12 Marina Rd, Ikeja, Lagos')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Open in Maps'));
+  expect(open).toHaveBeenCalledWith(expect.stringContaining('12%20Marina%20Rd'));
+});
