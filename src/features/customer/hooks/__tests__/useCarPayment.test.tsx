@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { openBrowserAsync } from 'expo-web-browser';
 
 import { getCarRequest } from '@/features/customer/api/carRentalApi';
 import {
@@ -9,14 +8,17 @@ import {
 } from '@/features/customer/api/checkoutApi';
 import { getLogistics } from '@/features/customer/api/logisticsApi';
 import { getSecurity } from '@/features/customer/api/securityApi';
+import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { LOGISTICS_KIND, SECURITY_KIND } from '@/features/customer/hooks/rfqKinds';
 import { useCarPayment, useRfqPayment } from '@/features/customer/hooks/useCarPayment';
 import { carPayStore } from '@/features/customer/offline/carPayStore';
 
 import { makeQueryClient, wrapper } from './customerTestUtils';
 
+jest.mock('@/features/customer/hooks/checkoutBrowser', () => ({
+  openCheckout: jest.fn(() => Promise.resolve({ type: 'cancel' })),
+}));
 jest.mock('expo-web-browser', () => ({
-  openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'cancel' })),
   WebBrowserResultType: { OPENED: 'opened' },
 }));
 jest.mock('@/features/customer/api/carRentalApi', () => ({ getCarRequest: jest.fn() }));
@@ -27,7 +29,6 @@ jest.mock('@/features/customer/api/checkoutApi', () => ({
   initializePayment: jest.fn(),
   verifyPayment: jest.fn(),
 }));
-jest.mock('@/features/customer/hooks/usePayment', () => ({ BROWSER_OPTIONS: {} }));
 jest.mock('@/features/customer/offline/carPayStore', () => ({
   carPayStore: { get: jest.fn(), put: jest.fn(), drop: jest.fn() },
 }));
@@ -40,7 +41,7 @@ const mocked = {
   init: jest.mocked(initializePayment),
   verify: jest.mocked(verifyPayment),
   get: jest.mocked(getCarRequest),
-  browser: jest.mocked(openBrowserAsync),
+  browser: jest.mocked(openCheckout),
   store: jest.mocked(carPayStore),
 };
 

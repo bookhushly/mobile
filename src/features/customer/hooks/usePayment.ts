@@ -32,6 +32,7 @@ import {
   startErrorWords,
   type PayVerdict,
 } from '@/features/customer/domain/checkout/paymentStatus';
+import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { holdPayScreen } from '@/features/customer/hooks/openPayScreens';
 import { useServerNow } from '@/features/customer/hooks/useServerNow';
@@ -52,8 +53,6 @@ export type PayKind = 'hotel' | 'apartment' | 'event';
  * progress; refused by the server; or not done because an answer was lost (network, 5xx, 429).
  */
 export type ReviewCancel = 'cancelled' | 'paymentInProgress' | 'refused' | 'notDone';
-
-export const BROWSER_OPTIONS = { createTask: false, showInRecents: false } as const;
 
 const HOLD_ENDED_WORDS = 'This hold has ended. Start again';
 const START_FAILED_WORDS = 'Couldn’t start payment. Try again';
@@ -219,7 +218,7 @@ export function usePayment(
         });
       }
       try {
-        const res = await WebBrowser.openBrowserAsync(url, BROWSER_OPTIONS);
+        const res = await openCheckout(url);
         if (Platform.OS !== 'android' && res.type !== WebBrowser.WebBrowserResultType.OPENED) {
           send({ type: 'returned', now: clock.serverNow() });
         }

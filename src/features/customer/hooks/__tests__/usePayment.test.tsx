@@ -9,6 +9,7 @@ import {
   paymentState,
   verifyPayment,
 } from '@/features/customer/api/checkoutApi';
+import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { isPayScreenOpen } from '@/features/customer/hooks/openPayScreens';
 import type { RowPayState } from '@/features/customer/domain/checkout/paymentFlow';
@@ -36,8 +37,8 @@ jest.mock('@/features/customer/api/bookingActionsApi', () => ({ cancelBooking: j
 jest.mock('@/shared/platform/storage', () => ({
   plainKv: jest.requireActual<typeof import('@/shared/lib/kv')>('@/shared/lib/kv').memoryKv(),
 }));
+jest.mock('@/features/customer/hooks/checkoutBrowser', () => ({ openCheckout: jest.fn() }));
 jest.mock('expo-web-browser', () => ({
-  openBrowserAsync: jest.fn(),
   WebBrowserResultType: { OPENED: 'opened', CANCEL: 'cancel', DISMISS: 'dismiss' },
 }));
 
@@ -46,7 +47,7 @@ const initMock = jest.mocked(initializePayment);
 const verifyMock = jest.mocked(verifyPayment);
 const stateMock = jest.mocked(paymentState);
 const cancelMock = jest.mocked(cancelBooking);
-const openMock = jest.mocked(WebBrowser.openBrowserAsync);
+const openMock = jest.mocked(openCheckout);
 
 const NOW = Date.parse('2026-10-21T12:00:00Z');
 const MIN = 60_000;
@@ -211,7 +212,7 @@ describe('usePayment', () => {
     await flush();
     expect(initMock).not.toHaveBeenCalled();
     expect(verifyMock).not.toHaveBeenCalled();
-    expect(openMock).toHaveBeenCalledWith(URL1, { createTask: false, showInRecents: false });
+    expect(openMock).toHaveBeenCalledWith(URL1);
     expect(result.current.state).toEqual({
       step: 'inBrowser',
       reference: 'ref1',
@@ -275,7 +276,7 @@ describe('usePayment', () => {
     });
     await flush();
     expect(order).toEqual(['write', 'written', 'open', 'saved:ref1']);
-    expect(openMock).toHaveBeenCalledWith(URL1, { createTask: false, showInRecents: false });
+    expect(openMock).toHaveBeenCalledWith(URL1);
   });
 
   it('ios starts checking when the browser promise resolves', async () => {
