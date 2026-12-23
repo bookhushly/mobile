@@ -9,7 +9,7 @@
 
 **Architecture:** Thin Expo Router routes over `src/features/*` (auth, mode, gate, receptionist, customer) and `src/shared/*` (config, api, supabase, ui, theme, lib). Pure logic (errors, clock, API client core, encrypted store, mode resolution, routing, version compare, contrast) is injected-dependency TypeScript with no React/Expo imports and is unit-tested first. UI uses semantic theme roles and `src/shared/ui` primitives only.
 
-**Tech Stack:** Expo SDK 57, RN 0.86, React 19.2, TS 6, Expo Router, `@supabase/supabase-js`, TanStack Query, Zustand, zod, `expo-secure-store` + AsyncStorage + `aes-js`, `expo-network`, `expo-application`, `react-native-svg` + `lucide-react-native`, `@expo-google-fonts/{radio-canada,source-serif-4}`, `@sentry/react-native`, `jest-expo` + RNTL, ESLint (flat) + Prettier, EAS.
+**Tech Stack:** Expo SDK 57, RN 0.86, React 19.2, TS 6, Expo Router, `@supabase/supabase-js`, TanStack Query, Zustand, zod, `expo-secure-store` + AsyncStorage + `aes-js`, `expo-network`, `expo-application`, `react-native-svg` + `lucide-react-native`, `@expo-google-fonts/{previous-sans,source-serif-4}`, `@sentry/react-native`, `jest-expo` + RNTL, ESLint (flat) + Prettier, EAS.
 
 **Spec:** `docs/superpowers/specs/2026-10-04-phase-0-foundations-design.md` (approved 2026-10-04). Also read: `CLAUDE.md`, `.claude/rules/*`, `docs/ENGINEERING_STANDARDS.md`, `docs/DESIGN_SYSTEM.md`, `docs/BACKEND_STATUS.md`.
 
@@ -17,7 +17,7 @@
 
 - Expo SDK 57 / RN 0.86.3 / React 19.2.3 / TS ~6.0.3; add packages **only** with `npx expo install <pkg>` (dev deps: `npx expo install <pkg> -- --save-dev`); verify any Expo API against `https://docs.expo.dev/versions/v57.0.0/` before use (use the `expo-docs-researcher` agent when unsure).
 - **Light UI only**; no `useColorScheme`, no dark-mode code. Primary `#7C3AED`, ink `#1A0D4D`, canvas `#F8F7FB`.
-- Colours/spacing/radii/type only through theme tokens; **no raw hex, numeric spacing, or `fontWeight` outside `src/shared/theme` and `src/shared/ui`**. Fonts: Radio-Canada (UI), Source Serif 4 (display ≥32 px); weight = family name.
+- Colours/spacing/radii/type only through theme tokens; **no raw hex, numeric spacing, or `fontWeight` outside `src/shared/theme` and `src/shared/ui`**. Fonts: the previous sans (UI), Source Serif 4 (display ≥32 px); weight = family name.
 - No secrets in the app. Only `EXPO_PUBLIC_*` public values. Never read `../web/.env*` (approved exception already used: `.claude/hooks/copy-public-env.sh`).
 - Production Supabase is live: **no destructive calls**, no test data left behind.
 - Transient failures (429/503/timeout/network) are `retryable` and **never** a business refusal. Never fall back to "customer" when mode resolution fails.
@@ -514,8 +514,8 @@ git add src/shared/theme && git commit -m "feat(theme): design tokens, semantic 
 - [ ] **Step 1: Install**
 
 ```bash
-npx expo install @expo-google-fonts/radio-canada @expo-google-fonts/source-serif-4
-find node_modules/@expo-google-fonts/radio-canada node_modules/@expo-google-fonts/source-serif-4 -name '*.ttf' | grep -E 'RadioCanada_(400Regular|500Medium|600SemiBold)\.ttf|SourceSerif4_500Medium(_Italic)?\.ttf'
+npx expo install @expo-google-fonts/previous-sans @expo-google-fonts/source-serif-4
+find node_modules/@expo-google-fonts/previous-sans node_modules/@expo-google-fonts/source-serif-4 -name '*.ttf' | grep -E 'PreviousSans_(400Regular|500Medium|600SemiBold)\.ttf|SourceSerif4_500Medium(_Italic)?\.ttf'
 ```
 Expected: the 5 files listed. If file names differ, use the names printed (they are the source of truth) in all later steps.
 
@@ -523,7 +523,7 @@ Expected: the 5 files listed. If file names differ, use the names printed (they 
 
 ```bash
 mkdir -p assets/fonts
-for f in $(find node_modules/@expo-google-fonts -name '*.ttf' | grep -E 'RadioCanada_(400Regular|500Medium|600SemiBold)\.ttf|SourceSerif4_500Medium(_Italic)?\.ttf'); do cp "$f" assets/fonts/; done
+for f in $(find node_modules/@expo-google-fonts -name '*.ttf' | grep -E 'PreviousSans_(400Regular|500Medium|600SemiBold)\.ttf|SourceSerif4_500Medium(_Italic)?\.ttf'); do cp "$f" assets/fonts/; done
 python3 - <<'EOF'
 import glob
 from fontTools.ttLib import TTFont
@@ -539,9 +539,9 @@ If `fontTools` is missing: `pip3 install fonttools`. Record the printed PostScri
 ```json
 ["expo-font", {
   "fonts": [
-    "./assets/fonts/RadioCanada_400Regular.ttf",
-    "./assets/fonts/RadioCanada_500Medium.ttf",
-    "./assets/fonts/RadioCanada_600SemiBold.ttf",
+    "./assets/fonts/PreviousSans_400Regular.ttf",
+    "./assets/fonts/PreviousSans_500Medium.ttf",
+    "./assets/fonts/PreviousSans_600SemiBold.ttf",
     "./assets/fonts/SourceSerif4_500Medium.ttf",
     "./assets/fonts/SourceSerif4_500Medium_Italic.ttf"
   ]
@@ -574,12 +574,12 @@ import type { FontKind } from './type';
 type Weight = 400 | 500 | 600;
 
 const android = {
-  sans: { 400: 'RadioCanada_400Regular', 500: 'RadioCanada_500Medium', 600: 'RadioCanada_600SemiBold' },
+  sans: { 400: 'PreviousSans_400Regular', 500: 'PreviousSans_500Medium', 600: 'PreviousSans_600SemiBold' },
   serif: { 400: 'SourceSerif4_500Medium', 500: 'SourceSerif4_500Medium', 600: 'SourceSerif4_500Medium' },
 } as const;
 
 const ios = {
-  sans: { 400: 'RadioCanada-Regular', 500: 'RadioCanada-Medium', 600: 'RadioCanada-SemiBold' },
+  sans: { 400: 'PreviousSans-Regular', 500: 'PreviousSans-Medium', 600: 'PreviousSans-SemiBold' },
   serif: { 400: 'SourceSerif4-Medium', 500: 'SourceSerif4-Medium', 600: 'SourceSerif4-Medium' },
 } as const;
 
@@ -591,7 +591,7 @@ export function fontFamily(kind: FontKind, weight: Weight): string {
 
 - [ ] **Step 6: Run** `npx jest src/shared/theme` → PASS; `npm run typecheck`.
 
-- [ ] **Step 7: Commit** — `git add assets/fonts app.json package.json package-lock.json src/shared/theme && git commit -m "feat(theme): Radio-Canada + Source Serif 4 via expo-font config plugin"`.
+- [ ] **Step 7: Commit** — `git add assets/fonts app.json package.json package-lock.json src/shared/theme && git commit -m "feat(theme): the previous sans + Source Serif 4 via expo-font config plugin"`.
 
 *(On-device font verification happens in Task 6 once a dev build exists.)*
 
@@ -985,7 +985,7 @@ npx expo run:android --device
 ```
 (First run runs prebuild; `ios/` `android/` are generated and gitignored — never hand-edit.) If the local toolchain fails, fall back to `npx eas-cli@latest build --profile development --platform android` and install the APK.
 
-- [ ] **Step 7: On-device check (owner, with Claude's checklist)** — the preview screen shows: Radio-Canada body text and Source Serif display with **no fallback flash on cold start**; `₦ ẹ ọ ṣ ị ụ` render correctly (`ǹ` may fall back — accepted, D7); `1111` and `8888` align in tabular columns; all weights distinct; light status bar. Record results (and a screenshot path) in `docs/superpowers/plans/…` status notes. **If font names are wrong on iOS/Android (system font shows), fix `fonts.ts` from the printed names and rebuild before continuing.**
+- [ ] **Step 7: On-device check (owner, with Claude's checklist)** — the preview screen shows: the previous sans body text and Source Serif display with **no fallback flash on cold start**; `₦ ẹ ọ ṣ ị ụ` render correctly (`ǹ` may fall back — accepted, D7); `1111` and `8888` align in tabular columns; all weights distinct; light status bar. Record results (and a screenshot path) in `docs/superpowers/plans/…` status notes. **If font names are wrong on iOS/Android (system font shows), fix `fonts.ts` from the printed names and rebuild before continuing.**
 
 - [ ] **Step 8: Commit** — `git add -A src app.json assets package.json package-lock.json scripts && git commit -m "feat: remove Expo template; preview route; first dev build"`.
 

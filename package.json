@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "dependencies": {
     "@expo-google-fonts/hanken-grotesk": "^0.4.3",
+    "@expo-google-fonts/nunito": "^0.4.2",
     "@expo/ui": "~57.0.26",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",

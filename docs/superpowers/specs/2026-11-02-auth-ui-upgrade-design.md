@@ -8,7 +8,7 @@ Approved mockups are throwaway HTML in `.superpowers/brainstorm/88157-1793625619
 
 ## Why
 
-The owner finds the current UI bland, unprofessional and demo-like. Today's welcome screen is a text title, an illustration and two buttons, and the forms are plain pages. The owner also found Radio Canada plus Source Serif "off" next to the sites Nigerian customers use, which set in clean neutral sans-serifs (Tix.africa: Avenir; Booking.com, Paystack, Travelstart: system font; Airbnb: Cereal).
+The owner finds the current UI bland, unprofessional and demo-like. Today's welcome screen is a text title, an illustration and two buttons, and the forms are plain pages. The owner also found the previous sans plus Source Serif "off" next to the sites Nigerian customers use, which set in clean neutral sans-serifs (Tix.africa: Avenir; Booking.com, Paystack, Travelstart: system font; Airbnb: Cereal).
 
 Bookhushly sells events, serviced apartments and hotels, so the auth section should not read as belonging to one category.
 
@@ -23,7 +23,7 @@ Bookhushly sells events, serviced apartments and hotels, so the auth section sho
 ## Non-goals
 
 - Redesigning any other section. Gate, receptionist and customer screens change only by inheriting the new font.
-- Changing the web. It stays on Radio Canada and Source Serif 4 unless the owner says otherwise, so app and web fonts differ for now.
+- Changing the web. It stays on the previous sans and Source Serif 4 unless the owner says otherwise, so app and web fonts differ for now.
 - Changing the colour palette. Violet `#7C3AED` and ink `#1A0D4D` match the web and stay.
 - Dark mode, social sign-in, a staff-specific entry point.
 - `DeleteAccountScreen`, which is not part of this flow. It inherits the font only.
@@ -39,7 +39,7 @@ Bookhushly sells events, serviced apartments and hotels, so the auth section sho
 
 ### Type: Hanken Grotesk, "recipe B"
 
-Hanken Grotesk replaces both Radio Canada and Source Serif 4 across the whole app. There is no serif any more.
+Hanken Grotesk replaces both the previous sans and Source Serif 4 across the whole app. There is no serif any more.
 
 | Role | Weight | Letter spacing |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ The owner said "this is good" to these, which were proposed by Claude:
 1. **₦ next to Hanken digits.** It shows in prices in the customer section. If the mismatch is ugly, report it to the owner rather than deciding silently; options are "NGN" text or a custom-drawn ₦.
 2. Recipe B at phone size. The owner chose it on a laptop browser, which draws type heavier than a phone.
 3. The sheet with the keyboard open on a small Android phone and at large OS text size.
-4. Layout fallout from the new font across gate, receptionist and customer screens: truncation, wrapping and button fit, since Hanken's widths differ from Radio Canada's. Gate outcome screens are the priority.
+4. Layout fallout from the new font across gate, receptionist and customer screens: truncation, wrapping and button fit, since Hanken's widths differ from the previous sans's. Gate outcome screens are the priority.
 
 ## Docs to update
 
@@ -110,7 +110,7 @@ Hanken Grotesk's lack of ₦ and ṣ/Ṣ reverses the earlier reason for choosin
 - Whether the photo-and-sheet layout is a new shared component (likely, `src/features/auth/components/` since only auth uses it now) and how the keyboard behaviour is implemented, within the motion rules.
 - Exact band heights, sheet radius (DESIGN_SYSTEM `r4` is a good start), cycle timing and transition, and which placeholder photos, as long as all three categories are covered.
 - The `notice="accountDeleted"` banner on Welcome must stay and stay readable on the photo; the builder picks its placement.
-- Removing the now-unused Radio Canada and Source Serif packages and font files, and the `welcome` illustration if nothing else uses it.
+- Removing the now-unused previous sans and Source Serif packages and font files, and the `welcome` illustration if nothing else uses it.
 
 ## Changes after the 2026-11-02 critique (owner approved)
 

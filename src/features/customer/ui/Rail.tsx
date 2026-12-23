@@ -88,13 +88,13 @@ export function Rail({
         }}
       >
         {place === undefined ? (
-          <Text variant="title" accessibilityRole="header" numberOfLines={2} style={{ flex: 1 }}>
+          <Text variant="warmTitle" accessibilityRole="header" numberOfLines={2} style={{ flex: 1 }}>
             {title}
           </Text>
         ) : (
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
             <View accessible accessibilityRole="header" accessibilityLabel={title}>
-              <Text variant="title" numberOfLines={1}>
+              <Text variant="warmTitle" numberOfLines={1}>
                 {`${what} in`}
               </Text>
             </View>
@@ -116,7 +116,7 @@ export function Rail({
                   chevron that says it opens a choice (owner, 2026-11-15: it replaces the separate
                   "Stays in Lagos" line). */}
               <Text
-                variant="title"
+                variant="warmTitle"
                 numberOfLines={1}
                 style={{ flexShrink: 1, textDecorationLine: 'underline' }}
               >
