@@ -50,3 +50,13 @@ it('stays put when the route says customer but this person is not browsing', asy
   await render(<WelcomeRoute />);
   expect(jest.mocked(router.replace)).not.toHaveBeenCalled();
 });
+
+it('a browsing person reads that their password was saved before going back to Explore', async () => {
+  useAuthNotice.getState().set('passwordSaved');
+  useBrowseChoice.setState({ browsing: true });
+  useRouteStore.setState({ route: 'customer' });
+  await render(<WelcomeRoute />);
+  expect(jest.mocked(router.replace)).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'OK' }));
+  expect(jest.mocked(router.replace)).toHaveBeenCalledWith('/explore');
+});

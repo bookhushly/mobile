@@ -7,7 +7,6 @@ const VALID = 'Abcdefg1!';
 function props() {
   return {
     onSave: jest.fn().mockResolvedValue({ ok: true, value: true }),
-    onSaved: jest.fn(),
     onLeave: jest.fn(),
   };
 }
@@ -23,9 +22,9 @@ it('saves a valid password', async () => {
   expect(screen.getByRole('button', { name: 'Save password' })).toBeDisabled();
   await typeAndSave(VALID);
   await waitFor(() => {
-    expect(p.onSaved).toHaveBeenCalled();
+    expect(p.onSave).toHaveBeenCalledWith(VALID);
   });
-  expect(p.onSave).toHaveBeenCalledWith(VALID);
+  expect(screen.queryByTestId('banner')).toBeNull();
   expect(p.onLeave).not.toHaveBeenCalled();
 });
 
@@ -64,7 +63,6 @@ it('an expired reset offers to start again', async () => {
   expect(await screen.findByText('Your reset expired. Start again.')).toBeTruthy();
   await fireEvent.press(await screen.findByRole('button', { name: 'Start again' }));
   expect(p.onLeave).toHaveBeenCalled();
-  expect(p.onSaved).not.toHaveBeenCalled();
 });
 
 it("the server's weak_password shows under the field", async () => {
@@ -77,7 +75,6 @@ it("the server's weak_password shows under the field", async () => {
   await typeAndSave(VALID);
   expect(await screen.findByText('Use a number')).toBeTruthy();
   expect(screen.queryByTestId('banner')).toBeNull();
-  expect(p.onSaved).not.toHaveBeenCalled();
 });
 
 it('a transient failure is a neutral banner and keeps the input', async () => {
@@ -105,7 +102,6 @@ it('a rejected save reads as a failed save', async () => {
   await render(<NewPasswordScreen {...p} />);
   await typeAndSave(VALID);
   expect(await screen.findByTestId('banner')).toBeTruthy();
-  expect(p.onSaved).not.toHaveBeenCalled();
 });
 
 it('a double tap saves once', async () => {
@@ -125,8 +121,9 @@ it('a double tap saves once', async () => {
   expect(button).toBeDisabled();
   resolve({ ok: true, value: true });
   await waitFor(() => {
-    expect(p.onSaved).toHaveBeenCalledTimes(1);
+    expect(button).toBeEnabled();
   });
+  expect(p.onSave).toHaveBeenCalledTimes(1);
 });
 
 it('keeps Cancel, not Back', async () => {

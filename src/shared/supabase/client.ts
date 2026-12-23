@@ -8,6 +8,7 @@ import { env } from '@/shared/config/env';
 import { plainKv } from '@/shared/platform/storage';
 import { secureKv } from '@/shared/platform/secureStore';
 
+import { withAuthTimeout } from './authTimeout';
 import { createEncryptedStore } from './encryptedStore';
 
 export const STORAGE_KEY = 'bh-auth';
@@ -20,6 +21,7 @@ export const sessionStore = createEncryptedStore({
 });
 
 export const supabase = createClient(env.supabaseUrl, env.supabaseAnonKey, {
+  global: { fetch: withAuthTimeout((...a) => fetch(...a)) },
   auth: {
     storage: sessionStore,
     storageKey: STORAGE_KEY,

@@ -26,6 +26,11 @@ const FADE_ABOVE_PT = 120;
 // so the entrance is seen, not played under the violet layer.
 const riseAt = (step: number, after: number) => after + step * motion.duration.fast;
 
+const NOTICE: Record<NonNullable<AuthNotice>, string> = {
+  accountDeleted: 'Your account was deleted.',
+  passwordSaved: 'Your new password is saved. Sign in with it to continue.',
+};
+
 type Props = {
   notice: AuthNotice;
   onDismissNotice: () => void;
@@ -107,11 +112,11 @@ export function WelcomeScreen({
             colors={[color.scrim[1], color.scrim[2]]}
             style={StyleSheet.absoluteFill}
           />
-          {notice === 'accountDeleted' ? (
+          {notice !== null ? (
             <View style={{ marginBottom: space.s5 }}>
               <Banner
                 tone="info"
-                message="Your account was deleted."
+                message={NOTICE[notice]}
                 action={{ label: 'OK', onPress: onDismissNotice }}
               />
             </View>

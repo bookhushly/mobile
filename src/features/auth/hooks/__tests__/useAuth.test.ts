@@ -183,6 +183,43 @@ describe('recovery lifecycle', () => {
   });
 });
 
+describe('completeRecovery', () => {
+  it('signs in with the new password before the reset ends (saving it ended the old session)', async () => {
+    useAuth.setState({ state: signedIn, recovery: true });
+    await secureKv.set(RECOVERY_KEY, '1');
+    mockSignInWithPassword.mockImplementation(async () => {
+      expect(useAuth.getState().recovery).toBe(true);
+      expect(await recoveryPending()).toBe(true);
+      return { error: null };
+    });
+    expect(await useAuth.getState().completeRecovery('Newpass1!')).toBe(true);
+    expect(mockSignInWithPassword).toHaveBeenCalledWith({
+      email: 'a@b.co',
+      password: 'Newpass1!',
+    });
+    expect(useAuth.getState().recovery).toBe(false);
+    expect(await recoveryPending()).toBe(false);
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['returns an error', () => Promise.resolve({ error: { status: 503 } })],
+    ['throws', () => Promise.reject(new Error('offline'))],
+  ])('signs out and says the password was saved when the sign-in %s', async (_n, answer) => {
+    useAuth.setState({ state: signedIn, recovery: true });
+    await secureKv.set(RECOVERY_KEY, '1');
+    mockSignInWithPassword.mockImplementation(answer);
+    expect(await useAuth.getState().completeRecovery('Newpass1!')).toBe(false);
+    expect(useAuth.getState().state).toEqual({ status: 'signedOut' });
+    expect(useAuth.getState().recovery).toBe(false);
+    expect(await recoveryPending()).toBe(false);
+    expect(useAuthNotice.getState().notice).toBe('passwordSaved');
+    // The server already ended that session: only the copy on this phone is left to remove.
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockRemoveItem).toHaveBeenCalledWith('bh-auth');
+  });
+});
+
 describe('checkPassword', () => {
   it('ok / wrong / transient, using the signed-in email', async () => {
     useAuth.setState({ state: signedIn });
