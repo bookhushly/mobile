@@ -44,6 +44,8 @@ type Store = {
     type: 'signup' | 'recovery',
   ) => Promise<VerifyError | null>;
   finishRecovery: () => Promise<void>;
+  /** After the new password is saved. False: it was saved, but this device is now signed out. */
+  completeRecovery: (password: string) => Promise<boolean>;
   abandonRecovery: () => Promise<void>;
   /** `closed`: the account is banned, i.e. a deletion already went through. */
   checkPassword: (password: string) => Promise<'ok' | 'wrong' | 'transient' | 'closed'>;
@@ -64,9 +66,11 @@ async function clearRecovery(set: (p: { recovery: boolean }) => void): Promise<v
 }
 
 // Drops this device's session only (no server-side revocation of other sessions).
-async function signOutLocally(): Promise<void> {
+// `revoked`: the server has already ended it, so there is nothing to call (and no wait for it).
+async function signOutLocally(revoked = false): Promise<void> {
   await performSignOut({
-    remote: () => supabase.auth.signOut({ scope: 'local' }),
+    remote: () =>
+      revoked ? Promise.resolve({ error: 'revoked' }) : supabase.auth.signOut({ scope: 'local' }),
     removeLocal: () => sessionStore.removeItem(STORAGE_KEY),
     onSignedOut: () => {
       queryClient.clear();
@@ -154,6 +158,36 @@ export const useAuth = create<Store>((set, get) => ({
   },
   async finishRecovery() {
     await clearRecovery(set);
+  },
+  async completeRecovery(password) {
+    // Saving a password ends every session of the account on the server, the reset's own included
+    // (2026-12-23 logs: `session_not_found` seconds later). Its access token still reads data until
+    // it expires, so the app looked signed in while refreshes and checked routes failed. Sign in
+    // again with the new password, before `recovery` clears and the app starts using the session.
+    const s = get().state;
+    let signedIn = false;
+    if (s.status === 'signedIn') {
+      try {
+        const { error } = await supabase.auth.signInWithPassword({ email: s.email, password });
+        signedIn = !error;
+      } catch {
+        // The password is saved either way: fall through to a clean sign-in.
+      }
+    }
+    if (signedIn) {
+      await get().finishRecovery();
+      return true;
+    }
+    // As abandonRecovery, without its server call: signed out first, then the reset ends.
+    try {
+      await signOutLocally(true);
+    } catch {
+      queryClient.clear();
+      get().dispatch({ type: 'SIGNED_OUT' });
+    }
+    await clearRecovery(set);
+    useAuthNotice.getState().set('passwordSaved');
+    return false;
   },
   async abandonRecovery() {
     // Leaving the new-password screen (or a cold start mid-reset): the code alone must never

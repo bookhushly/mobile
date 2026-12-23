@@ -10,8 +10,8 @@ import type { Result } from '@/shared/lib/result';
 import { Banner, Button, FieldError, PasswordField, RuleList, Stack, Text } from '@/shared/ui';
 
 type Props = {
+  /** Saves it and moves on; resolves ok once the app is leaving this screen. */
   onSave: (password: string) => Promise<Result<true, AccountFailure>>;
-  onSaved: () => void;
   /** Cancel, or an expired reset: the route signs out (spec decision 4). */
   onLeave: () => void;
 };
@@ -23,7 +23,7 @@ const TOO_LONG_MESSAGE = 'That password is too long';
 const EXPIRED_MESSAGE = 'Your reset expired. Start again.';
 const FAILED_MESSAGE = 'We couldn’t save your password. Try again.';
 
-export function NewPasswordScreen({ onSave, onSaved, onLeave }: Props) {
+export function NewPasswordScreen({ onSave, onLeave }: Props) {
   const [password, setPassword] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -42,10 +42,7 @@ export function NewPasswordScreen({ onSave, onSaved, onLeave }: Props) {
     setNotice(null);
     try {
       const r = await onSave(password);
-      if (r.ok) {
-        onSaved();
-        return;
-      }
+      if (r.ok) return;
       const e = r.error;
       switch (e.kind) {
         case 'weakPassword':
@@ -74,7 +71,7 @@ export function NewPasswordScreen({ onSave, onSaved, onLeave }: Props) {
   }
 
   return (
-    <AuthSheet onLeave={onLeave} leaveIcon={X} leaveLabel="Cancel">
+    <AuthSheet {...(saving ? {} : { onLeave })} leaveIcon={X} leaveLabel="Cancel">
       <Stack gap="s3">
         <Text variant="displaySm" accessibilityRole="header">
           Choose a new password

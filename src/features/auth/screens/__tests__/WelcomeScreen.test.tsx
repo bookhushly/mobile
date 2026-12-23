@@ -40,6 +40,11 @@ it('shows the deleted-account notice once', async () => {
   expect(onDismissNotice).toHaveBeenCalled();
 });
 
+it('says a new password was saved when signing in with it failed', async () => {
+  await render(<WelcomeScreen {...props()} notice="passwordSaved" />);
+  expect(screen.getByText('Your new password is saved. Sign in with it to continue.')).toBeTruthy();
+});
+
 it('shows no banner without a notice', async () => {
   await render(<WelcomeScreen {...props()} />);
   expect(screen.queryByTestId('banner')).toBeNull();

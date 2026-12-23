@@ -16,9 +16,11 @@ export default function WelcomeRoute() {
   // Only for browsing: a member's sign-in or sign-out can pass here with a route about to change.
   const browsing = useBrowseChoice((s) => s.browsing);
   const route = useRouteStore((s) => s.route);
+  // A saved password whose sign-in failed is explained here first, browsing or not.
+  const held = notice === 'passwordSaved';
   useEffect(() => {
-    if (browsing === true && route === 'customer') router.replace('/explore');
-  }, [browsing, route]);
+    if (!held && browsing === true && route === 'customer') router.replace('/explore');
+  }, [held, browsing, route]);
   return (
     <WelcomeScreen
       notice={notice}
@@ -29,7 +31,10 @@ export default function WelcomeRoute() {
       onSignIn={() => {
         router.push('/sign-in');
       }}
-      onBrowse={chooseBrowsing}
+      onBrowse={() => {
+        clear();
+        chooseBrowsing();
+      }}
     />
   );
 }
