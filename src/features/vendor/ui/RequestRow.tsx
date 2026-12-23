@@ -30,8 +30,8 @@ export function RequestRow({ request: r, nowMs, onPress }: Props) {
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
-        paddingVertical: space.s4,
+        gap: space.s5,
+        paddingVertical: space.s5,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
         opacity: pressed ? pressedOpacity : 1,
@@ -40,7 +40,7 @@ export function RequestRow({ request: r, nowMs, onPress }: Props) {
       <View style={{ width: vendorSize.rowPhoto, borderRadius: radius.r3, overflow: 'hidden' }}>
         <ServicePhoto photo={r.photo} height={vendorSize.rowPhoto} />
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: space.s1 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: space.s2 }}>
         <Text variant="label" numberOfLines={1}>
           {r.title}
         </Text>

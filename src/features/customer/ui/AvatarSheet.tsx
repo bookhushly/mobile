@@ -16,9 +16,9 @@ import { AVATAR_TONES as TONE_COLORS } from '@/shared/theme/avatarColors';
 import { Icon, ListRow, Sheet, Text } from '@/shared/ui';
 
 const SIZE = 64;
-const SMALL = 44;
+const SMALL = 48;
 const SWATCH = 32;
-const RING = 3;
+const RING = borderWidth.thick;
 
 type Props = {
   visible: boolean;
@@ -49,7 +49,7 @@ export function AvatarSheet({ visible, avatar, initials, onPick, onTone, onClose
           flexDirection: 'row',
           flexWrap: 'wrap',
           rowGap: space.s5,
-          paddingBottom: space.s6,
+          paddingBottom: space.s7,
         }}
       >
         {AVATAR_PEOPLE.map((person) => {
@@ -80,7 +80,7 @@ export function AvatarSheet({ visible, avatar, initials, onPick, onTone, onClose
           );
         })}
       </View>
-      <View style={{ gap: space.s3, paddingBottom: space.s6 }}>
+      <View style={{ gap: space.s3, paddingBottom: space.s7 }}>
         <Text variant="label">Skin tone</Text>
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: space.s3 }}>
           {AVATAR_TONES.map((id) => {

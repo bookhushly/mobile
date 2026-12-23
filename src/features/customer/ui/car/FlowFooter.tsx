@@ -37,7 +37,7 @@ export function FlowFooter({
   testID,
 }: Props) {
   return (
-    <View style={{ gap: space.s4 }}>
+    <View style={{ gap: space.s5 }}>
       {above}
       {detailsUnknown ? (
         <Banner

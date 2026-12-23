@@ -58,17 +58,19 @@ function fake(responses: Record<string, Res>) {
 const byTable = (logs: Log[], t: string) => logs.find((l) => l.table === t);
 
 describe('listingDetailDb.hotel', () => {
-  it('reads the hotel, its room types (cheapest first) and its rates with the exact columns', async () => {
+  // hotels_with_pricing, not hotels: it carries min_room_price, the list's "from" price over rooms
+  // that can be booked (customers can't read hotel_rooms), so the page and the cards agree.
+  it('reads the hotel with its list price, its room types (cheapest first) and its rates', async () => {
     const { db, logs } = fake({
-      hotels: { data: { id: 'h1', name: 'Eko' } },
+      hotels_with_pricing: { data: { id: 'h1', name: 'Eko' } },
       hotel_room_types: {
         data: [{ id: 'rt1', hotel_id: 'h1', name: 'Deluxe', base_price: 40000 }],
       },
       hotel_room_rates: { data: [{ id: 'r1', room_type_id: 'rt1', price_per_night: 38000 }] },
     });
     const r = await db.hotel('h1');
-    expect(byTable(logs, 'hotels')).toEqual({
-      table: 'hotels',
+    expect(byTable(logs, 'hotels_with_pricing')).toEqual({
+      table: 'hotels_with_pricing',
       columns: HOTEL_COLUMNS,
       calls: [['eq', 'id', 'h1'], ['maybeSingle']],
     });
@@ -91,13 +93,13 @@ describe('listingDetailDb.hotel', () => {
   });
 
   it('a hidden or missing hotel is null', async () => {
-    const { db } = fake({ hotels: { data: null }, hotel_room_types: { data: [] } });
+    const { db } = fake({ hotels_with_pricing: { data: null }, hotel_room_types: { data: [] } });
     expect(await db.hotel('h1')).toEqual({ ok: true, value: null });
   });
 
   it('a failed read is an error, not null', async () => {
     const { db } = fake({
-      hotels: { data: { id: 'h1' } },
+      hotels_with_pricing: { data: { id: 'h1' } },
       hotel_room_types: { data: null, error: { code: 'x' }, status: 503 },
       hotel_room_rates: { data: [] },
     });

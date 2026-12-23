@@ -43,7 +43,9 @@ export function TourFindScene(m: TourMotion) {
           photo={apartment}
           name="Two-bed apartment"
           place="Lekki, Lagos"
-          nightly={120000}
+          // Matches the sample Lekki two-bed (and so Explore in sample mode); ₦120,000 here
+          // contradicted it (2026-12-23).
+          nightly={65000}
         />
         <TourFloat
           {...m}

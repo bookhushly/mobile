@@ -14,7 +14,7 @@ import { Button, Stack, Text } from '@/shared/ui';
 
 type Props = { request: CarRequest; stage: Stage };
 
-const PHOTO = 180;
+const PHOTO = 176;
 
 const HEAD: Partial<Record<Stage, { eyebrow: string; title: string }>> = {
   booked: { eyebrow: 'Paid', title: 'Your car is booked' },
@@ -29,7 +29,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     <View
       style={{
         gap: space.s3,
-        paddingTop: space.s6,
+        paddingTop: space.s7,
         borderTopWidth: borderWidth.hairline,
         borderTopColor: color.border,
       }}
@@ -82,7 +82,7 @@ export function BookedView({ request: r, stage }: Props) {
   const dial = (r.selectedVendor?.phone ?? '').replace(/[^\d+]/g, '');
   const phone = /\d{7,}/.test(dial) ? dial : null;
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <View style={{ gap: space.s2 }}>
         <Text variant="label" tone="textSecondary" testID="car-stage">
           {`${head.eyebrow} · ${dateRange(r.pickupDate, r.returnDate)}`}
@@ -93,7 +93,7 @@ export function BookedView({ request: r, stage }: Props) {
       </View>
       <View style={{ gap: space.s3 }}>
         <CarPhoto source={photo} height={PHOTO} />
-        <View style={{ gap: space.s1 }}>
+        <View style={{ gap: space.s2 }}>
           <Text variant="title">{carName(offer?.vehicle ?? null, r.vehicleType)}</Text>
           <Text variant="body" tone="textSecondary">
             {who}

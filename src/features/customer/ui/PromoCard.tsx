@@ -68,9 +68,9 @@ export function PromoCard({ title, body, action, onPress, icon, tone, testID }: 
             flexDirection: 'row',
             alignItems: 'center',
             gap: space.s3,
-            marginTop: space.s6,
+            marginTop: space.s7,
             minHeight: density.customer.minTarget,
-            paddingHorizontal: space.s6,
+            paddingHorizontal: space.s7,
             borderRadius: radius.rFull,
             backgroundColor: dark ? color.onInverse : color.inverse,
           }}

@@ -22,7 +22,7 @@ export function TripLinkField({ userId, type }: Props) {
   const value = targets.some((t) => t.tripServiceId === chosen) && chosen !== null ? chosen : NONE;
   return (
     <View style={{ gap: space.s3 }}>
-      <View style={{ gap: space.s1 }}>
+      <View style={{ gap: space.s2 }}>
         <Text variant="label" accessibilityRole="header">
           Part of a trip?
         </Text>

@@ -26,7 +26,7 @@ export function HandOffScreen({ icon, title, message, action, testID }: Props) {
         )
       }
     >
-      <View style={{ gap: space.s4, paddingTop: space.s8 }}>
+      <View style={{ gap: space.s5, paddingTop: space.s8 }}>
         <Icon as={icon} size="lg" />
         <Text variant="titleLg" accessibilityRole="header">
           {title}

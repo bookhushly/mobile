@@ -41,11 +41,11 @@ function Summary({
   const view = viewBooking(booking, today);
   const room = pending ? booking.hotel_rooms : null;
   return (
-    <Stack gap="s4">
+    <Stack gap="s5">
       {(pending ? view.warnings : []).map((w) => (
         <Banner key={w.kind} tone="info" message={warningText(w)} />
       ))}
-      <Stack gap="s1">
+      <Stack gap="s2">
         {/* Under the sheet's title ("Check out …"), never louder than it. */}
         <Text variant="bodyStrong">{guestName(booking)}</Text>
         <Text variant="body" tone="textSecondary">
@@ -73,7 +73,7 @@ function step(
   const cancel = <Button variant="secondary" label="Cancel" onPress={onClose} />;
   const done = <Button label="Done" onPress={onClose} />;
   const withBanner = (banner: ReactNode) => (
-    <Stack gap="s4">
+    <Stack gap="s5">
       {banner}
       <Summary
         booking={booking}
@@ -178,7 +178,7 @@ function step(
     case 'done':
       return {
         body: (
-          <View style={{ alignItems: 'center', gap: space.s4, paddingVertical: space.s6 }}>
+          <View style={{ alignItems: 'center', gap: space.s5, paddingVertical: space.s7 }}>
             <SuccessMark animate />
             <Text variant="titleLg" align="center" accessibilityRole="header">
               {checkedOutText(state.booking)}

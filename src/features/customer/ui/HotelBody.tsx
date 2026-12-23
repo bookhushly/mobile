@@ -30,10 +30,15 @@ const at = (word: string, t: string | null) => {
 // Spec §3 hotel: amenities (the facts — breakfast, power, transfer — are chips in the overview), room types, times, policies.
 export function HotelBody({ listing, onShowAmenities, onRoomsAt, onSelectRoom }: Props) {
   const { hotel: h, roomTypes, rates } = listing;
-  const prices = roomTypes
+  // "Lowest price" marks the room at the lowest *bookable* price, the same figure as the footer's
+  // "From" and the cards (min_room_price), and only when no cheaper room type is shown: a cheaper
+  // type the hotel can't sell would make the tag look wrong, and customers can't see which types
+  // have rooms left (hotel_rooms is staff-only). No bookable room (null or 0) → no tag.
+  const bookable = h.min_room_price !== null && h.min_room_price > 0 ? h.min_room_price : null;
+  const shown = roomTypes
     .map((t) => roomTypeFrom(t, rates))
-    .filter((p): p is number => p !== null);
-  const lowest = prices.length > 0 ? Math.min(...prices) : null;
+    .filter((p): p is number => p !== null && p > 0);
+  const lowest = bookable !== null && shown.every((p) => p >= bookable) ? bookable : null;
   const checkIn = at('from', h.check_in_time);
   const checkOut = at('by', h.check_out_time);
   const policies = [policyText(h.policies), policyText(h.checkout_policy)]

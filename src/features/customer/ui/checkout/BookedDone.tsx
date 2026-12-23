@@ -75,7 +75,7 @@ export function BookedDone({
         </View>
       }
     >
-      <View style={{ gap: space.s4, paddingTop: space.s9 }} testID="booked-done">
+      <View style={{ gap: space.s5, paddingTop: space.s9 }} testID="booked-done">
         <Tick />
         <Text
           variant="display"
@@ -90,7 +90,7 @@ export function BookedDone({
             {note}
           </Text>
         ) : null}
-        <View style={{ gap: space.s1 }}>
+        <View style={{ gap: space.s2 }}>
           {title !== '' ? <Text variant="bodyStrong">{title}</Text> : null}
           {when !== '' ? (
             <Text variant="body" tone="textSecondary">

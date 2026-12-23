@@ -24,13 +24,13 @@ function MoneyRow({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
+        gap: space.s5,
         paddingVertical: space.s5,
         borderTopWidth: first ? 0 : borderWidth.hairline,
         borderTopColor: color.border,
       }}
     >
-      <View style={{ flex: 1, minWidth: 0, gap: space.s1 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: space.s2 }}>
         <Text variant="label" numberOfLines={1}>
           {label}
         </Text>
@@ -57,7 +57,7 @@ function PayoutAccountRow({
 }) {
   if (account.state === 'set')
     return (
-      <View style={{ flexDirection: 'row', gap: space.s4, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: space.s5, alignItems: 'center' }}>
         <Icon as={Landmark} size="md" />
         <Text variant="bodySm" style={{ flex: 1 }}>
           {`Paid to ${accountLabel(account)}`}
@@ -106,7 +106,7 @@ type Props = {
 export function EarningsSummary({ earnings: e, labels, onOpenWeb, onRetry }: Props) {
   const w = e.wallet;
   return (
-    <View style={{ gap: space.s6, paddingBottom: space.s4 }}>
+    <View style={{ gap: space.s7, paddingBottom: space.s5 }}>
       <Text variant="titleLg" accessibilityRole="header">
         Earnings
       </Text>
@@ -153,7 +153,7 @@ export function EarningsSummary({ earnings: e, labels, onOpenWeb, onRetry }: Pro
           <Button label="Open bookhushly.com" variant="secondary" onPress={onOpenWeb} />
         </>
       ) : (
-        <View style={{ flexDirection: 'row', gap: space.s4, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: space.s5, alignItems: 'center' }}>
           <Icon as={Landmark} size="md" />
           <Text variant="bodySm" style={{ flex: 1 }}>
             {`Paystack pays your share to ${accountLabel(e.payoutAccount)} after each booking.`}

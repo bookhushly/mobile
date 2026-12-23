@@ -32,7 +32,7 @@ export function NextJobCard({ job, nowMs, onOpen }: Props) {
       <ServicePhoto photo={job.photo} height={vendorSize.jobPhoto}>
         <TimePill icon={Clock} label={startsLabel(job.startsAt, nowMs)} />
       </ServicePhoto>
-      <View style={{ padding: space.s5, gap: space.s4 }}>
+      <View style={{ padding: space.s5, gap: space.s5 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s3 }}>
           <Text variant="label" style={{ flex: 1 }}>
             {job.title}
@@ -40,7 +40,7 @@ export function NextJobCard({ job, nowMs, onOpen }: Props) {
           <Money amount={job.payout} variant="labelSm" />
         </View>
         <Route from={job.from} to={job.to} />
-        <View style={{ gap: space.s1 }}>
+        <View style={{ gap: space.s2 }}>
           <Text variant="labelSm">{job.customerName}</Text>
           <Text variant="caption" tone="textSecondary">
             {STAGE[job.stage]}

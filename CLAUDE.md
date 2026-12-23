@@ -9,7 +9,7 @@ Expo (SDK 57) / React Native app for iOS + Android: **customer**, **gate staff**
 - `docs/MOBILE_APP_REQUIREMENTS.md` — product requirements, FR/NFR IDs, phasing, decisions (§13).
 - `docs/BACKEND_STATUS.md` — **verified backend state and exact API contracts; wins over the requirements doc where they differ.** Check the web code before trusting a contract for anything not listed there.
 - `docs/ENGINEERING_STANDARDS.md` — researched performance, architecture, security, offline and release rules (with confidence markers and open items). Follow it; if a rule is marked [U] or listed under "verify before coding", verify before relying on it.
-- `docs/DESIGN_SYSTEM.md` (tokens, 70/20/10, contrast, UX per mode, Mobbin references, decisions D1–D10, all answered) and `docs/MOTION.md` (Lottie/Reanimated rules, performance budget, motion tiers, animation inventory, decisions M1–M7, all decided). Build UI to these; keep values behind tokens.
+- `docs/DESIGN_SYSTEM.md` (tokens, 8 pt grid, major-second type, 60/30/10, contrast, UX per mode, Mobbin references, decisions D1–D10, all answered) and `docs/MOTION.md` (Lottie/Reanimated rules, performance budget, motion tiers, animation inventory, decisions M1–M7, all decided). Build UI to these; keep values behind tokens.
 - `../web/CLAUDE.md` and `../web/docs/superpowers/specs/` for backend behaviour.
 
 ## Rules specific to this project
@@ -28,7 +28,7 @@ Expo (SDK 57) / React Native app for iOS + Android: **customer**, **gate staff**
 
 ## Design
 
-Light UI only. Violet `#7C3AED`, ink `#1A0D4D`, tints `#FFFFFF` / `#F8F7FB`. Font: Hanken Grotesk for UI and headlines (the web keeps Radio-Canada and Source Serif 4). Min text 12 px, sentence-case labels, semibold headings, touch targets ≥ 44 pt. Outcomes use colour + icon + text + haptic. Avoid centered-everything heroes, gradients/glows (one exception: the legibility fades over auth photos), fake stats, and the banned fonts listed in requirements §1.3. The template's dark-mode/theme scaffolding (`useColorScheme`, themed components) should be replaced, not extended.
+Light UI only. 60/30/10 on a neutral foundation: white (60), plain greys and ink `#141414` (30), brand violet `#7C3AED` (10: the primary action, links in violet 700, underlined, selected states, focus). 8 pt grid (4 the only half-step); major-second type from an 18 body, line heights multiples of 4. Pill buttons with 600 labels (Hanken 600 ≈ Nike's medium stroke); the logo mark alone inside flows, the full lockup on brand moments. Font: Hanken Grotesk for UI and headlines (the web keeps Radio-Canada and Source Serif 4). Min text 14 px, sentence-case labels, headings carried by size (500 for onboarding headlines), touch targets ≥ 48. Outcomes use colour + icon + text + haptic. Avoid centered-everything heroes, gradients/glows (one exception: the legibility fades over auth photos, on sign-in and on Explore's category tiles), fake stats, and the banned fonts listed in requirements §1.3. The template's dark-mode/theme scaffolding (`useColorScheme`, themed components) should be replaced, not extended.
 
 ## Code conventions
 
@@ -43,7 +43,7 @@ Light UI only. Violet `#7C3AED`, ink `#1A0D4D`, tints `#FFFFFF` / `#F8F7FB`. Fon
 - **Rules** (`rules/*.md`, path-scoped, load automatically when you touch matching files): routing, domain-logic, components-ui, design-system, motion, api-client, gate-scanning, offline-storage, payments-customer, testing.
 - **Hooks** (enforced, not advisory): block edits to `.env*`/`ios/`/`android/`/`../web`/`package-lock.json`; block `npm|yarn|pnpm|bun add`, plain force-push (only `--force-with-lease`, never on main), Claude co-author trailers on commit/push, `git add -A`, and commit/push on `main`/`master`; reject `any`, `@ts-ignore`, `console.log`, raw hex, `fontWeight`, animated layout props, secrets, domain→React imports and cross-feature imports after each source edit; require a clean `tsc` before a turn can finish when `src/` changed. A hook hit is a real rule — fix the code; if it is a false positive, say so.
 - **Subagents:** `expo-docs-researcher` (verify SDK 57 APIs before coding), `backend-contract-checker`, `rn-code-reviewer`, `mobile-security-reviewer`, `perf-auditor`, `offline-scan-reviewer`, `ux-design-reviewer`.
-- **Commands:** `/new-feature`, `/expo-docs`, `/backend-check`, `/verify`, `/review-changes`, `/phase-status`. **Skill:** `add-api-call`.
+- **Commands:** `/new-feature`, `/expo-docs`, `/backend-check`, `/verify`, `/review-changes`, `/phase-status`. **Skills:** `add-api-call`, `update-docs` (refresh docs against the code; web has its own copy).
 
 ## Workflow
 

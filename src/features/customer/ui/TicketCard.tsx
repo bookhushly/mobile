@@ -50,7 +50,7 @@ const FG: Record<StatusTone, ColorRole> = {
 // Takes the QR's place, so the page doesn't jump between states.
 function Panel({ size, children }: { size: number; children: ReactNode }) {
   return (
-    <View style={{ width: size, minHeight: size, justifyContent: 'center', gap: space.s4 }}>
+    <View style={{ width: size, minHeight: size, justifyContent: 'center', gap: space.s5 }}>
       {children}
     </View>
   );
@@ -74,7 +74,7 @@ function Notice({
         minHeight: size,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: space.s4,
+        gap: space.s5,
         padding: space.s5,
         borderRadius: radius.r3,
         backgroundColor: color.status[tone].bg,
@@ -274,7 +274,7 @@ export function TicketCard({
         break;
     }
   return (
-    <View testID={`ticket-${ticket.id}`} style={{ alignItems: 'center', gap: space.s4 }}>
+    <View testID={`ticket-${ticket.id}`} style={{ alignItems: 'center', gap: space.s5 }}>
       {body}
     </View>
   );

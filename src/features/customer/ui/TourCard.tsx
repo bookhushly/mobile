@@ -11,7 +11,7 @@ export function TourCard({ children, pad = true }: { children: ReactNode; pad?: 
         {
           backgroundColor: color.surface,
           borderRadius: radius.r4,
-          padding: pad ? space.s4 : space.s2,
+          padding: pad ? space.s5 : space.s2,
           gap: space.s2,
         },
         elevation.e3,

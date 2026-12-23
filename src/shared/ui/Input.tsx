@@ -11,6 +11,7 @@ import { borderWidth, color, motion, radius, space, typeVariants } from '@/share
 import { fontFamily } from '@/shared/theme/fonts';
 
 import { useDensity } from './DensityProvider';
+import { FieldError } from './FieldError';
 import { useMotionTier } from './motion';
 import { Stack } from './Stack';
 import { Text } from './Text';
@@ -117,11 +118,7 @@ export function Input({
   });
 
   const thick = focused || Boolean(error);
-  const border = error
-    ? color.status.danger.solid
-    : focused
-      ? color.textPrimary
-      : color.borderStrong;
+  const border = error ? color.status.danger.solid : focused ? color.focus : color.borderStrong;
   return (
     <Stack gap="s3">
       <View
@@ -240,9 +237,7 @@ export function Input({
         {right}
       </View>
       {error ? (
-        <Text variant="bodySm" tone="dangerFg" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
+        <FieldError message={error} />
       ) : hint !== undefined ? (
         <Text variant="bodySm" tone="textMuted">
           {hint}

@@ -53,8 +53,8 @@ export function RequestRow({ id, title, when, status, urgent, photo, icon, onPre
         minHeight: d.rowMin,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
-        paddingVertical: space.s4,
+        gap: space.s5,
+        paddingVertical: space.s5,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
         backgroundColor: pressed ? color.wash : 'transparent',
@@ -68,7 +68,7 @@ export function RequestRow({ id, title, when, status, urgent, photo, icon, onPre
         corner={radius.r3}
         {...(icon === undefined ? {} : { icon })}
       />
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text
           variant={urgent ? 'labelSm' : 'caption'}
           tone={urgent ? 'textPrimary' : 'textSecondary'}

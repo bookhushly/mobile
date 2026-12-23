@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import type { ModeInputs } from '@/features/mode/domain/resolveMode';
 import { resolveRoute } from '@/features/mode/domain/route';
-import { useModeState } from '@/features/mode/hooks/useModeState';
+import { MODE_LOOKUP_TIMEOUT_MS, useModeState } from '@/features/mode/hooks/useModeState';
 import type { ApiError } from '@/shared/lib/errors';
 import type { memoryKv } from '@/shared/lib/kv';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -107,13 +107,55 @@ it('offline cold start with a cached gate resolution -> the gate route', async (
   });
 });
 
-it('offline cold start without a cache keeps loading', async () => {
+// A stored session with nothing to fall back on must never pin the loading screen (owner's
+// report, 2026-12-23): offline it ends on the "couldn't load your account" screen (retry, sign
+// out), and coming back online resumes the paused lookup on its own.
+it('offline cold start without a cache -> mode error, then the mode once back online', async () => {
   onlineManager.setOnline(false);
   const { result } = await renderHook(() => useModeState('u2'), { wrapper });
-  await act(async () => {
-    await Promise.resolve();
+  await waitFor(() => {
+    expect(routeOf(result)).toBe('modeError');
   });
+  expect(mockLoad).not.toHaveBeenCalled();
+  mockLoad.mockResolvedValueOnce(ok(customer));
+  await act(() => {
+    onlineManager.setOnline(true);
+  });
+  await waitFor(() => {
+    expect(routeOf(result)).toBe('customer');
+  });
+});
+
+it('a lookup that never answers ends on mode error, not an endless loading screen', async () => {
+  mockLoad.mockReturnValue(new Promise(() => undefined));
+  const { result } = await renderHook(() => useModeState('u-hang'), { wrapper });
   expect(routeOf(result)).toBe('loading');
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(MODE_LOOKUP_TIMEOUT_MS);
+  });
+  await waitFor(() => {
+    expect(routeOf(result)).toBe('modeError');
+  });
+});
+
+it('a lookup that never answers falls back to the cached mode (a timeout is transient)', async () => {
+  await seedCache('u-hang2', customer);
+  mockLoad.mockReturnValue(new Promise(() => undefined));
+  const { result } = await renderHook(() => useModeState('u-hang2'), { wrapper });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(MODE_LOOKUP_TIMEOUT_MS);
+  });
+  await waitFor(() => {
+    expect(routeOf(result)).toBe('customer');
+  });
+});
+
+it('an account whose profile is gone ends on mode error (retry and sign out)', async () => {
+  mockLoad.mockResolvedValueOnce(err({ kind: 'notFound' }));
+  const { result } = await renderHook(() => useModeState('u-gone'), { wrapper });
+  await waitFor(() => {
+    expect(routeOf(result)).toBe('modeError');
+  });
 });
 
 it('a transient failure with a cache -> the cached mode', async () => {

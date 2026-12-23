@@ -56,7 +56,7 @@ export function LogisticsCheckStep(p: Props) {
         ? formatNaira(p.guide.min)
         : `${formatNaira(p.guide.min)}–${formatNaira(p.guide.max)}`;
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <View>
         <Answer
           label="Service"
@@ -110,7 +110,7 @@ export function LogisticsCheckStep(p: Props) {
         />
       </View>
       {guideRange !== null && d.pickup.state !== null && d.vehicleType !== null ? (
-        <View style={{ gap: space.s1 }} testID="check-guide">
+        <View style={{ gap: space.s2 }} testID="check-guide">
           <Text variant="bodyStrong">{`About ${guideRange}`}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {`A guide from ${stateName(d.pickup.state)} companies’ ${LOGISTICS_VEHICLE[d.vehicleType].label.toLowerCase()} rates; quotes can differ.`}

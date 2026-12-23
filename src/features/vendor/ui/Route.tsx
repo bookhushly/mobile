@@ -17,7 +17,7 @@ export function Route({ from, to }: Props) {
     <View
       accessible
       accessibilityLabel={to === null ? from : `From ${from} to ${to}`}
-      style={{ flexDirection: 'row', gap: space.s4 }}
+      style={{ flexDirection: 'row', gap: space.s5 }}
     >
       <View style={{ width: MARK, alignItems: 'center', paddingVertical: space.s2 }}>
         <View

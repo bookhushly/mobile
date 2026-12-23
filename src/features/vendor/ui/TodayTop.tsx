@@ -18,7 +18,7 @@ export function TodayTop({
 }) {
   return (
     <>
-      <View style={{ gap: space.s1 }}>
+      <View style={{ gap: space.s2 }}>
         <Text variant="label">{businessName}</Text>
         <Text variant="caption" tone="textSecondary">
           {kindWord}
@@ -47,7 +47,7 @@ export function SectionTitle({
   onAction?: () => void;
 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s5 }}>
       <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
         {title}
       </Text>

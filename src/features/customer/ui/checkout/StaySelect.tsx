@@ -12,6 +12,7 @@ import {
   type StaySelection,
   stayExtrasTotal,
 } from '@/features/customer/domain/checkout/selection';
+import { apartmentStayPrice } from '@/features/customer/domain/checkout/stayPrice';
 import { bedsLine } from '@/features/customer/domain/listingDetail';
 import {
   useApartmentExtras,
@@ -122,13 +123,18 @@ export function StaySelect({
   const create = useCreateBooking(userId, stay.kind, id);
   const promo = usePromo(stay.kind, id);
   const rate = rates.find((r) => r.id === sel.rateId) ?? null;
-  const perNight =
-    hotel !== null
-      ? (rate?.price_per_night ?? hotel.roomType.base_price)
-      : (apt?.price_per_night ?? null);
   const n =
     sel.checkIn !== null && sel.checkOut !== null ? nights(sel.checkIn, sel.checkOut) : null;
-  const amount = n !== null && perNight !== null && n > 0 ? perNight * n : null;
+  const hotelNight = hotel !== null ? (rate?.price_per_night ?? hotel.roomType.base_price) : null;
+  // Apartments: weekly/monthly bundles and date rules, as the server prices them.
+  const amount =
+    n === null || n <= 0 || sel.checkIn === null
+      ? null
+      : stay.kind === 'hotel'
+        ? hotelNight === null
+          ? null
+          : hotelNight * n
+        : apartmentStayPrice(stay.listing.apartment, stay.listing.rules, sel.checkIn, n);
   useRecheckPromoOnSignIn(userId, promo, amount);
   const preview = promoFor(promo.state, amount);
   // Extras and the refundable deposit are known here; weekend, VAT and vendor discounts are not,

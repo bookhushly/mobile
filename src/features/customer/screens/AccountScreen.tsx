@@ -99,7 +99,7 @@ export function AccountScreen({
         }}
         // Airbnb's "Personal info": the value under its name and an underlined Edit or Add.
         trailing={
-          <Text variant="label" style={{ textDecorationLine: 'underline' }}>
+          <Text variant="label" tone="linkText" style={{ textDecorationLine: 'underline' }}>
             {r.value === null ? 'Add' : 'Edit'}
           </Text>
         }
@@ -142,11 +142,11 @@ export function AccountScreen({
         }}
       />
       {modeSwitcher}
-      <Stack gap="s1">
+      <Stack gap="s2">
         <SectionHeader label="Your details" />
         {details}
       </Stack>
-      <Stack gap="s1">
+      <Stack gap="s2">
         <SectionHeader label="Help" />
         <ListRow
           title={CHAT_WITH_NORA}
@@ -157,7 +157,7 @@ export function AccountScreen({
         />
         {link(HELP_CENTRE, HELP_URL, CircleHelp)}
       </Stack>
-      <Stack gap="s1">
+      <Stack gap="s2">
         <SectionHeader label="Legal" />
         {link('Terms', TERMS_URL, FileText)}
         <ListRow

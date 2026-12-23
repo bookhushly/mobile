@@ -48,7 +48,7 @@ export function PlaceSheet({ visible, current, onChoose, onClose }: Props) {
         testID="place-search"
       />
       {sections.length === 0 ? (
-        <Text variant="bodySm" tone="textSecondary" style={{ paddingTop: space.s4 }}>
+        <Text variant="bodySm" tone="textSecondary" style={{ paddingTop: space.s5 }}>
           {`No city or state matches “${query.trim()}”.`}
         </Text>
       ) : (

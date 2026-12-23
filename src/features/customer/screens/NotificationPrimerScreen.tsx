@@ -36,7 +36,7 @@ export function NotificationPrimerScreen({ onTurnOn, onNotNow }: Props) {
       </View>
       {/* A hairline keeps the cropped phone from running into the buttons. */}
       <View style={{ height: borderWidth.hairline, backgroundColor: color.border }} />
-      <Stack gap="s4" style={{ paddingHorizontal: layout.formGutter, paddingTop: space.s6 }}>
+      <Stack gap="s5" style={{ paddingHorizontal: layout.formGutter, paddingTop: space.s7 }}>
         <Button label="Turn on notifications" onPress={onTurnOn} />
         <View style={{ alignItems: 'center' }}>
           <TextLink size="lg" label="Not now" onPress={onNotNow} />

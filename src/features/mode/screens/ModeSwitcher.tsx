@@ -41,7 +41,7 @@ export function ModeSwitcher({ modes, current, onChoose }: Props) {
               }}
               style={{
                 minHeight: density.gate.controlHeight,
-                paddingHorizontal: space.s4,
+                paddingHorizontal: space.s5,
                 paddingVertical: space.s3,
                 justifyContent: 'center',
                 borderRadius: radius.r3,

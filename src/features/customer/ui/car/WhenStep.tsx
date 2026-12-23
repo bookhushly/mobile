@@ -22,8 +22,8 @@ function Box({ label, value, active }: { label: string; value: string | null; ac
     <View
       style={{
         flex: 1,
-        gap: space.s1,
-        padding: space.s4,
+        gap: space.s2,
+        padding: space.s5,
         borderRadius: radius.r3,
         borderWidth: active ? borderWidth.thick : borderWidth.hairline,
         borderColor: active ? color.textPrimary : color.borderStrong,
@@ -91,7 +91,6 @@ export function WhenStep({ draft, today, title, onChange }: Props) {
         onPick={pick}
         startWord="pick-up"
         endWord="return"
-        band="neutral"
         testID="car-calendar"
       />
     </View>

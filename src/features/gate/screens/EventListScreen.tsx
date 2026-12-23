@@ -107,7 +107,7 @@ function EventRow({
     .join(', ');
   const note =
     pill !== null || offline ? (
-      <View style={{ flexDirection: 'row', gap: space.s2, flexWrap: 'wrap', marginTop: space.s1 }}>
+      <View style={{ flexDirection: 'row', gap: space.s2, flexWrap: 'wrap', marginTop: space.s2 }}>
         {pill}
         {offline ? (
           <StatusPill tone="neutral" icon={Download} label="Offline list ready" size="sm" />

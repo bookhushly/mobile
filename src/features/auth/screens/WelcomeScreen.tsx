@@ -80,7 +80,7 @@ export function WelcomeScreen({
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: 'flex-end',
-          paddingTop: insets.top + space.s4,
+          paddingTop: insets.top + space.s5,
         }}
       >
         <View

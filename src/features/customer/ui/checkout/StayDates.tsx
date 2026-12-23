@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { clock } from '@/shared/api/instance';
 import { lagosToday, stayRange } from '@/shared/lib/lagosDay';
-import { DatesSheet, Icon, ListRow, Stack, Text } from '@/shared/ui';
+import { DatesSheet, FieldError, Icon, ListRow, Stack, Text } from '@/shared/ui';
 
 type Props = {
   checkIn: string | null;
@@ -33,16 +33,7 @@ export function StayDates({ checkIn, checkOut, minNights, error, onDates }: Prop
           {`At least ${String(minNights)} nights`}
         </Text>
       ) : null}
-      {error !== undefined ? (
-        <Text
-          variant="bodySm"
-          tone="dangerFg"
-          accessibilityLiveRegion="polite"
-          testID="dates-error"
-        >
-          {error}
-        </Text>
-      ) : null}
+      {error !== undefined ? <FieldError message={error} testID="dates-error" /> : null}
       <DatesSheet
         visible={open}
         today={lagosToday(clock.serverNow())}

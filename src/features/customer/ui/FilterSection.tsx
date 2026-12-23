@@ -11,13 +11,13 @@ export function FilterSection({ title, subtitle, children }: Props) {
   return (
     <View
       style={{
-        gap: space.s4,
+        gap: space.s5,
         paddingBottom: space.s7,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
       }}
     >
-      <View style={{ gap: space.s1 }}>
+      <View style={{ gap: space.s2 }}>
         <Text variant="title" accessibilityRole="header">
           {title}
         </Text>

@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft } from 'lucide-react-native';
 import { useState } from 'react';
 
@@ -36,8 +37,14 @@ const enabled = (kind: ListingKind) =>
 
 // Spec P1, P22: Select, the first checkout step. A kind switched off (P2) is "not available".
 export function SelectScreen(props: Props) {
-  if (!enabled(props.kind)) return <ListingNotFound onBack={props.onBack} />;
-  return <Select {...props} />;
+  return (
+    <>
+      {/* A light screen pushed over the event page, whose dark hero asks for white icons: mounted
+        later, this one wins while Select is up, so the time and battery stay readable. */}
+      <StatusBar style="dark" />
+      {enabled(props.kind) ? <Select {...props} /> : <ListingNotFound onBack={props.onBack} />}
+    </>
+  );
 }
 
 function Select({

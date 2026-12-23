@@ -30,7 +30,7 @@ export function TripWhereStep({ draft, onChange }: StepProps) {
   const [picking, setPicking] = useState(false);
   const other = draft.destination !== null && !popular.includes(draft.destination);
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <ChoiceChips
         label="Popular"
         value={
@@ -81,8 +81,8 @@ function DateBox({
     <View
       style={{
         flex: 1,
-        gap: space.s1,
-        padding: space.s4,
+        gap: space.s2,
+        padding: space.s5,
         borderRadius: radius.r3,
         borderWidth: active ? borderWidth.thick : borderWidth.hairline,
         borderColor: active ? color.textPrimary : color.borderStrong,
@@ -151,7 +151,6 @@ export function TripWhenStep({
         onPick={pick}
         startWord="start"
         endWord="end"
-        band="neutral"
         testID="trip-calendar"
       />
     </View>
@@ -185,7 +184,7 @@ export function TripServicesStep({ draft, onChange }: StepProps) {
     </View>
   );
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       {group('instant', 'Book instantly')}
       {group('quotes', 'Get quotes')}
     </Stack>
@@ -195,7 +194,7 @@ export function TripServicesStep({ draft, onChange }: StepProps) {
 /** Name (suggested from the answers) and optional notes. */
 export function TripNameStep({ draft, onChange }: StepProps) {
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <Input
         label="Trip name"
         value={draft.name}

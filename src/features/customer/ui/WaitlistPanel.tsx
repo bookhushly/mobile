@@ -36,7 +36,7 @@ export function WaitlistPanel({
   return (
     <View testID={testID} style={{ gap: space.s2 }}>
       {/* "Sold out" and what we'll do as one block, so the action sits nearest the edge. */}
-      <View style={{ gap: space.s1 }}>
+      <View style={{ gap: space.s2 }}>
         <Text variant="bodyStrong" testID="waitlist-sold-out">
           {SOLD_OUT}
         </Text>
@@ -50,7 +50,7 @@ export function WaitlistPanel({
         <View
           accessible
           accessibilityLabel={`${ON_WAITLIST}. ${WAITLIST_LINE}`}
-          style={{ gap: space.s1 }}
+          style={{ gap: space.s2 }}
           testID="waitlist-on"
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>

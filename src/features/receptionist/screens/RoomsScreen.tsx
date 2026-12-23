@@ -147,7 +147,7 @@ export function RoomsScreen({ filter, onFilterChange, onOpenBooking }: Props) {
         />
       }
     >
-      <View style={{ flex: 1, gap: space.s4 }}>
+      <View style={{ flex: 1, gap: space.s5 }}>
         {freshness !== null ? (
           <Text variant="bodySm" tone="textMuted" accessibilityLiveRegion="polite">
             {freshness}

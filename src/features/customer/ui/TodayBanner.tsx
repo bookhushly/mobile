@@ -33,7 +33,7 @@ export function TodayBanner({ today, onShowTickets, onShowCheckInCode, testID }:
         else onShowCheckInCode(b.id);
       }}
       style={({ pressed }) => ({
-        gap: space.s4,
+        gap: space.s5,
         padding: space.s5,
         borderRadius: radius.r4,
         borderCurve: 'continuous',
@@ -42,7 +42,7 @@ export function TodayBanner({ today, onShowTickets, onShowCheckInCode, testID }:
         backgroundColor: pressed ? color.wash : color.surface,
       })}
     >
-      <View style={{ gap: space.s1 }}>
+      <View style={{ gap: space.s2 }}>
         <Text variant="bodyStrong" numberOfLines={2}>
           {title}
         </Text>

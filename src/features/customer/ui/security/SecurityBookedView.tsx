@@ -31,7 +31,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     <View
       style={{
         gap: space.s3,
-        paddingTop: space.s6,
+        paddingTop: space.s7,
         borderTopWidth: borderWidth.hairline,
         borderTopColor: color.border,
       }}
@@ -65,7 +65,7 @@ export function SecurityBookedView({ request: r, stage }: Props) {
       : `${longDate(r.pickupDate)}, from ${timeWords(r.startTime)}`;
   const offer = r.selectedOffer;
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <View style={{ gap: space.s2 }}>
         <Text variant="label" tone="textSecondary" testID="security-stage">
           {`${head.eyebrow} · ${dateRange(r.pickupDate, r.endDate)}`}
@@ -74,7 +74,7 @@ export function SecurityBookedView({ request: r, stage }: Props) {
           {head.title}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
         <CarPhoto
           // A stock photo never stands in for the company's team (SOURCES.md): the shield instead.
           source={null}
@@ -82,7 +82,7 @@ export function SecurityBookedView({ request: r, stage }: Props) {
           height={THUMB}
           icon={ShieldCheck}
         />
-        <View style={{ flex: 1, gap: space.s1 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text variant="bodyStrong">{SECURITY_SERVICE[r.service].label}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {offer === null ? company : `${company} · ${formatNaira(offer.amount)} quote`}

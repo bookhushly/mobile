@@ -59,7 +59,7 @@ function Waiting({ text }: { text: string }) {
 function Done({ booking, today }: { booking: BookingRow; today: IsoDate }) {
   const days = daysBetween(today, booking.check_in_date);
   return (
-    <View style={{ alignItems: 'center', gap: space.s4, paddingVertical: space.s6 }}>
+    <View style={{ alignItems: 'center', gap: space.s5, paddingVertical: space.s7 }}>
       <SuccessMark animate />
       <Text variant="titleLg" align="center" accessibilityRole="header">
         {checkedInText(booking)}
@@ -89,7 +89,7 @@ function WithSummary({
 }) {
   const view = viewBooking(booking, today);
   return (
-    <Stack gap="s4">
+    <Stack gap="s5">
       {banner}
       <BookingSummary
         booking={booking}
@@ -141,7 +141,7 @@ export function checkInStep(p: StepProps): { body: ReactNode; footer: ReactNode 
       const error = state.step === 'entry' ? state.error : null;
       return {
         body: (
-          <Stack gap="s4">
+          <Stack gap="s5">
             {state.step === 'notFound' ? (
               <Banner
                 tone="warning"

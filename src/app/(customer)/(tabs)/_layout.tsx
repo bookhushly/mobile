@@ -11,7 +11,7 @@ import { TourScreen } from '@/features/customer/screens/TourScreen';
 import { useKnownCustomer } from '@/features/mode/hooks/useKnownCustomer';
 import { CUSTOMER_TOUR_ENABLED } from '@/shared/config/features';
 import { borderWidth, color } from '@/shared/theme';
-import { Text, useDensity, useTabBarPad } from '@/shared/ui';
+import { TabScreens, Text, useDensity, useTabBarPad } from '@/shared/ui';
 
 const LABEL_MAX_SCALE = 1.3;
 // The active icon draws a touch heavier, so the state reads without colour.
@@ -58,76 +58,82 @@ export default function CustomerTabsLayout() {
         accessibilityElementsHidden={covered}
         importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
       >
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            tabBarPosition: 'bottom',
-            // Expedia and Airbnb: the active tab in the brand colour, the rest quiet grey, no block
-            // behind it. Violet 700 (7.1:1) for the 13 pt label. The non-colour cue (WCAG 1.4.1) is
-            // the heavier label and icon stroke below.
-            tabBarActiveTintColor: color.actionPressed,
-            tabBarInactiveTintColor: color.textMuted,
-            tabBarStyle: {
-              backgroundColor: color.surface,
-              borderTopColor: color.border,
-              borderTopWidth: borderWidth.hairline,
-              ...tabBarPad,
-            },
-            tabBarItemStyle: { minHeight: d.controlHeight },
-            // Labels follow Dynamic Type up to 1.3× so the fixed-height bar never clips (ruling B6).
-            tabBarLabel: ({ color: tint, focused, children }) => (
-              <Text
-                variant={focused ? 'labelSm' : 'caption'}
-                maxScale={LABEL_MAX_SCALE}
-                numberOfLines={1}
-                style={{ color: tint }}
-              >
-                {children}
-              </Text>
-            ),
-          }}
-        >
-          <Tabs.Screen
-            name="explore"
-            options={{
-              title: 'Explore',
-              tabBarIcon: ({ color: tint, size, focused }) => (
-                <Compass color={tint} size={size} strokeWidth={focused ? STROKE_ON : STROKE_OFF} />
+        <TabScreens>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              tabBarPosition: 'bottom',
+              // Expedia and Airbnb: the active tab in the brand colour, the rest quiet grey, no block
+              // behind it. Violet 700 (7.1:1) for the 13 pt label. The non-colour cue (WCAG 1.4.1) is
+              // the heavier label and icon stroke below.
+              tabBarActiveTintColor: color.actionPressed,
+              tabBarInactiveTintColor: color.textMuted,
+              tabBarStyle: {
+                backgroundColor: color.surface,
+                borderTopColor: color.border,
+                borderTopWidth: borderWidth.hairline,
+                ...tabBarPad,
+              },
+              tabBarItemStyle: { minHeight: d.controlHeight },
+              // Labels follow Dynamic Type up to 1.3× so the fixed-height bar never clips (ruling B6).
+              tabBarLabel: ({ color: tint, focused, children }) => (
+                <Text
+                  variant={focused ? 'labelSm' : 'caption'}
+                  maxScale={LABEL_MAX_SCALE}
+                  numberOfLines={1}
+                  style={{ color: tint }}
+                >
+                  {children}
+                </Text>
               ),
             }}
-          />
-          <Tabs.Screen
-            name="saved"
-            options={{
-              title: 'Saved',
-              tabBarIcon: ({ color: tint, size, focused }) => (
-                <Heart color={tint} size={size} strokeWidth={focused ? STROKE_ON : STROKE_OFF} />
-              ),
-            }}
-          />
-          <Tabs.Screen
-            name="bookings"
-            options={{
-              title: 'Bookings',
-              tabBarIcon: ({ color: tint, size, focused }) => (
-                <Ticket color={tint} size={size} strokeWidth={focused ? STROKE_ON : STROKE_OFF} />
-              ),
-            }}
-          />
-          <Tabs.Screen
-            name="account"
-            options={{
-              title: 'Account',
-              tabBarIcon: ({ color: tint, size, focused }) => (
-                <UserRound
-                  color={tint}
-                  size={size}
-                  strokeWidth={focused ? STROKE_ON : STROKE_OFF}
-                />
-              ),
-            }}
-          />
-        </Tabs>
+          >
+            <Tabs.Screen
+              name="explore"
+              options={{
+                title: 'Explore',
+                tabBarIcon: ({ color: tint, size, focused }) => (
+                  <Compass
+                    color={tint}
+                    size={size}
+                    strokeWidth={focused ? STROKE_ON : STROKE_OFF}
+                  />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name="saved"
+              options={{
+                title: 'Saved',
+                tabBarIcon: ({ color: tint, size, focused }) => (
+                  <Heart color={tint} size={size} strokeWidth={focused ? STROKE_ON : STROKE_OFF} />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name="bookings"
+              options={{
+                title: 'Bookings',
+                tabBarIcon: ({ color: tint, size, focused }) => (
+                  <Ticket color={tint} size={size} strokeWidth={focused ? STROKE_ON : STROKE_OFF} />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name="account"
+              options={{
+                title: 'Account',
+                tabBarIcon: ({ color: tint, size, focused }) => (
+                  <UserRound
+                    color={tint}
+                    size={size}
+                    strokeWidth={focused ? STROKE_ON : STROKE_OFF}
+                  />
+                ),
+              }}
+            />
+          </Tabs>
+        </TabScreens>
       </View>
       {touring ? (
         <View testID="tour-overlay" accessibilityViewIsModal style={StyleSheet.absoluteFill}>

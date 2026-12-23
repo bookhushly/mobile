@@ -57,7 +57,7 @@ export function RefundSheet({ visible, title, when, state, onSend, onClose }: Pr
         ? null
         : refundNotice(state);
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <BookingSummary title={title} when={when} />
         <Text variant="body" tone="textSecondary">
           The organiser reviews refund requests. We’ll notify you when they decide.

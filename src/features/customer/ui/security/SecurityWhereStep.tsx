@@ -14,7 +14,7 @@ export function SecurityWhereStep({ draft, onChange }: Props) {
   const [picking, setPicking] = useState(false);
   const personal = draft.service === 'personal_security' || draft.service === 'escort';
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <Input
         label={personal ? 'Where they meet you' : 'Address'}
         value={draft.address}
@@ -26,6 +26,8 @@ export function SecurityWhereStep({ draft, onChange }: Props) {
         autoCapitalize="words"
         maxLength={500}
         testID="security-address"
+        autoCorrect={false}
+        spellCheck={false}
       />
       <Input
         label="Landmark (optional)"
@@ -36,6 +38,8 @@ export function SecurityWhereStep({ draft, onChange }: Props) {
         placeholder="e.g. Opposite the police post"
         maxLength={200}
         testID="security-landmark"
+        autoCorrect={false}
+        spellCheck={false}
       />
       <StateField
         label="State"

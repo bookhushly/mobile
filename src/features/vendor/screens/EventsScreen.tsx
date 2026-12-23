@@ -60,7 +60,7 @@ export function EventsScreen({ nowMs, state, onManage }: Props) {
         windowSize={7}
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={
-          <Text variant="titleLg" accessibilityRole="header" style={{ paddingBottom: space.s4 }}>
+          <Text variant="titleLg" accessibilityRole="header" style={{ paddingBottom: space.s5 }}>
             Events
           </Text>
         }
@@ -69,7 +69,7 @@ export function EventsScreen({ nowMs, state, onManage }: Props) {
             variant="labelSm"
             tone="textSecondary"
             accessibilityRole="header"
-            style={{ paddingTop: space.s4 }}
+            style={{ paddingTop: space.s5 }}
           >
             {section.title}
           </Text>

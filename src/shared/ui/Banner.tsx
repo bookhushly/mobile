@@ -73,7 +73,7 @@ export function Banner({
       style={{
         flexDirection: 'row',
         gap: space.s3,
-        padding: space.s4,
+        padding: space.s5,
         borderRadius: radius.r3,
         backgroundColor: color.status[tone].bg,
       }}

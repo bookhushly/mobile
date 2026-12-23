@@ -18,7 +18,7 @@ import { Banner, Button, formatNaira, Text } from '@/shared/ui';
 
 function DateBox({ label, value }: { label: string; value: string }) {
   return (
-    <View style={{ flex: 1, padding: space.s4, gap: space.s1 }}>
+    <View style={{ flex: 1, padding: space.s5, gap: space.s2 }}>
       <Text variant="caption" tone="textSecondary">
         {label}
       </Text>
@@ -60,7 +60,7 @@ export function ApartmentTodayScreen({
         />
       )}
       {waiting === null ? null : (
-        <View style={{ gap: space.s4 }}>
+        <View style={{ gap: space.s5 }}>
           <SectionTitle
             title="Waiting for you"
             action={s.toConfirm > 1 ? `All ${String(s.toConfirm)}` : undefined}
@@ -73,7 +73,7 @@ export function ApartmentTodayScreen({
               borderColor: color.border,
               borderRadius: radius.r4,
               padding: space.s5,
-              gap: space.s4,
+              gap: space.s5,
             }}
           >
             <View style={{ flexDirection: 'row', gap: space.s3, alignItems: 'baseline' }}>

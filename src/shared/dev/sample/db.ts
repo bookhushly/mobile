@@ -7,9 +7,11 @@ import {
   SAVED,
   USERS,
 } from './data/people';
+import { minRoomPrice } from './pricing';
 import {
   APARTMENTS,
   BREAKFAST_OPTIONS,
+  FREE_ROOMS,
   HOTELS,
   PRICING_RULES,
   ROOM_RATES,
@@ -29,6 +31,11 @@ export const tables: Record<string, Row[]> = {
     visibility: 'public',
   })),
   hotels: HOTELS.map((h) => ({ ...h })),
+  // The view the cards (/api/listings) and the listing page read the "from" price from.
+  hotels_with_pricing: HOTELS.map((h) => ({
+    ...h,
+    min_room_price: minRoomPrice(h.id, ROOM_TYPES, ROOM_RATES, FREE_ROOMS),
+  })),
   hotel_room_types: ROOM_TYPES.map((r) => ({ ...r })),
   hotel_room_rates: ROOM_RATES.map((r) => ({ ...r, hotel_id: hotelOfRoomType(r.room_type_id) })),
   hotel_breakfast_options: BREAKFAST_OPTIONS.map((b) => ({ ...b })),

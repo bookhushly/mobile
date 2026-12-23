@@ -1,6 +1,7 @@
-import { day, minutesFromNow, photo, uid } from '../time';
+import { apartmentQuote, hotelQuote } from '../pricing';
+import { day, minutesFromNow, minutesIntoLagosDay, photo, uid } from '../time';
 import { EVENTS, PAST_EVENTS, type Row } from './events';
-import { APARTMENTS, HOTELS, ROOM_TYPES } from './stays';
+import { APARTMENTS, HOTELS, PRICING_RULES, ROOM_TYPES } from './stays';
 
 // Sample accounts. Any password signs in; the password "wrong-password" is refused, to show the
 // error. Emails end in .test, which can never be a real inbox.
@@ -91,6 +92,11 @@ const tickets = (bookingId: number, type: string, n: number, usedFirst = 0) =>
 
 const C = ACCOUNTS.customer.id;
 
+const nightsOf = (r: Row) =>
+  Math.round(
+    (Date.parse(String(r.check_out_date)) - Date.parse(String(r.check_in_date))) / 86_400_000,
+  );
+
 function eventBooking(n: number, event: number, extra: Row): Row {
   const e = ev(event);
   return {
@@ -163,7 +169,7 @@ export const EVENT_BOOKINGS: Row[] = [
 function hotelBooking(n: number, h: number, r: number, extra: Row): Row {
   const ho = hotel(h);
   const rt = room(r);
-  return {
+  const row: Row = {
     id: uid(n),
     customer_id: C,
     hotel_id: ho.id,
@@ -173,7 +179,6 @@ function hotelBooking(n: number, h: number, r: number, extra: Row): Row {
     adults: 2,
     children: 0,
     payment_status: 'completed',
-    total_amount: 255000,
     booking_status: 'confirmed',
     checked_in: false,
     checked_in_at: null,
@@ -188,6 +193,18 @@ function hotelBooking(n: number, h: number, r: number, extra: Row): Row {
     guest_phone: '+2348031234567',
     ...extra,
   };
+  // Priced as the server prices it (room base price × nights), from the row's own dates.
+  return {
+    ...row,
+    total_amount: hotelQuote({
+      hotel: ho,
+      roomType: rt,
+      rates: [],
+      breakfastOptions: [],
+      nights: nightsOf(row),
+      rateId: null,
+    }).total,
+  };
 }
 
 // Hotel stays: checking in today (Today banner, check-in code), upcoming, staying now, checked
@@ -201,7 +218,6 @@ export const HOTEL_BOOKINGS: Row[] = [
   hotelBooking(6002, 2001, 2102, {
     check_in_date: day(30),
     check_out_date: day(37),
-    total_amount: 3150000,
     adults: 4,
     children: 2,
     check_in_code: 'P3NT4H0S',
@@ -213,7 +229,6 @@ export const HOTEL_BOOKINGS: Row[] = [
     checked_in: true,
     checked_in_at: minutesFromNow(-60 * 20),
     room_number: '214',
-    total_amount: 84000,
   }),
   hotelBooking(6004, 2006, 2601, {
     check_in_date: day(-14),
@@ -222,13 +237,11 @@ export const HOTEL_BOOKINGS: Row[] = [
     checked_in: true,
     checked_in_at: minutesFromNow(-60 * 24 * 14),
     checked_out_at: minutesFromNow(-60 * 24 * 11),
-    total_amount: 210000,
   }),
   hotelBooking(6005, 2001, 2102, {
     payment_status: 'pending',
     check_in_code: null,
     created_at: minutesFromNow(-8),
-    total_amount: 660000,
   }),
   hotelBooking(6006, 2001, 2101, {
     booking_status: 'cancelled',
@@ -238,16 +251,14 @@ export const HOTEL_BOOKINGS: Row[] = [
 ];
 
 function apartmentBooking(n: number, a: number, extra: Row): Row {
-  return {
+  const row: Row = {
     id: uid(n),
     user_id: C,
     apartment_id: apt(a).id,
     check_in_date: day(18),
     check_out_date: day(22),
-    number_of_nights: 4,
     number_of_guests: 2,
     payment_status: 'paid',
-    total_amount: 260000,
     booking_status: 'confirmed',
     checked_in_at: null,
     checked_out_at: null,
@@ -255,6 +266,15 @@ function apartmentBooking(n: number, a: number, extra: Row): Row {
     apartment: apartmentOf(apt(a)),
     ...extra,
   };
+  // Nights and total from the row's own dates, as the server writes them (deposit included).
+  const nights = nightsOf(row);
+  const quote = apartmentQuote({
+    apartment: apt(a),
+    rules: PRICING_RULES.filter((r) => r.apartment_id === row.apartment_id),
+    checkIn: String(row.check_in_date),
+    nights,
+  });
+  return { ...row, number_of_nights: nights, total_amount: quote.total };
 }
 
 // Apartment stays: upcoming, pending payment, a 30-night stay, completed, cancelled, no-show.
@@ -263,33 +283,30 @@ export const APARTMENT_BOOKINGS: Row[] = [
   apartmentBooking(7002, 3001, {
     payment_status: 'pending',
     booking_status: 'pending',
-    total_amount: 2250000,
     created_at: minutesFromNow(-5),
   }),
   apartmentBooking(7003, 3003, {
     check_in_date: day(45),
     check_out_date: day(75),
-    number_of_nights: 30,
-    total_amount: 600000,
   }),
   apartmentBooking(7004, 3001, {
     check_in_date: day(-40),
     check_out_date: day(-35),
-    number_of_nights: 5,
     booking_status: 'completed',
     checked_in_at: minutesFromNow(-60 * 24 * 40),
     checked_out_at: minutesFromNow(-60 * 24 * 35),
   }),
+  // The Yaba one-bed has a 7-night minimum.
   apartmentBooking(7005, 3003, {
+    check_in_date: day(18),
+    check_out_date: day(25),
     booking_status: 'cancelled',
     payment_status: 'refunded',
-    total_amount: 72000,
   }),
   apartmentBooking(7006, 3003, {
     check_in_date: day(-9),
     check_out_date: day(-2),
     booking_status: 'no_show',
-    total_amount: 210000,
   }),
 ];
 
@@ -329,7 +346,8 @@ export const NOTIFICATIONS: Row[] = [
     'Check-in today',
     'Your stay at The Lagoon House Ikoyi starts at 2 pm. Your check-in code is in the app.',
     false,
-    90,
+    // Sent this morning: never before today's Lagos midnight, whatever the time now.
+    Math.min(90, minutesIntoLagosDay()),
   ),
   note(
     8003,

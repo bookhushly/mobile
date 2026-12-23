@@ -35,7 +35,7 @@ export function RatingLine({ avg, count, compact = false, testID }: Props) {
       <View
         style={{
           paddingHorizontal: space.s3,
-          paddingVertical: space.s1,
+          paddingVertical: space.s2,
           borderRadius: radius.r1,
           backgroundColor: color.accent.rating.bg,
         }}

@@ -46,7 +46,7 @@ export function RequestsScreen({ nowMs, tab, onTab, state, onOpen }: Props) {
   const split = state.status === 'ready' ? splitRequests(state.requests, nowMs) : null;
   const list = split?.[tab] ?? [];
   const header = (
-    <View style={{ gap: space.s5, paddingBottom: space.s4 }}>
+    <View style={{ gap: space.s5, paddingBottom: space.s5 }}>
       <Text variant="titleLg" accessibilityRole="header">
         Requests
       </Text>

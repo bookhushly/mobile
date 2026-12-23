@@ -40,7 +40,7 @@ export function ListRow(p: Props) {
   // The rule goes under the controls: row and controls read as one item on screen.
   const rule = { borderBottomWidth: borderWidth.hairline, borderBottomColor: color.border };
   return (
-    <View testID={p.testID} style={{ ...rule, paddingBottom: space.s3, gap: space.s1 }}>
+    <View testID={p.testID} style={{ ...rule, paddingBottom: space.s3, gap: space.s2 }}>
       <Row {...p} testID={undefined} ruled={false} />
       {p.actions}
     </View>
@@ -68,7 +68,7 @@ function Row({
   const body = (
     <>
       {leading}
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="bodyStrong" numberOfLines={numberOfLines}>
           {title}
         </Text>
@@ -91,7 +91,7 @@ function Row({
       ) : null}
     </>
   );
-  const line = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.s4 };
+  const line = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.s5 };
   const style = {
     minHeight: d.rowMin,
     ...line,
@@ -144,7 +144,7 @@ export function SectionHeader({ label, count, expanded, onToggle }: SectionProps
         style={{
           minHeight: d.minTarget,
           justifyContent: 'flex-end',
-          paddingTop: customer ? space.s4 : 0,
+          paddingTop: customer ? space.s5 : 0,
           paddingBottom: customer ? space.s3 : space.s2,
         }}
       >

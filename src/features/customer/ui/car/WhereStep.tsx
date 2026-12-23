@@ -63,7 +63,7 @@ export function WhereStep({ draft, onChange }: Props) {
   const [picking, setPicking] = useState<'pickup' | 'end' | null>(null);
   const going = draft.destination !== null;
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <Input
         label="Meeting point"
         hint={addressHint(draft.pickupAddress, 'A street, hotel or landmark the driver can find')}
@@ -75,6 +75,8 @@ export function WhereStep({ draft, onChange }: Props) {
         autoCapitalize="words"
         maxLength={500}
         testID="car-pickup-address"
+        autoCorrect={false}
+        spellCheck={false}
       />
       <StateField
         label="State"
@@ -109,6 +111,8 @@ export function WhereStep({ draft, onChange }: Props) {
               onChange({ destination: { state: draft.destination?.state ?? null, address: t } });
             }}
             placeholder="e.g. Abeokuta"
+            autoCorrect={false}
+            spellCheck={false}
             autoCapitalize="words"
             maxLength={500}
           />

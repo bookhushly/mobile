@@ -9,7 +9,7 @@ import { useMotionTier } from '@/shared/ui/motion';
 
 // The current dot is wider as well as solid, so state never rests on opacity alone.
 const DOT = 8;
-const DOT_CURRENT = 20;
+const DOT_CURRENT = 24;
 const DOT_IDLE_OPACITY = 0.6;
 const LAST = WELCOME_SLIDES.length - 1;
 
@@ -73,7 +73,7 @@ export function WelcomeSlides() {
               >
                 {slide.title}
               </Text>
-              <View style={{ marginTop: space.s4 }}>
+              <View style={{ marginTop: space.s5 }}>
                 <Text variant="lead" tone="onInverse">
                   {slide.body}
                 </Text>

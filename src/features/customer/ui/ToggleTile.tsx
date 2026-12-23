@@ -32,7 +32,7 @@ export function ToggleTile({ icon, label, checked, onChange, testID }: Props) {
         alignItems: 'center',
         justifyContent: 'center',
         gap: space.s2,
-        padding: space.s4,
+        padding: space.s5,
         borderRadius: radius.r4,
         borderCurve: 'continuous',
         borderWidth: checked ? borderWidth.thick : borderWidth.hairline,

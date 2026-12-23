@@ -104,7 +104,7 @@ export function VendorStandingScreen({
         </>
       }
     >
-      <View style={{ gap: space.s4, paddingTop: space.s8, paddingBottom: space.s6 }}>
+      <View style={{ gap: space.s5, paddingTop: space.s8, paddingBottom: space.s7 }}>
         <Icon as={copy.icon} size="lg" />
         <Text variant="headline" accessibilityRole="header">
           {copy.title}

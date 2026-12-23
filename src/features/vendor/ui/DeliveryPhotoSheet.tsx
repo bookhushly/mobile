@@ -67,7 +67,7 @@ export function DeliveryPhotoSheet({ visible, onClose, onUse }: Props) {
         }}
       >
         {permission !== 'granted' ? (
-          <View style={{ flex: 1, justifyContent: 'center', padding: space.s6, gap: space.s5 }}>
+          <View style={{ flex: 1, justifyContent: 'center', padding: space.s7, gap: space.s5 }}>
             <Text variant="headline" tone="onInverse" accessibilityRole="header">
               Take a delivery photo
             </Text>
@@ -97,7 +97,7 @@ export function DeliveryPhotoSheet({ visible, onClose, onUse }: Props) {
                 setReady(true);
               }}
             />
-            <View style={{ padding: space.s6, gap: space.s4 }}>
+            <View style={{ padding: space.s7, gap: space.s5 }}>
               {failed ? (
                 <Text
                   variant="bodySm"
@@ -127,7 +127,7 @@ export function DeliveryPhotoSheet({ visible, onClose, onUse }: Props) {
               style={{ flex: 1 }}
               accessibilityLabel="Your delivery photo"
             />
-            <View style={{ padding: space.s6, gap: space.s4 }}>
+            <View style={{ padding: space.s7, gap: space.s5 }}>
               <Button
                 label="Use photo"
                 onInverse="light"

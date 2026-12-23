@@ -156,7 +156,7 @@ export function JobScreen({
         )
       }
     >
-      <View style={{ gap: space.s6, paddingBottom: space.s7 }}>
+      <View style={{ gap: space.s7, paddingBottom: space.s7 }}>
         <View style={{ gap: space.s2 }}>
           <Text variant="caption" tone="textSecondary">
             {`${j.title} · ${shortDate(day)}, ${lagosTime(j.startsAt)}`}
@@ -175,7 +175,7 @@ export function JobScreen({
 
         <CustomerCard name={j.customer.name} phone={j.customer.phone} onCall={onCall} />
 
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s5 }}>
           <View style={{ flex: 1 }}>
             <Route from={j.from} to={j.to} />
           </View>
@@ -192,7 +192,7 @@ export function JobScreen({
           <View
             style={{
               flexDirection: 'row',
-              gap: space.s4,
+              gap: space.s5,
               backgroundColor: color.wash,
               borderRadius: radius.r4,
               padding: space.s5,

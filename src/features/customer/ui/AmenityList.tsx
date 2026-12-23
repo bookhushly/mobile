@@ -17,7 +17,7 @@ type Props = {
 /** Expedia's "About this property": each amenity with its own icon, two to a row. */
 function AmenityLines({ items }: { items: readonly string[] }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s6 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s7 }}>
       {items.map((a) => (
         <View
           key={a}
@@ -58,7 +58,7 @@ export function AmenityRows({ items }: { items: readonly string[] }) {
               flexDirection: 'row',
               alignItems: 'center',
               gap: space.s5,
-              paddingVertical: space.s6,
+              paddingVertical: space.s7,
             }}
           >
             <Icon as={amenityIcon(a)} size="md" />
@@ -77,7 +77,7 @@ export function AmenityList({ amenities, onShowAll, testID }: Props) {
   if (amenities.length === 0) return null;
   const more = onShowAll !== undefined && amenities.length > AMENITIES_SHOWN;
   return (
-    <View testID={testID} style={{ gap: space.s4 }}>
+    <View testID={testID} style={{ gap: space.s5 }}>
       <AmenityLines items={more ? amenities.slice(0, AMENITIES_SHOWN) : amenities} />
       {more ? (
         <Button

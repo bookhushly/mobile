@@ -21,7 +21,7 @@ type Props = {
 
 const VARIANT = { sm: 'labelSm', md: 'label', lg: 'linkLg' } as const;
 
-// Inline link; the 44 pt target comes from padding, not from the text itself.
+// Standalone link; the 48 pt target comes from the box, not from the text itself.
 export function TextLink({
   label,
   onPress,
@@ -50,7 +50,7 @@ export function TextLink({
       <Text
         variant={VARIANT[size]}
         tone={disabled ? 'textMuted' : tone === 'onInverse' ? 'onInverse' : 'linkText'}
-        // Links share the text colour, so the underline is what marks them as links.
+        // Violet 700 and underlined: the underline marks a link without relying on hue.
         style={{ textDecorationLine: 'underline' }}
       >
         {label}

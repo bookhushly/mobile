@@ -9,12 +9,22 @@ import { resolveMode, type Mode } from '@/features/mode/domain/resolveMode';
 import type { ModeState } from '@/features/mode/domain/route';
 import { VENDOR_MODE_ENABLED } from '@/shared/config/features';
 import { loadScannableEvents } from '@/shared/api/scannableEvents';
+import { withDeadline } from '@/shared/lib/deadline';
 import { isRetryable, type ApiError } from '@/shared/lib/errors';
+import { err } from '@/shared/lib/result';
 import { supabase } from '@/shared/supabase/client';
 import { scannerDb } from '@/shared/supabase/scannerDb';
 import { wrap } from '@/shared/supabase/wrap';
 
 const MODE_OPTIONS = { vendorMode: VENDOR_MODE_ENABLED };
+
+/**
+ * supabase-js database reads have no timeout, so a lookup that never answers (a stale session's
+ * token refresh that hangs, a dropped connection) would keep the loading screen up for good. Past
+ * this it counts as a timeout: transient, so it is retried, then falls back to the cached mode or
+ * ends on "We couldn't load your account" (retry, sign out). Never a refusal.
+ */
+export const MODE_LOOKUP_TIMEOUT_MS = 15_000;
 
 const db: ModeDb = {
   profile: (id) =>
@@ -54,7 +64,11 @@ export function useModeState(userId: string | null): {
     queryKey: ['mode', userId],
     enabled: userId !== null,
     queryFn: async () => {
-      const r = await loadModeInputs(db, userId ?? '', MODE_OPTIONS);
+      const r = await withDeadline(
+        loadModeInputs(db, userId ?? '', MODE_OPTIONS),
+        MODE_LOOKUP_TIMEOUT_MS,
+        () => err<ApiError>({ kind: 'timeout' }),
+      );
       if (!r.ok) throw new ModeLoadError(r.error);
       return r.value;
     },
@@ -86,15 +100,20 @@ export function useModeState(userId: string | null): {
     else state = { status: 'ready', resolution: resolveMode(q.data, chosen, MODE_OPTIONS) };
     if (loaded) {
       const failure = q.isError ? q.error : q.failureReason;
+      const offline = q.isPending && q.fetchStatus === 'paused';
       state = withCachedMode(
         state,
         {
-          offline: q.isPending && q.fetchStatus === 'paused',
+          offline,
           transientError: failure instanceof ModeLoadError && isRetryable(failure.apiError),
         },
         cache.data ?? null,
         chosen,
       );
+      // Offline with nothing cached: TanStack holds the lookup paused until the network returns,
+      // which kept the loading screen up indefinitely. Show the connection error instead; the
+      // paused lookup still resumes on reconnect and the route moves on by itself.
+      if (state.status === 'loading' && offline && cache.isSuccess) state = { status: 'error' };
     }
   }
 

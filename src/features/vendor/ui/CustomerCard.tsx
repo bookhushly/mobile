@@ -18,14 +18,14 @@ export function CustomerCard({ name, phone, onCall }: Props) {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
+        gap: space.s5,
         borderWidth: borderWidth.hairline,
         borderColor: color.border,
         borderRadius: radius.r4,
-        padding: space.s4,
+        padding: space.s5,
       }}
     >
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="label">{name}</Text>
         <Text variant="caption" tone="textSecondary">
           {phone === null ? 'Their phone shows once they pay' : 'Customer'}

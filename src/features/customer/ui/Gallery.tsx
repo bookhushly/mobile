@@ -57,11 +57,11 @@ export function Counter({
       pointerEvents="none"
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={{ position: 'absolute', right: space.s4, bottom: space.s4 + lift }}
+      style={{ position: 'absolute', right: space.s5, bottom: space.s5 + lift }}
     >
       <View
         style={{
-          paddingHorizontal: space.s4,
+          paddingHorizontal: space.s5,
           paddingVertical: space.s2,
           borderRadius: radius.rFull,
           backgroundColor: color.inverse,

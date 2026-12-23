@@ -1,5 +1,5 @@
 // Pure text for the booking details screen (C12).
-import { clockLabel } from '@/features/customer/domain/myBookings';
+import { clockLabel, type BookingKind } from '@/features/customer/domain/myBookings';
 import { daysBetween, shortDate, type IsoDate } from '@/shared/lib/lagosDay';
 
 function plural(n: number, one: string, many: string): string {
@@ -66,4 +66,18 @@ export function joinAddress(parts: readonly (string | null | undefined)[]): stri
     if (!known.includes(t.toLowerCase())) pieces.push(t);
   }
   return pieces.length > 0 ? pieces.join(', ') : null;
+}
+
+/**
+ * The Payment row's word. Each table spells "paid" its own way (event and hotel `completed`,
+ * apartment `paid`); money that went back reads as refunded, never "Not paid".
+ */
+export function paymentWord(
+  kind: BookingKind,
+  status: string | null,
+): 'Paid' | 'Refunded' | 'Partly refunded' | 'Not paid' {
+  if (status === 'refunded') return 'Refunded';
+  if (status === 'partially_refunded' && kind === 'apartment') return 'Partly refunded';
+  const paid = kind === 'apartment' ? 'paid' : 'completed';
+  return status === paid ? 'Paid' : 'Not paid';
 }

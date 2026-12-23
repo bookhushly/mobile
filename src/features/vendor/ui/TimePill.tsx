@@ -10,15 +10,15 @@ export function TimePill({ icon, label }: { icon: LucideIcon; label: string }) {
     <View
       style={{
         position: 'absolute',
-        left: space.s4,
-        top: space.s4,
+        left: space.s5,
+        top: space.s5,
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.s2,
         backgroundColor: color.surface,
         borderRadius: radius.rFull,
         paddingVertical: space.s2,
-        paddingHorizontal: space.s4,
+        paddingHorizontal: space.s5,
         borderWidth: borderWidth.hairline,
         borderColor: color.border,
       }}

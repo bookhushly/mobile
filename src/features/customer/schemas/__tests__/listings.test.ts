@@ -44,7 +44,7 @@ describe('detail column constants', () => {
 
   it('are the exact explicit lists', () => {
     expect(HOTEL_COLUMNS).toBe(
-      'id, name, description, address, city, state, image_urls, amenities, checkout_policy, policies, check_in_time, check_out_time, breakfast_offered, breakfast_type, generator_available, generator_hours, inverter_available, airport_transfer_enabled, avg_rating, review_count, nihotour_certified',
+      'id, name, description, address, city, state, image_urls, amenities, checkout_policy, policies, check_in_time, check_out_time, breakfast_offered, breakfast_type, generator_available, generator_hours, inverter_available, airport_transfer_enabled, avg_rating, review_count, nihotour_certified, min_room_price',
     );
     expect(ROOM_TYPE_COLUMNS).toBe(
       'id, hotel_id, name, description, max_occupancy, base_price, size_sqm, amenities, image_urls',

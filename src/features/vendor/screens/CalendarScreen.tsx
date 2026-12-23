@@ -202,7 +202,7 @@ export function CalendarScreen({
                       onPress={() => {
                         onToggle(d);
                       }}
-                      style={{ flex: 1, aspectRatio: 1, padding: space.s1 }}
+                      style={{ flex: 1, aspectRatio: 1, padding: space.s2 }}
                     >
                       <View
                         style={{
@@ -230,7 +230,7 @@ export function CalendarScreen({
                 })}
               </View>
             ))}
-            <View style={{ flexDirection: 'row', gap: space.s6, marginTop: space.s4 }}>
+            <View style={{ flexDirection: 'row', gap: space.s7, marginTop: space.s5 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
                 <View
                   style={{

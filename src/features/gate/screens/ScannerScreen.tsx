@@ -166,7 +166,7 @@ function Checking() {
         // A pill, like the status chip over Luma's scanner.
         borderRadius: radius.rFull,
         paddingVertical: space.s3,
-        paddingHorizontal: space.s4,
+        paddingHorizontal: space.s5,
       }}
     >
       <Text variant="label" tone="textPrimary" accessibilityLiveRegion="polite">
@@ -199,7 +199,7 @@ function DoorCounter({
         caption !== null ? `, ${caption}` : ''
       }. Open recent admissions`}
       onPress={onPress}
-      hitSlop={8}
+      hitSlop={space.s3}
     >
       {/* One line: the count and what it's out of; the total is key, never a footnote. */}
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s3 }}>
@@ -281,7 +281,7 @@ export function ScannerScreen(p: Props) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: space.s3,
-          paddingHorizontal: space.s4,
+          paddingHorizontal: space.s5,
         }}
       >
         <IconButton
@@ -376,7 +376,7 @@ export function ScannerScreen(p: Props) {
             }}
           />
         ) : null}
-        <View style={{ position: 'absolute', top: space.s4, left: space.s4 }}>
+        <View style={{ position: 'absolute', top: space.s5, left: space.s5 }}>
           <Checking />
         </View>
       </View>
@@ -389,7 +389,7 @@ export function ScannerScreen(p: Props) {
           flexDirection: 'row',
           gap: space.s5,
           paddingHorizontal: space.s5,
-          paddingTop: space.s4,
+          paddingTop: space.s5,
           paddingBottom: Math.max(insets.bottom, space.s5),
         }}
       >

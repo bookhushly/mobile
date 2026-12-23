@@ -132,10 +132,10 @@ it('after an abandoned reset a later sign-in works', async () => {
 it('a reset code in the same process signs in (the marker is only read at cold start)', async () => {
   mockListener?.('INITIAL_SESSION', null);
   await flush();
-  // verifyCode sets the marker and the flag before verifyOtp emits SIGNED_IN.
+  // verifyCode sets the marker and the flag before verifyOtp emits PASSWORD_RECOVERY.
   await secureKv.set(RECOVERY_KEY, '1');
   useAuth.setState({ recovery: true });
-  mockListener?.('SIGNED_IN', session);
+  mockListener?.('PASSWORD_RECOVERY', session);
   await flush();
   expect(useAuth.getState().state).toEqual(signedIn);
   expect(useAuth.getState().recovery).toBe(true);
@@ -158,5 +158,34 @@ it('a cold start mid-reset still ends signed out if local sign-out throws', asyn
   mockRemoveItem.mockRejectedValue(new Error('keychain'));
   mockListener?.('INITIAL_SESSION', session);
   await flush();
+  expect(useAuth.getState().state).toEqual({ status: 'signedOut' });
+});
+
+// verifyOtp({ type: 'recovery' }) emits PASSWORD_RECOVERY, not SIGNED_IN (auth-js). Ignoring it
+// left the app signed out under the reset, so saving the new password landed back on the auth
+// screens with nothing to leave to (sample-data run, 2026-12-23).
+it('a reset code signs in under the reset, so saving it leaves for the mode', async () => {
+  mockListener?.('INITIAL_SESSION', null);
+  await flush();
+  // What verifyCode does before verifyOtp.
+  useAuth.setState({ recovery: true });
+  await secureKv.set(RECOVERY_KEY, '1');
+  mockListener?.('PASSWORD_RECOVERY', session);
+  await flush();
+  expect(useAuth.getState().state).toEqual(signedIn);
+  expect(useAuth.getState().recovery).toBe(true);
+  expect(mockSignOut).not.toHaveBeenCalled();
+  await useAuth.getState().finishRecovery();
+  expect(useAuth.getState().state).toEqual(signedIn);
+  expect(useAuth.getState().recovery).toBe(false);
+});
+
+it('a reset session queued before a cold start mid-reset is abandoned, not resumed', async () => {
+  await secureKv.set(RECOVERY_KEY, '1');
+  mockListener?.('PASSWORD_RECOVERY', session);
+  mockListener?.('INITIAL_SESSION', session);
+  await flush();
+  await flush();
+  expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
   expect(useAuth.getState().state).toEqual({ status: 'signedOut' });
 });

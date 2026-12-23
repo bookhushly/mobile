@@ -36,7 +36,7 @@ export function CategoryTabs({ value, onChange, testID }: Props) {
     >
       {CATEGORY_OPTIONS.map((o) => {
         const selected = o.value === value;
-        const tone = selected ? 'textPrimary' : 'textMuted';
+        const tone = selected ? 'selectedText' : 'textMuted';
         return (
           <Pressable
             key={o.value}
@@ -49,13 +49,13 @@ export function CategoryTabs({ value, onChange, testID }: Props) {
             style={{
               minHeight: minTarget,
               alignItems: 'center',
-              gap: space.s1,
+              gap: space.s2,
               paddingTop: space.s2,
               paddingBottom: space.s3,
               // Sits on the row's hairline, so the chosen tab's line replaces it.
               marginBottom: -borderWidth.hairline,
               borderBottomWidth: borderWidth.thick,
-              borderBottomColor: selected ? color.textPrimary : 'transparent',
+              borderBottomColor: selected ? color.selectedFill : 'transparent',
             }}
           >
             <Icon as={ICON[o.value]} size={20} tone={tone} />

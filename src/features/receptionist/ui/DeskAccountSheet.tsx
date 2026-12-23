@@ -51,10 +51,10 @@ export function DeskAccountSheet({
     >
       <Stack gap="s5">
         <Card>
-          <Stack gap="s4">
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+          <Stack gap="s5">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
               <Icon as={UserRound} size="lg" tone="textSecondary" />
-              <Stack gap="s1" flex={1}>
+              <Stack gap="s2" flex={1}>
                 <Text variant="label" tone="textMuted">
                   Signed in as
                 </Text>
@@ -63,9 +63,9 @@ export function DeskAccountSheet({
                 </Text>
               </Stack>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
               <Icon as={Building2} size="lg" tone="textSecondary" />
-              <Stack gap="s1" flex={1}>
+              <Stack gap="s2" flex={1}>
                 <Text variant="label" tone="textMuted">
                   Front desk at
                 </Text>

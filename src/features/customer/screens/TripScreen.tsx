@@ -53,9 +53,9 @@ function ServiceRow({ s, onBook }: { s: TripService; onBook: () => void }) {
   const info = serviceInfo(s.type);
   const booked = isBookedService(s.status);
   return (
-    <View style={{ gap: space.s3, paddingVertical: space.s4 }}>
+    <View style={{ gap: space.s3, paddingVertical: space.s5 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
-        <View style={{ flex: 1, gap: space.s1 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text variant="bodyStrong">{info.label}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {info.caption}
@@ -63,7 +63,7 @@ function ServiceRow({ s, onBook }: { s: TripService; onBook: () => void }) {
         </View>
         {booked ? (
           <View
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space.s1 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}
             accessible
             accessibilityLabel={`${info.label}, booked`}
           >
@@ -150,7 +150,7 @@ export function TripScreen({
         />
       }
     >
-      <View style={{ gap: space.s6, paddingBottom: space.s8 }}>
+      <View style={{ gap: space.s7, paddingBottom: space.s8 }}>
         <View style={{ gap: space.s2 }}>
           <Text variant="titleLg" accessibilityRole="header">
             {t.name}

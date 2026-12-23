@@ -7,7 +7,7 @@ import { normalizeAmenities } from '@/features/customer/domain/discover';
 // `security_deposit_notes` — anyone can read them (BACKEND_STATUS §9 Customer 4b (h)).
 // All checked against the prod baseline (2026-10-13).
 export const HOTEL_COLUMNS =
-  'id, name, description, address, city, state, image_urls, amenities, checkout_policy, policies, check_in_time, check_out_time, breakfast_offered, breakfast_type, generator_available, generator_hours, inverter_available, airport_transfer_enabled, avg_rating, review_count, nihotour_certified';
+  'id, name, description, address, city, state, image_urls, amenities, checkout_policy, policies, check_in_time, check_out_time, breakfast_offered, breakfast_type, generator_available, generator_hours, inverter_available, airport_transfer_enabled, avg_rating, review_count, nihotour_certified, min_room_price';
 export const ROOM_TYPE_COLUMNS =
   'id, hotel_id, name, description, max_occupancy, base_price, size_sqm, amenities, image_urls';
 export const ROOM_RATE_COLUMNS = 'id, room_type_id, beds, price_per_night, is_default, label';
@@ -168,6 +168,9 @@ export const hotelDetail = z.object({
   avg_rating: num,
   review_count: num,
   nihotour_certified: flag,
+  // hotels_with_pricing only: the lowest nightly price over rooms that can be booked, the figure the
+  // cards show. Null when none can be (customers can't read hotel_rooms themselves).
+  min_room_price: num,
 });
 export type HotelDetail = z.infer<typeof hotelDetail>;
 

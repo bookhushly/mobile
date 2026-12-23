@@ -71,7 +71,7 @@ export function BeforeYouGoScreen({
         undone.
       </Text>
       {losing ? (
-        <Stack gap="s1">
+        <Stack gap="s2">
           <SectionHeader label="You’d lose access to" />
           {stake.bookings > 0 ? (
             <ListRow
@@ -101,7 +101,7 @@ export function BeforeYouGoScreen({
           ) : null}
         </Stack>
       ) : null}
-      <Stack gap="s1">
+      <Stack gap="s2">
         <SectionHeader label="If you only want a break" />
         <ListRow
           title="Turn off notifications"

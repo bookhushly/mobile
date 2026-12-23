@@ -20,7 +20,7 @@ type Props = {
 };
 
 const PHOTO_W = 96;
-const ROW_MIN = 76;
+const ROW_MIN = 80;
 
 // Owner's pick A (2026-11-23): full-width photo rows, as the driver cards. The photo reads at a
 // glance and the name never squeezes; chosen is a 2 pt ink frame, never colour alone.
@@ -59,9 +59,9 @@ export function PhotoRow({
         style={{
           flex: 1,
           justifyContent: 'center',
-          gap: space.s1,
+          gap: space.s2,
           paddingVertical: space.s3,
-          paddingHorizontal: space.s4,
+          paddingHorizontal: space.s5,
         }}
       >
         <Text variant="bodyStrong">{title}</Text>
@@ -70,7 +70,7 @@ export function PhotoRow({
         </Text>
       </View>
       {tick && checked ? (
-        <View style={{ justifyContent: 'center', paddingRight: space.s4 }}>
+        <View style={{ justifyContent: 'center', paddingRight: space.s5 }}>
           <Icon as={CircleCheck} size="md" />
         </View>
       ) : null}

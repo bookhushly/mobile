@@ -79,7 +79,7 @@ export function SecurityCheckStep(p: Props) {
         ? formatNaira(p.guide.min)
         : `${formatNaira(p.guide.min)}–${formatNaira(p.guide.max)}`;
   return (
-    <Stack gap="s6">
+    <Stack gap="s7">
       <View>
         <Answer
           label="Service"
@@ -134,7 +134,7 @@ export function SecurityCheckStep(p: Props) {
       d.state !== null &&
       d.duration !== null &&
       priceUnit(d.duration) !== null ? (
-        <View style={{ gap: space.s1 }} testID="check-guide">
+        <View style={{ gap: space.s2 }} testID="check-guide">
           <Text variant="bodyStrong">{`${range} per guard ${priceUnit(d.duration) ?? ''}`}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {`A guide from ${stateName(d.state)} companies’ rates; quotes for your team can differ.`}

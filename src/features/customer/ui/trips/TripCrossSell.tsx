@@ -28,9 +28,9 @@ export function TripCrossSell({ userId, justBooked, onBook, onTrip }: Props) {
   return (
     // No box: the title and its ruled rows group on their own (a border round rows that draw their
     // own rules read as a double line at the foot).
-    <View style={{ paddingTop: space.s4 }} testID="trip-cross-sell">
+    <View style={{ paddingTop: space.s5 }} testID="trip-cross-sell">
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s3 }}>
-        <View style={{ flex: 1, gap: space.s1 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text variant="bodyStrong" accessibilityRole="header">
             Complete your trip
           </Text>

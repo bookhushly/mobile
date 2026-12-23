@@ -41,18 +41,18 @@ export function ToggleButton({
   const d = useDensity();
   const px = size === 'lg' ? d.controlHeight : d.minTarget;
   const inverse = variant === 'inverse';
-  // Checked is shown by fill + icon, never by violet alone.
+  // Checked is shown by fill + icon, never by hue alone: violet fill on light surfaces, white on dark.
   const face = checked
     ? inverse
       ? color.onInverse
-      : color.textPrimary
+      : color.selectedFill
     : inverse
       ? color.inverse
       : color.surface;
   const fg = checked
     ? inverse
       ? 'textPrimary'
-      : 'onInverse'
+      : 'onAction'
     : inverse
       ? 'onInverse'
       : 'textPrimary';

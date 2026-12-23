@@ -65,8 +65,8 @@ function JobRow({ job: j, onPress }: { job: VendorJob; onPress: () => void }) {
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s4,
-        paddingVertical: space.s4,
+        gap: space.s5,
+        paddingVertical: space.s5,
         borderBottomWidth: borderWidth.hairline,
         borderBottomColor: color.border,
         opacity: pressed ? pressedOpacity : 1,
@@ -86,7 +86,7 @@ function JobRow({ job: j, onPress }: { job: VendorJob; onPress: () => void }) {
           {time}
         </Text>
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: space.s1 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: space.s2 }}>
         <Text variant="label" numberOfLines={1}>
           {j.title}
         </Text>
@@ -114,7 +114,7 @@ export function JobsScreen({ nowMs, tab, onTab, state, onOpen }: Props) {
   const groups = groupByDay(list, nowMs);
   if (tab === 'done') groups.reverse();
   const header = (
-    <View style={{ gap: space.s5, paddingBottom: space.s4 }}>
+    <View style={{ gap: space.s5, paddingBottom: space.s5 }}>
       <Text variant="titleLg" accessibilityRole="header">
         Jobs
       </Text>
@@ -155,7 +155,7 @@ export function JobsScreen({ nowMs, tab, onTab, state, onOpen }: Props) {
             variant="labelSm"
             tone="textSecondary"
             accessibilityRole="header"
-            style={{ paddingTop: space.s4, backgroundColor: color.surface }}
+            style={{ paddingTop: space.s5, backgroundColor: color.surface }}
           >
             {section.title}
           </Text>

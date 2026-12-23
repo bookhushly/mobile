@@ -54,7 +54,7 @@ function Heading({
   onAction: () => void;
 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s5 }}>
       <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
         {title}
       </Text>
@@ -69,7 +69,7 @@ function Heading({
  */
 export function QuoteTodayScreen(p: QuoteTodayProps) {
   const header = (
-    <View style={{ gap: space.s1 }}>
+    <View style={{ gap: space.s2 }}>
       <Text variant="label">{p.businessName}</Text>
       <Text variant="caption" tone="textSecondary">
         {p.kindWord}
@@ -80,7 +80,7 @@ export function QuoteTodayScreen(p: QuoteTodayProps) {
   if (p.state.status !== 'ready') {
     return (
       <Screen scroll>
-        <View style={{ gap: space.s6, paddingTop: space.s5 }}>
+        <View style={{ gap: space.s7, paddingTop: space.s5 }}>
           {header}
           {p.state.status === 'loading' ? (
             <SkeletonRows count={5} />
@@ -144,7 +144,7 @@ export function QuoteTodayScreen(p: QuoteTodayProps) {
         />
 
         {next === null ? null : (
-          <View style={{ gap: space.s4 }}>
+          <View style={{ gap: space.s5 }}>
             <Heading title="Up next" action="All jobs" onAction={p.onOpenJobs} />
             <NextJobCard
               job={next}
@@ -157,7 +157,7 @@ export function QuoteTodayScreen(p: QuoteTodayProps) {
         )}
 
         {data.requests.length === 0 ? null : (
-          <View style={{ gap: space.s4 }}>
+          <View style={{ gap: space.s5 }}>
             <Heading
               title="New requests"
               action={`See all ${String(data.requests.length)}`}
@@ -189,7 +189,7 @@ export function QuoteTodayScreen(p: QuoteTodayProps) {
           </View>
         )}
 
-        <View style={{ gap: space.s4 }}>
+        <View style={{ gap: space.s5 }}>
           <Heading title="This month" action="Earnings" onAction={p.onOpenEarnings} />
           <MonthCard
             now={data.month.now}

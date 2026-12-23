@@ -62,7 +62,7 @@ export function CancelSheet(p: Props) {
     footer = <Button label="Done" onPress={p.onClose} />;
   } else {
     body = (
-      <Stack gap="s4">
+      <Stack gap="s5">
         <BookingSummary title={p.title} when={p.when}>
           <Text variant="bodyStrong">{MONEY_LINE[p.money]}</Text>
         </BookingSummary>

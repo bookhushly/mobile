@@ -40,13 +40,13 @@ function Occupied({ room, onOpenBooking }: { room: RoomRow; onOpenBooking: (id: 
   const { lists } = useGuests();
   const guest = lists?.inHouse.find((b) => b.hotel_rooms?.id === room.id) ?? null;
   return (
-    <Stack gap="s4">
+    <Stack gap="s5">
       <Banner
         tone="info"
         message="A guest is checked in. Check them out first to change this room."
       />
       {guest === null ? null : (
-        <Stack gap="s1">
+        <Stack gap="s2">
           <Text variant="bodyStrong">{guestName(guest)}</Text>
           <TextLink
             label="Open booking"
@@ -130,13 +130,13 @@ function Open({
       testID="room-sheet"
       footer={footer}
     >
-      <Stack gap="s4">
+      <Stack gap="s5">
         <StatusPill tone={roomTone(room.status)} label={statusLabel(room.status)} />
         {banner}
         {occupied ? (
           <Occupied room={room} onOpenBooking={onOpenBooking} />
         ) : state.step === 'refused' ? null : (
-          <Stack gap="s1">
+          <Stack gap="s2">
             <Text variant="label" tone="textSecondary" accessibilityRole="header">
               Mark as
             </Text>

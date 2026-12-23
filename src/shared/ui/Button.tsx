@@ -56,7 +56,8 @@ function look(variant: ButtonVariant, onInverse: 'light' | 'dark' | undefined): 
         fg: 'textPrimary',
       };
     case 'ghost':
-      return { bg: 'transparent', pressed: color.wash, border: null, fg: 'linkText' };
+      // A quiet button, not a link: ink, so violet stays on the primary and on real links.
+      return { bg: 'transparent', pressed: color.wash, border: null, fg: 'textPrimary' };
     case 'destructive':
       return {
         bg: color.status.danger.solid,

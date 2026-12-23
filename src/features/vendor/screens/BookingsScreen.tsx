@@ -61,7 +61,7 @@ export function BookingsScreen({ kind, today, tab, onTab, state, onOpen }: Props
     { value: 'past' as const, label: 'Past' },
   ];
   const header = (
-    <View style={{ gap: space.s5, paddingBottom: space.s4 }}>
+    <View style={{ gap: space.s5, paddingBottom: space.s5 }}>
       <Text variant="titleLg" accessibilityRole="header">
         Bookings
       </Text>

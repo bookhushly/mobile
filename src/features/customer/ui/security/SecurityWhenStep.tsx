@@ -30,8 +30,8 @@ function DateBox({
     <View
       style={{
         flex: 1,
-        gap: space.s1,
-        padding: space.s4,
+        gap: space.s2,
+        padding: space.s5,
         borderRadius: radius.r3,
         borderWidth: active ? borderWidth.thick : borderWidth.hairline,
         borderColor: active ? color.textPrimary : color.borderStrong,
@@ -97,7 +97,6 @@ export function SecurityWhenStep({ draft, today, title, onChange }: Props) {
         onPick={pick}
         startWord="start"
         endWord="end"
-        band="neutral"
         testID="security-calendar"
       />
     </View>

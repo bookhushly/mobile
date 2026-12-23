@@ -31,14 +31,14 @@ it('prefers the error over the hint', async () => {
   expect(screen.queryByText('Optional')).toBeNull();
 });
 
-it('is 68 tall under gate density (64 inside a 2 pt border)', async () => {
+it('is 72 tall under gate density (68 inside a 2 pt border)', async () => {
   atTextScale(1);
   await render(
     <DensityProvider density="gate">
       <Input label="Approver" value="" onChangeText={jest.fn()} />
     </DensityProvider>,
   );
-  expect(screen.getByLabelText('Approver')).toHaveStyle({ minHeight: 64 });
+  expect(screen.getByLabelText('Approver')).toHaveStyle({ minHeight: 68 });
 });
 
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };

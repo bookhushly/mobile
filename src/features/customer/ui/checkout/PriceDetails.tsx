@@ -32,7 +32,7 @@ function Row({ line, strong }: { line: PriceLine; strong?: boolean }) {
     <View
       accessible
       accessibilityLabel={`${line.label}, ${spoken}`}
-      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s4 }}
+      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s5 }}
     >
       <Text
         variant={strong ? 'bodyStrong' : 'body'}

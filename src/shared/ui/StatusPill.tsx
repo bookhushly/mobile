@@ -56,7 +56,7 @@ export function StatusPill({
         alignSelf: 'flex-start',
         gap: space.s2,
         paddingHorizontal: size === 'sm' ? space.s2 : space.s3,
-        paddingVertical: size === 'sm' ? space.s1 : space.s2,
+        paddingVertical: size === 'sm' ? space.s2 : space.s2,
         borderRadius: radius.rFull,
         backgroundColor: outlined ? 'transparent' : s.bg,
         borderWidth: outlined ? borderWidth.thick : 0,

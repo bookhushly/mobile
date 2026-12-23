@@ -19,6 +19,7 @@ import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-cont
 import { borderWidth, color, layout, space } from '@/shared/theme';
 
 import { useDensityName } from './DensityProvider';
+import { useInTabs } from './TabScreens';
 import { refreshColors } from './refreshColors';
 import { useWide } from './useWide';
 
@@ -62,6 +63,10 @@ export function Screen({
   gap = 'item',
 }: Props) {
   const [solid, setSolid] = useState(false);
+  // A pinned header (Explore's search bar) gets a hairline once content has scrolled under it, so
+  // the page doesn't end in a hard cut mid-tile (2026-12-22 screenshots). Borders before shadows (§5).
+  const [under, setUnder] = useState(false);
+  const pinned = header !== undefined && !overlayHeader && scroll === true;
   // Context, not the hook: the hook throws without a provider, which bare unit renders lack.
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0 };
   // DESIGN_SYSTEM §2: 16 pt side gutters on phones, 24 on tablets.
@@ -89,13 +94,21 @@ export function Screen({
     alignSelf: 'center' as const,
   };
   const top = overlayHeader ? [] : (['top'] as const);
+  // On a tab the bar below already covers the bottom safe area.
+  const inTabs = useInTabs();
+  const bottom = footer !== undefined || inTabs ? [] : (['bottom'] as const);
   return (
-    <SafeAreaView
-      edges={footer !== undefined ? [...top] : [...top, 'bottom']}
-      style={{ flex: 1, backgroundColor: color[page] }}
-    >
+    <SafeAreaView edges={[...top, ...bottom]} style={{ flex: 1, backgroundColor: color[page] }}>
       {header !== undefined && !overlayHeader ? (
-        <View style={{ paddingHorizontal: gutter }}>{header}</View>
+        <View
+          style={{
+            paddingHorizontal: gutter,
+            borderBottomWidth: borderWidth.hairline,
+            borderBottomColor: pinned && under ? color.border : 'transparent',
+          }}
+        >
+          {header}
+        </View>
       ) : null}
       {/* The footer (the page's primary action) must stay above the keyboard, as in Sheet: iOS
           pads. Android is left to the window (as before); whether it still resizes under SDK 57's
@@ -123,7 +136,15 @@ export function Screen({
                     if (past !== solid) setSolid(past);
                   },
                 }
-              : {})}
+              : pinned
+                ? {
+                    scrollEventThrottle: 32,
+                    onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+                      const scrolled = e.nativeEvent.contentOffset.y > 0;
+                      if (scrolled !== under) setUnder(scrolled);
+                    },
+                  }
+                : {})}
           >
             {children}
           </ScrollView>

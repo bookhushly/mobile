@@ -1,4 +1,3 @@
-import { StatusBar } from 'expo-status-bar';
 import { Heart, MapPin, Share2, type LucideIcon } from 'lucide-react-native';
 import { useContext } from 'react';
 import { View } from 'react-native';
@@ -7,6 +6,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Gallery } from '@/features/customer/ui/Gallery';
 import { color, iconSize, iconStroke, layout, radius, space } from '@/shared/theme';
 import { Icon, PressableScale, Text, useDensity, useWide } from '@/shared/ui';
+import { FocusStatusBar } from '@/shared/ui/FocusStatusBar';
 
 type Props = {
   title: string;
@@ -53,7 +53,7 @@ function Tile({
     >
       <View
         style={{
-          minHeight: d.minTarget + space.s6,
+          minHeight: d.minTarget + space.s7,
           alignItems: 'center',
           justifyContent: 'center',
           gap: space.s2,
@@ -112,11 +112,12 @@ export function EventHero({
         // Clear of the floating back button.
         paddingTop: insets.top + space.s2 + d.minTarget + space.s5,
         paddingBottom: space.s7,
-        gap: space.s6,
+        gap: space.s7,
         backgroundColor: color.inverse,
       }}
     >
-      <StatusBar style="light" />
+      {/* Only while the event page is in front: a plain StatusBar stayed light over Choose tickets. */}
+      <FocusStatusBar style="light" />
       <Gallery kind="event" title={title} images={images} onOpen={onOpenPhoto} framed />
       <View style={{ gap: space.s2 }}>
         <Text variant="titleLg" tone="onInverse" accessibilityRole="header" testID="listing-title">

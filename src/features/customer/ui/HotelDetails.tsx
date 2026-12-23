@@ -1,8 +1,8 @@
 import { QrCode } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 
-import { showCheckInCode } from '@/features/customer/domain/checkInCode';
-import { dayAt, guestsLine, joinAddress } from '@/features/customer/domain/detailText';
+import { checkInCodeButton } from '@/features/customer/domain/checkInCode';
+import { dayAt, guestsLine, joinAddress, paymentWord } from '@/features/customer/domain/detailText';
 import { fromHotel } from '@/features/customer/domain/myBookings';
 import type { HotelBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
@@ -40,6 +40,8 @@ export function HotelDetails({
   const b = fromHotel(row, today);
   const h = row.hotel;
   const address = joinAddress([h?.address, h?.city, h?.state]);
+  // Once checked in, the code is no longer the stay's main action: it steps back to secondary.
+  const codeButton = checkInCodeButton(row);
   return (
     <BookingFrame
       booking={b}
@@ -49,10 +51,11 @@ export function HotelDetails({
       onRefresh={onRefresh}
       manage={manage}
       footer={
-        showCheckInCode(row) ? (
+        codeButton !== null ? (
           <Button
             label="Show check-in code"
             icon={QrCode}
+            variant={codeButton}
             onPress={() => {
               onShowCheckInCode(row.id);
             }}
@@ -81,7 +84,11 @@ export function HotelDetails({
           },
           { label: 'Room type', value: row.room_type?.name ?? '' },
           { label: 'Guests', value: guestsLine(row.adults, row.children) ?? '' },
-          { label: 'Payment', value: b.paid ? 'Paid' : 'Not paid', amount: row.total_amount },
+          {
+            label: 'Payment',
+            value: paymentWord('hotel', row.payment_status),
+            amount: row.total_amount,
+          },
         ]}
       />
     </BookingFrame>

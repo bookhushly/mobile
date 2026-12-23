@@ -86,7 +86,7 @@ export function SecurityDetailsStep({ draft, onChange }: Props) {
         </Stack>
       ) : null}
       {property ? (
-        <Stack gap="s6">
+        <Stack gap="s7">
           <Group title="Type of property">
             <ChoiceChips
               label="Type of property"

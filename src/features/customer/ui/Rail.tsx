@@ -78,7 +78,7 @@ export function Rail({
   const title = place === undefined ? what : `${what} in ${place.label}`;
   const empty = !loading && !failed && items.length === 0;
   return (
-    <View testID={testID} style={{ gap: space.s4 }}>
+    <View testID={testID} style={{ gap: space.s5 }}>
       <View
         style={{
           flexDirection: 'row',
@@ -107,7 +107,7 @@ export function Rail({
                 minHeight: density.customer.minTarget,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: space.s1,
+                gap: space.s2,
                 paddingLeft: space.s2,
                 opacity: pressed ? 0.6 : 1,
               })}

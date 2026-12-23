@@ -36,7 +36,7 @@ export function FollowButton({ name, following, pending, onPress, testID = 'foll
       <View
         style={{
           minHeight: d.minTarget,
-          paddingHorizontal: space.s4,
+          paddingHorizontal: space.s5,
           flexDirection: 'row',
           alignItems: 'center',
           gap: space.s2,

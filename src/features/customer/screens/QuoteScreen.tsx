@@ -40,11 +40,11 @@ type Props<R extends RfqRow, B> = {
   onChosen: () => void;
 };
 
-const AVATAR = 44;
+const AVATAR = 48;
 
 function Person({ name, line }: { name: string; line: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
       <View
         style={{
           width: AVATAR,
@@ -58,7 +58,7 @@ function Person({ name, line }: { name: string; line: string }) {
       >
         <Text variant="label">{initials(name, '')}</Text>
       </View>
-      <View style={{ flex: 1, gap: space.s1 }}>
+      <View style={{ flex: 1, gap: space.s2 }}>
         <Text variant="bodyStrong">{name}</Text>
         <Text variant="bodySm" tone="textSecondary">
           {line}
@@ -159,7 +159,7 @@ export function QuoteScreen<R extends RfqRow, B>({
       header={<Header title="Quote" left={back} />}
       footer={
         open ? (
-          <View style={{ gap: space.s4 }}>
+          <View style={{ gap: space.s5 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s3 }}>
               <Text variant="title" tabular>
                 {formatNaira(o.amount)}
@@ -180,7 +180,7 @@ export function QuoteScreen<R extends RfqRow, B>({
         ) : undefined
       }
     >
-      <View style={{ gap: space.s6, paddingTop: space.s4, paddingBottom: space.s7 }}>
+      <View style={{ gap: space.s7, paddingTop: space.s5, paddingBottom: space.s7 }}>
         {photos.length === 0 && terms.photoOptional === true ? null : (
           <QuotePhotos photos={photos} label={name} icon={terms.icon} />
         )}
@@ -195,7 +195,7 @@ export function QuoteScreen<R extends RfqRow, B>({
               <Text variant="body" tone="textSecondary">{`${String(o.vehicle.seats)} seats`}</Text>
             )}
             {o.vehicle?.verified === true ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
                 <Icon as={BadgeCheck} size="md" />
                 <Text variant="body">{`Verified ${terms.vehicleWord}`}</Text>
               </View>

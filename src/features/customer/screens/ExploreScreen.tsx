@@ -227,7 +227,7 @@ export function ExploreScreen({
       // Viator, Tripadvisor and Hyatt (Mobbin, 2026-11-15): no page title; the search bar is
       // pinned at the top, so it's one tap away however far down the page you are.
       header={
-        <View style={{ paddingTop: space.s3, paddingBottom: space.s4 }}>
+        <View style={{ paddingTop: space.s3, paddingBottom: space.s5 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Search hotels, apartments and events"

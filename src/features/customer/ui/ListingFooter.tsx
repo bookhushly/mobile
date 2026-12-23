@@ -54,7 +54,7 @@ export function ListingFooter({
         style={
           stacked
             ? { gap: space.s3 }
-            : { flexDirection: 'row', alignItems: 'center', gap: space.s4 }
+            : { flexDirection: 'row', alignItems: 'center', gap: space.s5 }
         }
         testID="listing-footer"
       >
@@ -66,7 +66,7 @@ export function ListingFooter({
             style={
               stacked
                 ? { flexDirection: 'row', alignItems: 'baseline', gap: space.s3, flexWrap: 'wrap' }
-                : { flex: 1, gap: space.s1 }
+                : { flex: 1, gap: space.s2 }
             }
             testID="footer-summary"
           >

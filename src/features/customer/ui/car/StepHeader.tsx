@@ -20,7 +20,7 @@ const BAR = 4;
 export function StepHeader({ step, of, onBack, onClose }: Props) {
   const first = step === 1;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
       {first ? (
         <IconButton icon={X} accessibilityLabel="Close" onPress={onClose} />
       ) : (

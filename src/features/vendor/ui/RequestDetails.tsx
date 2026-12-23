@@ -35,7 +35,7 @@ function DateBox({
   detail: string | null;
 }) {
   return (
-    <View style={{ flex: 1, padding: space.s4, gap: space.s1 }}>
+    <View style={{ flex: 1, padding: space.s5, gap: space.s2 }}>
       <Text variant="caption" tone="textSecondary">
         {label}
       </Text>
@@ -71,9 +71,9 @@ export function RequestDetails({ request: r }: { request: RequestDetail }) {
       </View>
       <View style={{ gap: space.s5 }}>
         {r.facts.map((f) => (
-          <View key={f.title} style={{ flexDirection: 'row', gap: space.s4 }}>
+          <View key={f.title} style={{ flexDirection: 'row', gap: space.s5 }}>
             <Icon as={FACT_ICON[f.icon]} size="md" />
-            <View style={{ flex: 1, gap: space.s1 }}>
+            <View style={{ flex: 1, gap: space.s2 }}>
               <Text variant="label">{f.title}</Text>
               {f.detail === null ? null : (
                 <Text variant="caption" tone="textSecondary">

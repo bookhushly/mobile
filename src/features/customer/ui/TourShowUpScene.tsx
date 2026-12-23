@@ -8,7 +8,7 @@ import { Divider, QrCode, Text } from '@/shared/ui';
 
 // The code points at the website, so scanning the picture leads somewhere harmless.
 const SAMPLE_CODE = 'https://bookhushly.com';
-const CODE_PT = 148;
+const CODE_PT = 144;
 
 // Show up: a ticket as Bookings shows it at the door, with its code, the offline promise pinned
 // to its corner.
@@ -34,7 +34,7 @@ export function TourShowUpScene(m: TourMotion) {
         <TourFloat
           {...m}
           enter={{ scale: 0.9, delay: 240 }}
-          style={{ alignItems: 'center', paddingTop: space.s1 }}
+          style={{ alignItems: 'center', paddingTop: space.s2 }}
         >
           <QrCode value={SAMPLE_CODE} size={CODE_PT} accessibilityLabel="Ticket code" />
         </TourFloat>
@@ -42,7 +42,7 @@ export function TourShowUpScene(m: TourMotion) {
       <TourFloat
         {...m}
         enter={{ scale: 0.5, pop: true, delay: 460 }}
-        style={{ position: 'absolute', right: -space.s7, bottom: -space.s4 }}
+        style={{ position: 'absolute', right: -space.s7, bottom: -space.s5 }}
       >
         <TourChip icon={WifiOff} label="Works offline" tone="success" />
       </TourFloat>

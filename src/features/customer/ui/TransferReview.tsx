@@ -22,13 +22,13 @@ function ticketsWord(n: number): string {
 // Spec E7 step 2 (Posh "Confirm details", One "can't be cancelled"): event, date, tickets, To.
 export function TransferReview({ title, when, tickets, email, checking, notice, waitSec }: Props) {
   return (
-    <Stack gap="s4">
+    <Stack gap="s5">
       <Text variant="titleLg" accessibilityRole="header">
         Check before you send
       </Text>
       <BookingSummary title={title} when={when} extra={tickets > 0 ? ticketsWord(tickets) : null} />
       {email !== null ? (
-        <Stack gap="s1">
+        <Stack gap="s2">
           <Text variant="label" tone="textSecondary">
             To
           </Text>

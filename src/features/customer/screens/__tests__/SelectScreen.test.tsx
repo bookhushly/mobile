@@ -17,6 +17,7 @@ import {
   apartmentDetail,
   eventDetail,
   hotelDetail,
+  pricingRule,
   roomRate,
   roomType,
   type EventDetail,
@@ -24,6 +25,9 @@ import {
 import type { CustomQuestion } from '@/features/customer/schemas/checkout';
 import { SelectScreen } from '@/features/customer/screens/SelectScreen';
 
+// The native status bar, mounted under the 429 test's fake timers, leaves the next test hanging on
+// Node 22 (CI). Select's tests don't assert on it.
+jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
 jest.mock('@/features/customer/hooks/useListing', () => ({ useListing: jest.fn() }));
 jest.mock('@/features/customer/hooks/useProfile', () => ({ useProfile: jest.fn() }));
@@ -826,6 +830,35 @@ describe('browsing without an account', () => {
       await openAs('apartment');
       await pickDates('2026-10-23', '2026-10-26', 'Choose · 3 nights');
       await estimateIs('3 nights · about ₦187,000');
+    });
+
+    // The server prices apartments with weekly/monthly bundles or date rules (web pricing-core),
+    // so the estimate does too.
+    it('apartment: a week is priced at the weekly price', async () => {
+      jest.mocked(serviceCharge).mockResolvedValue(percent(10));
+      browsing({ ...APARTMENT, apartment: { ...APARTMENT.apartment, price_per_week: 300000 } });
+      await openAs('apartment');
+      await pickDates('2026-10-23', '2026-10-30', 'Choose · 7 nights');
+      await estimateIs('7 nights · about ₦330,000');
+    });
+
+    it('apartment: a night inside a date rule is priced by the rule', async () => {
+      jest.mocked(serviceCharge).mockResolvedValue(percent(10));
+      browsing({
+        ...APARTMENT,
+        rules: [
+          pricingRule.parse({
+            id: 'p1',
+            label: 'Festive',
+            start_date: '2026-10-24',
+            end_date: '2026-10-24',
+            price_per_night: 80000,
+          }),
+        ],
+      });
+      await openAs('apartment');
+      await pickDates('2026-10-23', '2026-10-26', 'Choose · 3 nights');
+      await estimateIs('3 nights · about ₦198,000');
     });
 
     it.each([

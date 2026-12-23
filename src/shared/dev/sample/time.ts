@@ -27,6 +27,12 @@ export function minutesFromNow(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
+/** Minutes since midnight today in Lagos. */
+export function minutesIntoLagosDay(): number {
+  const t = new Date(Date.now() + LAGOS_OFFSET_MS);
+  return t.getUTCHours() * 60 + t.getUTCMinutes();
+}
+
 /** A deterministic UUID for sample row `n` (version 4 layout, so validators accept it). */
 export function uid(n: number): string {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

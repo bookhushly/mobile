@@ -50,7 +50,7 @@ export function partyLabel(b: BookingRow): string | null {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <View style={{ gap: space.s1, paddingVertical: space.s3 }}>
+    <View style={{ gap: space.s2, paddingVertical: space.s3 }}>
       <Text variant="labelSm" tone="textMuted">
         {label}
       </Text>
@@ -72,7 +72,7 @@ export function BookingSummary({ booking: b, view, today, testID }: Props) {
   const blocker = view.blocker === null ? null : blockerText(view.blocker, today);
   const phone = b.guest_phone;
   return (
-    <Stack gap="s4" testID={testID}>
+    <Stack gap="s5" testID={testID}>
       <Stack gap="s3">
         <StatusPill tone={status.tone} label={status.label} />
         <Text variant="titleLg" accessibilityRole="header">
@@ -132,7 +132,7 @@ export function BookingSummary({ booking: b, view, today, testID }: Props) {
                 }}
               >
                 <Icon as={Phone} size="sm" tone="linkText" />
-                {/* Links are ink and underlined: the underline is what says it can be tapped. */}
+                {/* Links are violet 700 and underlined: the underline is what says it can be tapped. */}
                 <Text
                   variant="body"
                   tone="linkText"

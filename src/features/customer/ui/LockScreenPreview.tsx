@@ -12,8 +12,8 @@ const mark = require('../../../../assets/images/brand-mark-white.png') as number
 const PHONE_WIDTH = 280;
 const BEZEL = 8;
 const SCREEN_RADIUS = 40;
-const APP_ICON = 36;
-const APP_MARK = 22;
+const APP_ICON = 40;
+const APP_MARK = 24;
 // White glass over the photo: readable, with the picture still showing through at the edges.
 const GLASS = 0.92;
 
@@ -43,7 +43,7 @@ function Notification({ sample }: { sample: Sample }) {
   return (
     <View style={{ borderRadius: radius.r4, borderCurve: 'continuous', overflow: 'hidden' }}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: color.surface, opacity: GLASS }]} />
-      <View style={{ flexDirection: 'row', gap: space.s4, padding: space.s4 }}>
+      <View style={{ flexDirection: 'row', gap: space.s5, padding: space.s5 }}>
         <View
           style={{
             width: APP_ICON,
@@ -58,11 +58,22 @@ function Notification({ sample }: { sample: Sample }) {
           <Image source={mark} style={{ width: APP_MARK, height: APP_MARK }} contentFit="contain" />
         </View>
         <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text variant="labelSm" numberOfLines={1}>
+          {/* The time keeps its width and a gap; the title takes what is left and wraps (two lines
+              at most) rather than lose its words: about 160 pt is left beside the icon, and
+              "Check-in tomorrow" ran into "2h ago" (primer screenshot, 2026-12-23). */}
+          <View
+            testID={`notification-head-${sample.when}`}
+            style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s3 }}
+          >
+            <Text variant="labelSm" numberOfLines={2} style={{ flexShrink: 1 }}>
               {sample.title}
             </Text>
-            <Text variant="caption" tone="textSecondary">
+            <Text
+              variant="caption"
+              tone="textSecondary"
+              numberOfLines={1}
+              style={{ flexShrink: 0, marginLeft: 'auto' }}
+            >
               {sample.when}
             </Text>
           </View>
@@ -109,7 +120,7 @@ export function LockScreenPreview() {
         >
           <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim[1] }]} />
-          <View style={{ alignItems: 'center', paddingTop: space.s8, gap: space.s1 }}>
+          <View style={{ alignItems: 'center', paddingTop: space.s8, gap: space.s2 }}>
             <Text variant="labelSm" tone="onInverse">
               Saturday
             </Text>

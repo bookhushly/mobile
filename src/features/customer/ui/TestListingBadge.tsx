@@ -19,7 +19,7 @@ export function TestListingBadge({ style, testID }: Props) {
         {
           alignSelf: 'flex-start',
           paddingHorizontal: space.s3,
-          paddingVertical: space.s1,
+          paddingVertical: space.s2,
           borderRadius: radius.rFull,
           borderWidth: borderWidth.hairline,
           borderColor: color.textPrimary,

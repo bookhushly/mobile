@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { View, type ScrollView } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import {
   waitlistOffered,
@@ -55,6 +56,7 @@ import {
   EVENT_WAITLIST_ENABLED,
   ORGANISER_FOLLOW_ENABLED,
 } from '@/shared/config/features';
+import { space } from '@/shared/theme';
 import {
   Banner,
   ErrorState,
@@ -63,6 +65,7 @@ import {
   Screen,
   Sheet,
   SkeletonRows,
+  useDensity,
   useMotionTier,
 } from '@/shared/ui';
 
@@ -112,6 +115,13 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   useSavedNotices(saved);
   const note = useWebNote();
   const [open, setOpen] = useState<Open>(null);
+  // The event's ink hero is taller than a photo, so the floating header's white bar waits until
+  // the hero's foot has passed under the header (it faded in over the ink at a fixed 240,
+  // 2026-12-22 screenshots). Header height: the top inset, the round buttons, 8 above and below.
+  const [heroFoot, setHeroFoot] = useState<number | null>(null);
+  const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const { minTarget } = useDensity();
+  const headerHeight = insetTop + minTarget + space.s3 * 2;
   // The one-time sign-in note, shown on the first tap of the hand-off (U1).
   const [noteOpen, setNoteOpen] = useState(false);
   // A waitlist join found tickets on sale again (409): said once, above the booking that returns.
@@ -286,36 +296,50 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   };
 
   return (
-    <Screen scroll scrollRef={scroll} header={floating} footer={footer} overlayHeader>
+    <Screen
+      scroll
+      scrollRef={scroll}
+      header={floating}
+      footer={footer}
+      overlayHeader
+      {...(heroFoot !== null ? { overlayUntil: Math.max(0, heroFoot - headerHeight) } : {})}
+    >
       {'event_date' in data ? (
-        <EventHero
-          title={s.title}
-          when={eventDateLine(data)}
-          venue={data.location?.trim() || null}
-          images={s.images}
-          onOpenPhoto={openPhoto}
-          saved={saved.isSaved(kind, id)}
-          savedReady={saved.ready}
-          onToggleSaved={() => {
-            void saved.toggle({
-              listingId: id,
-              kind,
-              title: s.title,
-              image: s.images[0] ?? null,
-              location: s.area,
-            });
+        <View
+          onLayout={(e) => {
+            const { y, height } = e.nativeEvent.layout;
+            setHeroFoot(y + height);
           }}
-          onShare={() => {
-            shareListing(s.title, url);
-          }}
-          onDirections={
-            data.location?.trim()
-              ? () => {
-                  openMaps(data.location?.trim() ?? '');
-                }
-              : null
-          }
-        />
+        >
+          <EventHero
+            title={s.title}
+            when={eventDateLine(data)}
+            venue={data.location?.trim() || null}
+            images={s.images}
+            onOpenPhoto={openPhoto}
+            saved={saved.isSaved(kind, id)}
+            savedReady={saved.ready}
+            onToggleSaved={() => {
+              void saved.toggle({
+                listingId: id,
+                kind,
+                title: s.title,
+                image: s.images[0] ?? null,
+                location: s.area,
+              });
+            }}
+            onShare={() => {
+              shareListing(s.title, url);
+            }}
+            onDirections={
+              data.location?.trim()
+                ? () => {
+                    openMaps(data.location?.trim() ?? '');
+                  }
+                : null
+            }
+          />
+        </View>
       ) : (
         <>
           <Gallery

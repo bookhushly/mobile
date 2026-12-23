@@ -89,7 +89,7 @@ export function EventTickets({ lines, qty, total, threshold, closed, onQty }: Pr
               }}
               stepper={
                 soldOut || closed ? null : (
-                  <View style={{ alignItems: 'flex-end', gap: space.s1 }}>
+                  <View style={{ alignItems: 'flex-end', gap: space.s2 }}>
                     {low ? (
                       <Text variant="bodySm" tone="warningFg" tabular>
                         {`${String(l.remaining)} left`}

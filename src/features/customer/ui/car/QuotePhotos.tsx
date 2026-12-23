@@ -72,7 +72,7 @@ export function QuotePhotos({ photos, label, icon }: Props) {
             right: space.s3,
             bottom: space.s3,
             paddingHorizontal: space.s3,
-            paddingVertical: space.s1,
+            paddingVertical: space.s2,
             borderRadius: radius.rFull,
             backgroundColor: color.inverse,
           }}

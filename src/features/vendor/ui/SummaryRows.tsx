@@ -34,14 +34,14 @@ export function SummaryRows({ rows }: { rows: SummaryRow[] }) {
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
-            gap: space.s4,
+            gap: space.s5,
             paddingVertical: space.s5,
             borderTopWidth: i === 0 ? 0 : borderWidth.hairline,
             borderTopColor: color.border,
             opacity: pressed ? pressedOpacity : 1,
           })}
         >
-          <View style={{ flex: 1, minWidth: 0, gap: space.s1 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: space.s2 }}>
             <Text variant="label" numberOfLines={1}>
               {r.label}
             </Text>

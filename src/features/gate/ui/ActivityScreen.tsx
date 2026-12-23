@@ -182,7 +182,7 @@ function Row({ item }: { item: AttentionItem }) {
       numberOfLines={2}
       // Status once, under the name (the icon already leads): the title keeps the full width.
       note={
-        <View style={{ gap: space.s2, marginTop: space.s1 }}>
+        <View style={{ gap: space.s2, marginTop: space.s2 }}>
           <StatusPill tone={toneOf(item.state)} label={stateWord(item.state)} size="sm" />
           {note !== '' ? (
             <Text variant="bodySm" tone="textSecondary">
@@ -347,7 +347,7 @@ export function ActivityScreen({
     >
       <Card>
         <View style={{ gap: space.s3 }}>
-          <View style={{ gap: space.s1 }}>
+          <View style={{ gap: space.s2 }}>
             <Text variant="bodyStrong">Offline list</Text>
             <Text variant="bodySm" tone="textSecondary">
               {list === null

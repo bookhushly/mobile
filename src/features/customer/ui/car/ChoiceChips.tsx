@@ -15,7 +15,7 @@ type Props<T extends string> = {
 };
 
 // Abstract choices stay chips (owner, 2026-11-23); they wrap so every option is in view. Chosen is
-// solid ink with white text, as FilterChips: violet stays for the one action on the screen.
+// the violet wash with a violet 700 outline, as FilterChips (the app's one selected look).
 export function ChoiceChips<T extends string>({
   label,
   value,
@@ -46,14 +46,14 @@ export function ChoiceChips<T extends string>({
             style={{
               minHeight: d.minTarget,
               justifyContent: 'center',
-              paddingHorizontal: space.s5,
+              paddingHorizontal: space.s5 - (checked ? borderWidth.thick - borderWidth.hairline : 0),
               borderRadius: radius.rFull,
-              backgroundColor: checked ? color.textPrimary : color.surface,
-              borderWidth: borderWidth.hairline,
-              borderColor: checked ? color.textPrimary : color.borderStrong,
+              backgroundColor: checked ? color.selectedWash : color.surface,
+              borderWidth: checked ? borderWidth.thick : borderWidth.hairline,
+              borderColor: checked ? color.selectedText : color.borderStrong,
             }}
           >
-            <Text variant="label" tone={checked ? 'onInverse' : 'textPrimary'} maxScale={1.3}>
+            <Text variant="label" maxScale={1.3}>
               {o.label}
             </Text>
           </Pressable>

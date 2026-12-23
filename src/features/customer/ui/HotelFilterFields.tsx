@@ -55,7 +55,7 @@ function AmenityPill({ a, on, onChange }: { a: HotelAmenity; on: boolean; onChan
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.s3,
-        paddingHorizontal: space.s5,
+        paddingHorizontal: space.s5 - (on ? borderWidth.thick - borderWidth.hairline : 0),
         borderRadius: radius.rFull,
         borderWidth: on ? borderWidth.thick : borderWidth.hairline,
         borderColor: on ? color.actionPressed : color.borderStrong,

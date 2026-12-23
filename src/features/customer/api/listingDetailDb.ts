@@ -57,7 +57,12 @@ export function createListingDetailDb(client: SupabaseLike): ListingDetailDb {
     // (hidden while the vendor is suspended).
     async hotel(id) {
       const [h, t, r] = await Promise.all([
-        read(client.from('hotels').select(HOTEL_COLUMNS).eq('id', id).maybeSingle(), maybeHotel),
+        // The view, not the table: it adds min_room_price, the list's "from" price, so the page
+        // and the cards agree. Its WHERE mirrors the hotels SELECT policy (web 20261210150000).
+        read(
+          client.from('hotels_with_pricing').select(HOTEL_COLUMNS).eq('id', id).maybeSingle(),
+          maybeHotel,
+        ),
         read(
           client
             .from('hotel_room_types')

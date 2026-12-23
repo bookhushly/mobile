@@ -74,8 +74,8 @@ export function NotificationRow({ item: n, when, onPress, onLongPress }: Props) 
           minHeight: d.rowMin,
           flexDirection: 'row',
           alignItems: 'flex-start',
-          gap: space.s4,
-          paddingVertical: space.s4,
+          gap: space.s5,
+          paddingVertical: space.s5,
           backgroundColor: pressed ? color.wash : 'transparent',
         })}
       >
@@ -86,7 +86,7 @@ export function NotificationRow({ item: n, when, onPress, onLongPress }: Props) 
         </View>
         {/* Read rows keep full-contrast text on purpose: Mobbin §5 mutes them, but the contrast
           rules forbid muted text, so read vs unread is the title weight, the icon tint and the dot. */}
-        <View style={{ flex: 1, gap: space.s1 }}>
+        <View style={{ flex: 1, gap: space.s2 }}>
           <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={2}>
             {n.title}
           </Text>

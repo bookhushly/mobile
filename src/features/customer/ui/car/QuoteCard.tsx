@@ -103,7 +103,7 @@ export function QuoteCard({
           <Text variant="bodySm" tone="textSecondary" numberOfLines={2}>
             {facts ?? quoteFacts(o, vehicleWord, showSeats)}
           </Text>
-          <View style={{ gap: space.s1 }}>
+          <View style={{ gap: space.s2 }}>
             <Text variant="bodyStrong" tabular>
               {total}
             </Text>

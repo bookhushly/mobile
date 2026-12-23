@@ -93,10 +93,10 @@ export function NearMatches(p: Props) {
   return (
     <View style={{ gap: space.s5 }} testID="near-matches">
       {p.mode === 'none' ? (
-        <View style={{ gap: space.s4 }}>
+        <View style={{ gap: space.s5 }}>
           <View
             style={{
-              gap: space.s1,
+              gap: space.s2,
               padding: space.s5,
               borderRadius: radius.r4,
               backgroundColor: color.canvas,
@@ -125,7 +125,7 @@ export function NearMatches(p: Props) {
                     style={{
                       minHeight: d.minTarget,
                       justifyContent: 'center',
-                      paddingHorizontal: space.s4,
+                      paddingHorizontal: space.s5,
                       borderRadius: radius.rFull,
                       borderWidth: borderWidth.hairline,
                       borderColor: color.borderStrong,

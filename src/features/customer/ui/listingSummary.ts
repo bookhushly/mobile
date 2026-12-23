@@ -11,12 +11,7 @@ import {
   type ListingKind,
 } from '@/features/customer/domain/discover';
 import { placeLine, type CardPrice } from '@/features/customer/domain/listingCard';
-import {
-  eventDay,
-  handoff,
-  hotelFromPrice,
-  httpsImages,
-} from '@/features/customer/domain/listingDetail';
+import { eventDay, handoff, httpsImages } from '@/features/customer/domain/listingDetail';
 import { plainText } from '@/features/customer/domain/plainText';
 import type { EventDetail } from '@/features/customer/schemas/listings';
 
@@ -63,7 +58,8 @@ export function listingSummary(data: AnyListing, nowMs: number): ListingSummary 
       mapQuery: joinAddress([h.address, h.city, h.state]),
       images: httpsImages(h.image_urls),
       rating: rated(h.avg_rating, h.review_count),
-      price: hotelPriceLabel(hotelFromPrice(data.roomTypes, data.rates)),
+      // The cards' figure (lowest bookable room), never a sold-out room type's price (D5).
+      price: hotelPriceLabel(h.min_room_price),
       when: null,
       stock: null,
       action: handoff('hotel', null),

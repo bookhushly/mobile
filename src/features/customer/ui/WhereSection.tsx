@@ -7,7 +7,7 @@ import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { IconRow } from '@/features/customer/ui/IconRow';
 import { openMaps } from '@/features/customer/ui/links';
 import { color, pressedOpacity, radius, space } from '@/shared/theme';
-import { Text } from '@/shared/ui';
+import { Text, TextLink } from '@/shared/ui';
 
 /** About a neighbourhood across: close enough to place the listing, wide enough to orient. */
 const SPAN = 0.012;
@@ -37,7 +37,7 @@ export function WhereSection({ place, query }: Props) {
   let body;
   if (point !== null) {
     body = (
-      <View style={{ gap: space.s4 }}>
+      <View style={{ gap: space.s5 }}>
         <View
           style={{
             aspectRatio: MAP_RATIO,
@@ -78,11 +78,16 @@ export function WhereSection({ place, query }: Props) {
             })}
           />
         </View>
-        <View style={{ gap: space.s1 }}>
+        <View style={{ gap: space.s2 }}>
           <Text variant="bodyStrong">{place}</Text>
           <Text variant="bodySm" tone="textSecondary">
             {query}
           </Text>
+          {/* Apple's map tells JS nothing when its tiles fail, so a map that draws only its grey
+            grid never stands alone: the address above and this link still work. */}
+          <View style={{ alignSelf: 'flex-start' }}>
+            <TextLink label="Open in Maps" size="sm" inline onPress={open} />
+          </View>
         </View>
       </View>
     );

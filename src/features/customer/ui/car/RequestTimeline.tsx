@@ -9,7 +9,7 @@ type Item = { title: string; line?: string | null; mark: StepMark };
 type Props = { items: readonly Item[]; testID?: string };
 
 const DOT = 24;
-const RAIL = 2;
+const RAIL = borderWidth.thick;
 
 const SPOKEN: Record<StepMark, string> = { done: 'done', current: 'now', later: 'next' };
 
@@ -24,7 +24,7 @@ export function RequestTimeline({ items, testID }: Props) {
         return (
           <View
             key={it.title}
-            style={{ flexDirection: 'row', gap: space.s4 }}
+            style={{ flexDirection: 'row', gap: space.s5 }}
             accessible
             accessibilityLabel={[it.title, it.line, SPOKEN[it.mark]].filter(Boolean).join(', ')}
           >
@@ -54,7 +54,7 @@ export function RequestTimeline({ items, testID }: Props) {
                 />
               )}
             </View>
-            <View style={{ flex: 1, gap: space.s1, paddingBottom: last ? 0 : space.s6 }}>
+            <View style={{ flex: 1, gap: space.s2, paddingBottom: last ? 0 : space.s7 }}>
               <Text
                 variant={it.mark === 'current' ? 'bodyStrong' : 'body'}
                 tone={it.mark === 'later' ? 'textSecondary' : 'textPrimary'}
