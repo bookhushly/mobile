@@ -55,6 +55,9 @@ function notice<T>(
 const danger = (message: string): Notice => ({ tone: 'danger', message });
 const warning = (message: string): Notice => ({ tone: 'warning', message });
 
+/** The server's ticket-sharing switch is off: the ticket and any send are unchanged. */
+export const SHARING_OFF = 'Ticket sharing is turned off for now. Your ticket stays with you.';
+
 export const HAS_SHARED_TICKETS =
   'Some tickets on this booking belong to friends now, so it can’t be changed.';
 
@@ -193,6 +196,7 @@ export function shareNotice<T>(o: Failed<T>): Notice {
         return danger('That’s your own email. Enter the email of who you’re sending to.');
       }
       if (r === 'sharingClosed') return warning(SHARING_CLOSED);
+      if (r === 'sharingOff') return warning(SHARING_OFF);
       if (r === 'alreadyUsed')
         return danger('This ticket has already been used, so it can’t be sent.');
       if (r === 'pendingExists') {
@@ -219,6 +223,7 @@ export function cancelShareNotice<T>(o: Failed<T>): Notice {
       if (r === 'notPending') return warning('This send was already answered.');
       if (r === 'forbidden') return danger('This ticket isn’t on your account.');
       if (r === 'notFound') return warning('This send is no longer waiting to be accepted.');
+      if (r === 'sharingOff') return warning(SHARING_OFF);
       if (r === 'sharingClosed') return warning(SHARING_CLOSED);
       return danger('This send can’t be cancelled right now.');
     },

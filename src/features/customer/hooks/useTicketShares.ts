@@ -10,6 +10,7 @@ import {
 } from '@/features/customer/api/ticketSharesApi';
 import {
   cancelShareOutcome,
+  notFoundOrSharingOff,
   respondOutcome,
   shareOutcome,
   type ActionOutcome,
@@ -140,15 +141,26 @@ export function useShareTicket(
             // Nothing pending, and the answer can no longer land: it wasn't sent.
             o = { kind: 'notDone' };
           }
+        } else if (r.error.kind === 'notFound') {
+          // The switch went off: the answer stays unsure, but the section hides.
+          void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
         }
+      }
+      // 404 is also what the switch being off answers: the list tells them apart.
+      if (o.kind === 'refused' && o.reason === 'notFound') {
+        o = { kind: 'refused', reason: notFoundOrSharingOff(await listShares(api, 'outgoing')) };
       }
       if (o.kind !== 'uncertain') unsettled.clear(userId, KIND, ticketId);
       // Only a send still waiting is "Waiting for": an ended one patches nothing, just re-reads.
       if (o.kind === 'done') {
         followShare(qc, userId, ticketId, o.value.ended === undefined ? o.value.toEmail : null);
       }
-      // The switch went off, or a pending send exists already: the list is stale either way.
-      if (o.kind === 'refused' && (o.reason === 'pendingExists' || o.reason === 'tooManyPending')) {
+      // The switch went off, or a pending send exists already: the list is stale either way (a
+      // re-read 404 hides the section through useSharingAvailable).
+      if (
+        o.kind === 'refused' &&
+        (o.reason === 'pendingExists' || o.reason === 'tooManyPending' || o.reason === 'sharingOff')
+      ) {
         void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
       }
       return o;
@@ -212,6 +224,10 @@ export function useCancelShare(
   const settle = useCallback(
     async (first: ActionOutcome<true>): Promise<ActionResult<true>> => {
       let o: ActionResult<true> = first;
+      // 404 is also what the switch being off answers: the list tells them apart.
+      if (o.kind === 'refused' && o.reason === 'notFound') {
+        o = { kind: 'refused', reason: notFoundOrSharingOff(await listShares(api, 'outgoing')) };
+      }
       const lost = o.kind === 'uncertain';
       // `not_pending` may be my own earlier cancel that landed: the list decides.
       const answered = o.kind === 'refused' && o.reason === 'notPending';
@@ -234,6 +250,9 @@ export function useCancelShare(
             // Accepted or declined meanwhile.
             o = { kind: 'refused', reason: 'notPending' };
           }
+        } else if (r.error.kind === 'notFound') {
+          // The switch went off: the answer stays unsure, but the section hides.
+          void qc.invalidateQueries({ queryKey: customerKeys.shares(userId, 'outgoing') });
         }
       }
       if (o.kind !== 'uncertain') unsettled.clear(userId, KIND, latchId);

@@ -44,8 +44,8 @@ export function cancelShare(
 }
 
 /**
- * GET (`public` tier, per IP: web's proxy lists `/api/tickets/shares` there, though its doc says
- * `user`). While the server's sharing switch is off this answers 404, which comes back
+ * GET (`user` tier, per signed-in user: web lib/rate-limit/tiers.js). While the server's sharing
+ * switch is off this answers 404, which comes back
  * as `{ kind: 'notFound' }`: the caller hides the feature on it.
  */
 export function listShares(

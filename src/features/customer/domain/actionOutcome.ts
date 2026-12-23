@@ -27,7 +27,9 @@ export type Refusal =
   | 'gone'
   | 'senderChanged'
   | 'notPending'
-  | 'hasSharedTickets';
+  | 'hasSharedTickets'
+  /** The server's ticket-sharing switch is off (told apart from `notFound` by a re-read). */
+  | 'sharingOff';
 
 export type ActionOutcome<T> =
   | { kind: 'done'; value: T }
@@ -166,6 +168,16 @@ export function respondOutcome<T>(r: Result<T, ApiError>): ActionOutcome<T> {
     return { kind: 'refused', reason: 'gone' };
   }
   return o;
+}
+
+/**
+ * A share write (`POST`/`DELETE /api/tickets/{id}/share`) answers 404 `not_found` both when the
+ * ticket isn't the caller's and when the server's sharing switch is off. My outgoing list
+ * (`GET /api/tickets/shares`) answers 404 only for the switch, so the hook re-reads it and passes
+ * the result here. Anything but a 404 there (a list, a failure) keeps `notFound`.
+ */
+export function notFoundOrSharingOff(list: Result<unknown, ApiError>): 'sharingOff' | 'notFound' {
+  return !list.ok && list.error.kind === 'notFound' ? 'sharingOff' : 'notFound';
 }
 
 /** `DELETE /api/tickets/{id}/share`: `not_pending` means it was already answered. */
