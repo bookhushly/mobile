@@ -19,7 +19,7 @@ describe('checkoutApi', () => {
     expect(calls[0]?.path).toBe('/api/payment/initialize');
     const body = calls[0]?.opts.body as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(
-      ['currency', 'email', 'provider', 'requestId', 'requestType'].sort(),
+      ['currency', 'email', 'provider', 'requestId', 'requestType', 'return_to'].sort(),
     );
     expect(body).toEqual({
       requestId: 'b1',
@@ -27,6 +27,8 @@ describe('checkoutApi', () => {
       provider: 'paystack',
       currency: 'NGN',
       email: 'a@b.co',
+      // Without it web sends the payer to its own confirmation page, which has no session.
+      return_to: 'app',
     });
   });
 

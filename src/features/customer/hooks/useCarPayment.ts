@@ -22,8 +22,8 @@ import {
   providerStillProcessing,
   startErrorWords,
 } from '@/features/customer/domain/checkout/paymentStatus';
+import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { CAR_KIND, type RfqKind, type RfqRow } from '@/features/customer/hooks/rfqKinds';
-import { BROWSER_OPTIONS } from '@/features/customer/hooks/usePayment';
 import { carPayStore } from '@/features/customer/offline/carPayStore';
 import { api, clock } from '@/shared/api/instance';
 
@@ -164,7 +164,7 @@ export function useRfqPayment<R extends RfqRow, B>(
           resolve();
         });
       }
-      WebBrowser.openBrowserAsync(url, BROWSER_OPTIONS)
+      openCheckout(url)
         .then((res) => {
           if (Platform.OS !== 'android' && res.type !== WebBrowser.WebBrowserResultType.OPENED)
             resolve();

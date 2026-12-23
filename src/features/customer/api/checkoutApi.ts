@@ -112,6 +112,9 @@ export function initializePayment(
       requestType: kind,
       provider: 'paystack',
       currency: 'NGN',
+      // The provider returns the payer to the app, not to web's confirmation page (which needs a
+      // web session and says "Order Not Found" without one).
+      return_to: 'app',
       ...(email !== undefined ? { email } : {}),
     },
     schema: initialized,
