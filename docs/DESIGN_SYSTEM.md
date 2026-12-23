@@ -16,7 +16,7 @@ Read from `../web/tailwind.config.js`, `app/globals.css`, `app/layout.js`.
 | Muted text                  | `#6B6987` (5.26:1 on white)                                                                                       |
 | Radius base                 | 12 px (sm 8, md 10, lg 12, 3xl 16)                                                                                |
 | Type scale (px/line-height) | 12/16, 14/20, 16/24, 18/28, 20/28, 24/32, 32/40, 40/48, 48/56, 64/68, 80/84 (display sizes use negative tracking) |
-| Fonts                       | Hanken Grotesk (static 400, 500, 600), for UI and headlines. The web stays on Radio-Canada and Source Serif 4.   |
+| Fonts                       | Hanken Grotesk (static 400, 500, 600) for everything; Nunito 700 for warm headings only (§3). |
 | Shadows                     | one quiet system: soft / medium / hard                                                                            |
 | Skeleton                    | shimmer 1.5 s, shown only after 150 ms, none under reduced motion                                                 |
 
@@ -56,7 +56,13 @@ Density is a token set (`density.ts`), not a multiplier.
 
 **2026-12-22, major-second scale (owner):** body is **18** and every size is 18 × 1.125ⁿ rounded to whole points: 14 · 16 · **18** · 20 · 23 · 26 · 29 · 32 · 36 · 41 · 46 · 52 · 58 · 66. (Started at 16 the same day; the owner found it tiny. Hanken's x-height is 0.493 against SF's 0.508, so 18 Hanken reads like about 17 SF, the 2026-12-03 size.) Every line height is a multiple of 4 (the 8 pt grid's half-step): about 1.33–1.5× for reading text, about 1.25× for headings, about 1.1–1.2× for display sizes. Display tracking is −2 %; small text +0.2. Gate result and counter sizes are fixed and sit outside the reading scale. `src/shared/theme/type.ts` is the source of truth.
 
-Nothing below 14. Sentence case, no uppercase eyebrows. Weights **400 / 500 / 600**; skip 300.
+Nothing below 14. Sentence case, no uppercase eyebrows. Weights **400 / 500 / 600**; skip 300. Body text is never below 16.
+
+**Two typefaces, never a third (owner, 2026-12-23).** Warmth comes from Nunito's curves, trust from Hanken's straighter, steadier forms: use warmth to welcome, and steadiness wherever money or safety is involved.
+
+- **Nunito 700, headings only** (`warmTitle`, `warmTitleLg`, `warmDisplay`): Welcome, Explore (rail titles, category tiles, promo cards) and the name of a stay or event on its page. `src/shared/theme/__tests__/warmType.test.ts` holds the list of files allowed to use it.
+- **Hanken Grotesk everywhere else:** body, forms, prices, dates, buttons, navigation, labels, errors, and every heading on payment, security, logistics, car rental, account and staff screens.
+- **Never** Nunito on a price, in checkout, on a security screen or in body text. No serif, script or decorative fonts.
 
 | Token        | Size/LH | Step | Weight | Tracking | Use                                        |
 | ------------ | ------- | ---- | ------ | -------- | ------------------------------------------ |
@@ -75,7 +81,9 @@ Nothing below 14. Sentence case, no uppercase eyebrows. Weights **400 / 500 / 60
 | `title`      | 23/28   | +2   | 600    | −0.23    | section titles                             |
 | `titleLg`    | 26/32   | +3   | 600    | −0.26    |                                            |
 | `displaySm`  | 29/36   | +4   | 500    | −0.58    | tab large titles, form headlines           |
-| `displayMd`  | 29/36   | +4   | 500    | −0.58    | Welcome headline                           |
+| `warmTitle`  | 23/28   | +2   | 700    | −0.23    | Nunito: Explore section titles, half tiles |
+| `warmTitleLg` | 26/32  | +3   | 700    | −0.26    | Nunito: stay and event names, wide tiles   |
+| `warmDisplay` | 29/36  | +4   | 700    | −0.58    | Nunito: Welcome headline, promo cards      |
 | `display`    | 36/44   | +6   | 600    | −0.72    | review score                               |
 | `displayLg`  | 41/48   | +7   | 600    | −0.82    |                                            |
 | `hero`       | 66/72   | +11  | 600    | −1.32    | onboarding only                            |
@@ -84,12 +92,12 @@ Nothing below 14. Sentence case, no uppercase eyebrows. Weights **400 / 500 / 60
 | `numLg`      | 46/52   | gate | 600    | −0.92    | door counter                               |
 | `numXl`      | 66/72   | gate | 600    | −1.32    | timers                                     |
 
-- **Fonts [V]:** static files only (no variable), from `@expo-google-fonts/hanken-grotesk`. One **family name per weight** (`HankenGrotesk_600SemiBold`); **never use `fontWeight`** with custom fonts [U for SDK 57]. Load via the `expo-font` **config plugin** (embedded at build, no first-frame fallback flash), so a font change needs a new native build, not an OTA update.
-- **Glyph gap [V]:** Hanken Grotesk **has no ₦ and no ṣ/Ṣ**; phones draw those in the system font. It has ẹ ọ ị ụ, Ẹ Ọ and the combining marks. The owner chose it deliberately on 2026-11-02: the look against the sites Nigerian customers use comes first, and glyph coverage no longer decides the font. Check ₦ beside digits on a device. See D7.
+- **Fonts [V]:** static files only (no variable), from `@expo-google-fonts/hanken-grotesk` and `@expo-google-fonts/nunito`. One **family name per weight** (`HankenGrotesk_600SemiBold`); **never use `fontWeight`** with custom fonts [U for SDK 57]. Load via the `expo-font` **config plugin** (embedded at build, no first-frame fallback flash), so a font change needs a new native build, not an OTA update.
+- **₦, ṣ and Ṣ [V]:** upstream Hanken Grotesk (3.013) has none of the three, so **our bundled files are modified copies** with them added (owner, 2026-12-23; the OFL allows it). Never replace `assets/fonts/HankenGrotesk_*.ttf` with upstream files: run `scripts/fonts/add_naira_glyphs.py` on them first. `src/shared/theme/__tests__/fontGlyphs.test.ts` fails if a bundled font lacks ₦ or a Yoruba letter. Nunito 700 has them all. A missing glyph is flagged, never left to a silent fallback.
 - **Tabular numerals [V]:** Hanken Grotesk has no `tnum` feature, but its digits are all 560 units wide at 400, 500 and 600, so money, counts and timers don't jitter. The `tabular` prop stays harmless.
 - **Onboarding spacing:** 24 pt side margins (`layout.formGutter`), 40 pt between groups on form sheets, 16 pt between fields, 8 pt headline to subline.
 - **Onboarding type rule:** read 400, tap 600, nothing else. Headlines `displaySm` 29/500; reading text 400 (`lead` 20 on Welcome, `body` 18 on forms); buttons and standalone links 18; fine print `bodySm` 16 with 16/600 links.
-- **No serif in the app.** Headlines are Hanken Grotesk 600 at about −2% letter spacing.
+- **No serif in the app.** Hanken headlines are 600 at about −2% letter spacing.
 - **Dynamic Type:** keep `allowFontScaling` on; `maxFontSizeMultiplier`: body/labels 1.6, titles 1.3, display/numXl 1.0–1.15, gate result screens 1.0 (fixed huge layout). Never cap form labels/inputs below 1.3. Test iOS Accessibility 3 / Android 200 %.
 - Money via one `Money` component (₦ + tabular, integer kobo/naira, `Intl en-NG`).
 
@@ -301,7 +309,7 @@ Mobbin had nothing usable for scanner refused/already-used overlays, receptionis
 | D4  | Body 16 (web parity) vs 17 (iOS)                                                | **Superseded 2026-12-22: 18** (the major-second base)                                                                                                                                 |
 | D5  | Darker semantic stops than web; file web fix                                    | **Yes**                                                                                                                                |
 | D6  | One cross-platform icon set vs SF Symbols on iOS                                | **One set (lucide)**                                                                                                                   |
-| D7  | Missing ₦ and ṣ/Ṣ in Hanken Grotesk: system fallback vs another font            | **Accept fallback** (owner, 2026-11-02; ₦ to be checked on a device)                                                                   |
+| D7  | Missing ₦ and ṣ/Ṣ in Hanken Grotesk: system fallback vs another font            | **Add the three glyphs to our copy of Hanken** (owner, 2026-12-23; was: accept fallback, 2026-11-02) |
 | D8  | Source Serif limited to ≥32 px display                                          | **Superseded**: no serif in the app (owner, 2026-11-02)                                                                                |
 | D9  | Gate full-screen solid fills break 60/30/10                                     | **Yes**                                                                                                                                |
 | D10 | Tablet two-pane receptionist in v1                                              | **Yes — in v1** (read from the owner's "Yes" on this row; the earlier recommendation was to defer. Confirm if that was not the intent) |

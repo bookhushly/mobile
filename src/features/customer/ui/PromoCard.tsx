@@ -55,7 +55,7 @@ export function PromoCard({ title, body, action, onPress, icon, tone, testID }: 
           <Icon as={icon} size="xxl" color={c.deep} strokeWidth={1.5} />
         </View>
         <View style={{ maxWidth: '72%', gap: space.s3 }}>
-          <Text variant="displaySm" tone={ink}>
+          <Text variant="warmDisplay" tone={ink}>
             {title}
           </Text>
           <Text variant="bodySm" tone={ink}>

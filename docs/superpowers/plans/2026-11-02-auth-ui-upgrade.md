@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Hanken Grotesk everywhere: headlines weight 600 at about -2% spacing, form field labels 500, buttons and links 600, body and inputs 400.
-- Web stays on Radio Canada; never edit `../web`. Reading `web/public/logo-wordmark.png` to copy it is fine.
+- Web stays on the previous sans; never edit `../web`. Reading `web/public/logo-wordmark.png` to copy it is fine.
 - No auth behaviour changes except the two new back buttons: validation, error copy, retry and cooldown rules, existing navigation targets and session handling stay.
 - Tokens only (no raw hex in `src/` outside theme files), never `fontWeight`, animate only `transform` and `opacity`, durations from `motion` tokens, every animation reads `useMotionTier()`.
 - Keep `CodeScreen`'s `autoFocus`. Keep every existing `maxScale`; add no new caps.
@@ -37,7 +37,7 @@
 
 **Files:**
 - Create: `assets/fonts/HankenGrotesk_400Regular.ttf`, `_500Medium.ttf`, `_600SemiBold.ttf`
-- Delete: `assets/fonts/RadioCanada_*.ttf`, `assets/fonts/SourceSerif4_*.ttf`
+- Delete: `assets/fonts/PreviousSans_*.ttf`, `assets/fonts/SourceSerif4_*.ttf`
 - Modify: `package.json`, `app.json:47-56`, `src/shared/theme/fonts.ts`, `src/shared/theme/type.ts`, `src/shared/ui/Input.tsx:45`, `src/shared/ui/CodeField.tsx:35`, `src/shared/ui/PinField.tsx:25`
 - Test: `src/shared/theme/__tests__/fonts.test.ts`, `src/features/customer/screens/__tests__/CheckInCodeScreen.test.tsx:58`
 
@@ -70,13 +70,13 @@ Change `CheckInCodeScreen.test.tsx:58` to expect `HankenGrotesk-SemiBold`.
 
 - [ ] **Step 3: Run them to confirm they fail.** Run: `npx jest src/shared/theme/__tests__/fonts.test.ts`. Expected: FAIL on the family name.
 
-- [ ] **Step 4: Swap the font files.** `npx expo install @expo-google-fonts/hanken-grotesk`; copy the three weights from `node_modules/@expo-google-fonts/hanken-grotesk/{400Regular,500Medium,600SemiBold}/` to `assets/fonts/`; list them in the `expo-font` plugin in `app.json` in place of the five old files; `npm uninstall @expo-google-fonts/radio-canada @expo-google-fonts/source-serif-4` after confirming nothing in `src/` imports them.
+- [ ] **Step 4: Swap the font files.** `npx expo install @expo-google-fonts/hanken-grotesk`; copy the three weights from `node_modules/@expo-google-fonts/hanken-grotesk/{400Regular,500Medium,600SemiBold}/` to `assets/fonts/`; list them in the `expo-font` plugin in `app.json` in place of the five old files; `npm uninstall @expo-google-fonts/previous-sans @expo-google-fonts/source-serif-4` after confirming nothing in `src/` imports them.
 
 - [ ] **Step 5: Update the theme.** In `fonts.ts`, Android names are `HankenGrotesk_400Regular`, `_500Medium`, `_600SemiBold` and iOS names are `HankenGrotesk-Regular`, `-Medium`, `-SemiBold`; remove `serif`. In `type.ts`: `FontKind = 'sans'`; `displaySm` becomes 32/36 at -0.64 (tighter line height, matching the approved mockup); `display` -0.8; `displayLg` -0.96; `hero` -1.28; all four `font: 'sans'`, `weight: 600`, other values unchanged. Add `fieldLabel: { font: 'sans', weight: 500, size: 14, lineHeight: 20, letterSpacing: 0, maxScale: 1.6 }`. Reword the serif comment on `outcome`. Point the labels in `Input`, `CodeField` and `PinField` at `fieldLabel`.
 
 - [ ] **Step 6: Verify.** Run: `npx tsc --noEmit && npx jest`. Expected: pass, with any other failing font-name assertions updated.
 
-- [ ] **Step 7: Commit.** `git add` the paths above; message `feat(theme): replace Radio Canada and Source Serif with Hanken Grotesk`.
+- [ ] **Step 7: Commit.** `git add` the paths above; message `feat(theme): replace the previous sans and Source Serif with Hanken Grotesk`.
 
 ### Task 2: The photo behind the auth stack
 

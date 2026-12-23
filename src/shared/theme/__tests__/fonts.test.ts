@@ -11,12 +11,17 @@ describe('fontFamily', () => {
     expect(fontFamily('sans', 500)).toBe('HankenGrotesk-Medium');
     expect(fontFamily('sans', 600)).toBe('HankenGrotesk-SemiBold');
   });
-  it('onboarding headlines are 500 at -2%; size carries the hierarchy (major second, 2026-12-22)', () => {
-    for (const name of ['displaySm', 'displayMd'] as const) {
-      const v = typeVariants[name];
-      expect(v.weight).toBe(500);
-      expect(v.letterSpacing).toBeCloseTo(v.size * -0.02);
+  it('warm headings are Nunito 700, the only Nunito file bundled', () => {
+    expect(fontFamily('warm', 700)).toBe('Nunito-Bold');
+    for (const name of ['warmTitle', 'warmTitleLg', 'warmDisplay'] as const) {
+      expect(typeVariants[name].font).toBe('warm');
+      expect(typeVariants[name].weight).toBe(700);
     }
+  });
+  it('onboarding headlines are 500 at -2%; size carries the hierarchy (major second, 2026-12-22)', () => {
+    const v = typeVariants.displaySm;
+    expect(v.weight).toBe(500);
+    expect(v.letterSpacing).toBeCloseTo(v.size * -0.02);
     expect(typeVariants.displaySm.size).toBe(29);
     // Hanken 600 is the stroke weight of Nike's medium; 500 reads thin (measured 2026-11-14).
     expect(typeVariants.button.weight).toBe(600);

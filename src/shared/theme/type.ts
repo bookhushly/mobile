@@ -1,8 +1,9 @@
-export type FontKind = 'sans';
+// `sans` is Hanken Grotesk, for everything. `warm` is Nunito 700, for the `warm…` headings only.
+export type FontKind = 'sans' | 'warm';
 
 export type VariantSpec = {
   font: FontKind;
-  weight: 400 | 500 | 600;
+  weight: 400 | 500 | 600 | 700;
   size: number;
   lineHeight: number;
   letterSpacing: number;
@@ -101,14 +102,6 @@ export const typeVariants = {
     letterSpacing: -0.58,
     maxScale: 1.15,
   },
-  displayMd: {
-    font: 'sans',
-    weight: 500,
-    size: 29,
-    lineHeight: 36,
-    letterSpacing: -0.58,
-    maxScale: 1.15,
-  },
   display: {
     font: 'sans',
     weight: 600,
@@ -127,6 +120,33 @@ export const typeVariants = {
   },
   // Onboarding only.
   hero: { font: 'sans', weight: 600, size: 66, lineHeight: 72, letterSpacing: -1.32, maxScale: 1 },
+  // Warm headings (owner's typography rule, 2026-12-23): Nunito on the welcome, home, explore and
+  // marketing screens for stays and events. Never on prices, payment, forms, account, security,
+  // logistics or car rental; `warmType.test.ts` holds the list of files that may use them.
+  warmTitle: {
+    font: 'warm',
+    weight: 700,
+    size: 23,
+    lineHeight: 28,
+    letterSpacing: -0.23,
+    maxScale: 1.3,
+  },
+  warmTitleLg: {
+    font: 'warm',
+    weight: 700,
+    size: 26,
+    lineHeight: 32,
+    letterSpacing: -0.26,
+    maxScale: 1.3,
+  },
+  warmDisplay: {
+    font: 'warm',
+    weight: 700,
+    size: 29,
+    lineHeight: 36,
+    letterSpacing: -0.58,
+    maxScale: 1.15,
+  },
   // Gate result titles: fixed size.
   outcome: {
     font: 'sans',

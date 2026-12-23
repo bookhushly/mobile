@@ -93,7 +93,7 @@ export function CategoryTiles<T extends string>({ tiles, onPress, testID }: Prop
         >
           <View style={{ flex: 1 }}>
             <Text
-              variant={wide ? 'titleLg' : 'title'}
+              variant={wide ? 'warmTitleLg' : 'warmTitle'}
               tone="onInverse"
               numberOfLines={2}
               maxScale={1.2}

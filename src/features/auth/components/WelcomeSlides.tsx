@@ -67,7 +67,7 @@ export function WelcomeSlides() {
               importantForAccessibility={current ? 'auto' : 'no-hide-descendants'}
             >
               <Text
-                variant="displayMd"
+                variant="warmDisplay"
                 tone="onInverse"
                 accessibilityRole={current ? 'header' : undefined}
               >

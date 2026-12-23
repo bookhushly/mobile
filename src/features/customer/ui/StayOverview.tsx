@@ -91,7 +91,7 @@ export function StayOverview({
             {kindWord}
           </Text>
         ) : null}
-        <Text variant="titleLg" accessibilityRole="header" testID="listing-title">
+        <Text variant="warmTitleLg" accessibilityRole="header" testID="listing-title">
           {title}
         </Text>
       </View>
