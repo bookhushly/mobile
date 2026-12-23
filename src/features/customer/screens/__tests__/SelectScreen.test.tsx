@@ -25,6 +25,9 @@ import {
 import type { CustomQuestion } from '@/features/customer/schemas/checkout';
 import { SelectScreen } from '@/features/customer/screens/SelectScreen';
 
+// The native status bar, mounted under the 429 test's fake timers, leaves the next test hanging on
+// Node 22 (CI). Select's tests don't assert on it.
+jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
 jest.mock('@/features/customer/hooks/useListing', () => ({ useListing: jest.fn() }));
 jest.mock('@/features/customer/hooks/useProfile', () => ({ useProfile: jest.fn() }));
