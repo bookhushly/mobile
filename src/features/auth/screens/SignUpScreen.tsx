@@ -9,7 +9,17 @@ import type { FieldErrors } from '@/features/auth/domain/signUpErrors';
 import { transientMessage } from '@/features/auth/domain/transientMessage';
 import { signUpSchema, type SignUpInput } from '@/features/auth/schemas/signUp';
 import type { Result } from '@/shared/lib/result';
-import { Banner, Button, Input, PasswordField, RuleList, Stack, Text, TextLink } from '@/shared/ui';
+import {
+  Banner,
+  Button,
+  FieldError,
+  Input,
+  PasswordField,
+  RuleList,
+  Stack,
+  Text,
+  TextLink,
+} from '@/shared/ui';
 
 type Props = {
   onSubmit: (input: SignUpInput) => Promise<Result<{ email: string }, AccountFailure>>;
@@ -168,11 +178,7 @@ export function SignUpScreen({
             autoComplete="new-password"
             textContentType="newPassword"
           />
-          {rules.tooLong ? (
-            <Text variant="bodySm" tone="dangerFg" accessibilityLiveRegion="polite">
-              {TOO_LONG_MESSAGE}
-            </Text>
-          ) : null}
+          {rules.tooLong ? <FieldError message={TOO_LONG_MESSAGE} /> : null}
           <RuleList
             rules={RULES.map((r) => ({ id: r.id, label: r.label, met: rules.met[r.id] }))}
             touched={password.length > 0}

@@ -58,11 +58,22 @@ function Notification({ sample }: { sample: Sample }) {
           <Image source={mark} style={{ width: APP_MARK, height: APP_MARK }} contentFit="contain" />
         </View>
         <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text variant="labelSm" numberOfLines={1}>
+          {/* The time keeps its width and a gap; the title takes what is left and wraps (two lines
+              at most) rather than lose its words: about 160 pt is left beside the icon, and
+              "Check-in tomorrow" ran into "2h ago" (primer screenshot, 2026-12-23). */}
+          <View
+            testID={`notification-head-${sample.when}`}
+            style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s3 }}
+          >
+            <Text variant="labelSm" numberOfLines={2} style={{ flexShrink: 1 }}>
               {sample.title}
             </Text>
-            <Text variant="caption" tone="textSecondary">
+            <Text
+              variant="caption"
+              tone="textSecondary"
+              numberOfLines={1}
+              style={{ flexShrink: 0, marginLeft: 'auto' }}
+            >
               {sample.when}
             </Text>
           </View>

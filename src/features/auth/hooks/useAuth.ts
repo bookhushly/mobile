@@ -138,8 +138,8 @@ export const useAuth = create<Store>((set, get) => ({
       const { error } = await supabase.auth.verifyOtp({ email, token: code, type });
       return error ? mapVerifyError(error) : null;
     }
-    // Before verifyOtp: its SIGNED_IN event must already see the reset in progress. Any failure
-    // (thrown or returned) must undo that, or the app would stay pinned to the auth screens.
+    // Before verifyOtp: its PASSWORD_RECOVERY event must already see the reset in progress. Any
+    // failure (thrown or returned) must undo that, or the app would stay pinned to the auth screens.
     set({ recovery: true });
     try {
       await recoveryMarker.begin();

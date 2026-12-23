@@ -103,3 +103,13 @@ it('says payment happens on bookhushly.com for now (D15)', async () => {
   ).toBeTruthy();
   expect(screen.queryByText(/crypto/)).toBeNull();
 });
+
+// The tour's Lekki two-bed showed ₦120,000 a night while the sample apartment (and Explore) say
+// ₦65,000 (2026-12-23): the illustration's figures match what the app shows elsewhere.
+it('prices the tour’s stays as Explore does', async () => {
+  await render(<TourScreen onDone={jest.fn()} />);
+  const scene = screen.getByTestId('tour-scene-find', { includeHiddenElements: true });
+  expect(scene).toHaveTextContent(/₦85,000/);
+  expect(scene).toHaveTextContent(/₦65,000/);
+  expect(scene).not.toHaveTextContent(/₦120,000/);
+});

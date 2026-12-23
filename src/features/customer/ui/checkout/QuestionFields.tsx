@@ -2,7 +2,7 @@ import type { TextInput } from 'react-native';
 
 import type { CustomQuestion } from '@/features/customer/schemas/checkout';
 import { QUESTION_WORDS } from '@/features/customer/ui/checkout/selectWords';
-import { Input, ListRow, Stack, Text } from '@/shared/ui';
+import { FieldError, Input, ListRow, Stack, Text } from '@/shared/ui';
 
 type Props = {
   questions: CustomQuestion[];
@@ -41,11 +41,7 @@ export function QuestionFields({ questions, answers, missing, onAnswer, inputRef
                   }}
                 />
               ))}
-              {error !== undefined ? (
-                <Text variant="bodySm" tone="dangerFg" accessibilityLiveRegion="polite">
-                  {error}
-                </Text>
-              ) : null}
+              {error !== undefined ? <FieldError message={error} /> : null}
             </Stack>
           );
         }

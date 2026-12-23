@@ -7,6 +7,7 @@ import {
   mapsUrl,
   nightsLabel,
   packagesLine,
+  paymentWord,
 } from '@/features/customer/domain/detailText';
 
 it('lists ticket packages', () => {
@@ -61,5 +62,30 @@ describe('joinAddress — no repeated place', () => {
       '12 Bourdillon Road, Ikoyi, Lagos',
     );
     expect(joinAddress(['3 Marina', 'lagos ', 'Lagos'])).toBe('3 Marina, lagos');
+  });
+});
+
+describe('paymentWord', () => {
+  it('says Paid for each table’s paid spelling', () => {
+    expect(paymentWord('event', 'completed')).toBe('Paid');
+    expect(paymentWord('hotel', 'completed')).toBe('Paid');
+    expect(paymentWord('apartment', 'paid')).toBe('Paid');
+  });
+
+  it('says Refunded, never Not paid, for money that went back', () => {
+    expect(paymentWord('event', 'refunded')).toBe('Refunded');
+    expect(paymentWord('hotel', 'refunded')).toBe('Refunded');
+    expect(paymentWord('apartment', 'refunded')).toBe('Refunded');
+    expect(paymentWord('apartment', 'partially_refunded')).toBe('Partly refunded');
+  });
+
+  it.each([
+    ['event', 'pending'],
+    ['event', 'failed'],
+    ['hotel', null],
+    ['apartment', 'completed'],
+    ['event', 'paid'],
+  ] as const)('%s %s is Not paid', (kind, status) => {
+    expect(paymentWord(kind, status)).toBe('Not paid');
   });
 });

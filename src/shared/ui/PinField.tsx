@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { borderWidth, color, radius, space } from '@/shared/theme';
 
 import { useDensity } from './DensityProvider';
+import { FieldError } from './FieldError';
 import { Stack } from './Stack';
 import { Text } from './Text';
 
@@ -73,11 +74,7 @@ export function PinField({ label, value, onChangeText, length = 6, error, testID
         caretHidden
         style={{ position: 'absolute', opacity: 0, height: 1, width: 1 }}
       />
-      {error ? (
-        <Text variant="bodySm" tone="dangerFg" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FieldError message={error} /> : null}
     </Stack>
   );
 }

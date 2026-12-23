@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { space } from '@/shared/theme';
-import { Stack, Stepper, Text } from '@/shared/ui';
+import { FieldError, Stack, Stepper, Text } from '@/shared/ui';
 
 type Props = {
   kind: 'hotel' | 'apartment';
@@ -83,16 +83,7 @@ export function StayGuests({ kind, adults, kids, max, error, onChange }: Props) 
           />
         </Row>
       )}
-      {error !== undefined ? (
-        <Text
-          variant="bodySm"
-          tone="dangerFg"
-          accessibilityLiveRegion="polite"
-          testID="guests-error"
-        >
-          {error}
-        </Text>
-      ) : null}
+      {error !== undefined ? <FieldError message={error} testID="guests-error" /> : null}
     </Stack>
   );
 }

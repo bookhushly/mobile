@@ -68,11 +68,17 @@ export function startSessionListener(): () => void {
           },
         );
         break;
+      // verifyOtp({ type: 'recovery' }) emits PASSWORD_RECOVERY instead of SIGNED_IN (auth-js).
+      // It is a sign-in like any other: the store's `recovery` flag keeps the auth screens in
+      // front until the new password is saved. Ignoring it left the app signed out under the
+      // reset, so a saved password had nowhere to go and Cancel was already spent (2026-12-23).
       case 'SIGNED_IN':
+      case 'PASSWORD_RECOVERY':
       case 'TOKEN_REFRESHED':
-      case 'USER_UPDATED':
+      case 'USER_UPDATED': {
+        const type = event === 'PASSWORD_RECOVERY' ? 'SIGNED_IN' : event;
         if (s === null) {
-          if (event !== 'SIGNED_IN') dispatch({ type: event, session: null });
+          if (type !== 'SIGNED_IN') dispatch({ type, session: null });
           break;
         }
         void gate.pending().then(async (pending) => {
@@ -80,15 +86,15 @@ export function startSessionListener(): () => void {
             await abandonOnce();
             return;
           }
-          if (event === 'SIGNED_IN') useAuthNotice.getState().clear();
-          dispatch({ type: event, session: s });
+          if (type === 'SIGNED_IN') useAuthNotice.getState().clear();
+          dispatch({ type, session: s });
         });
         break;
+      }
       case 'SIGNED_OUT':
         queryClient.clear();
         dispatch({ type: 'SIGNED_OUT' });
         break;
-      case 'PASSWORD_RECOVERY':
       case 'MFA_CHALLENGE_VERIFIED':
         break;
     }

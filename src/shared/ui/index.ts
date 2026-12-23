@@ -13,6 +13,7 @@ export { DensityProvider, useDensity, useDensityName } from './DensityProvider';
 export { Divider } from './Divider';
 export { EmptyState } from './EmptyState';
 export { ErrorState } from './ErrorState';
+export { FieldError } from './FieldError';
 export { FilterChips } from './FilterChips';
 export { Header } from './Header';
 export { Icon } from './Icon';

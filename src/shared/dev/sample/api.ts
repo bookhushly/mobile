@@ -1,4 +1,5 @@
 import { signUp } from './auth';
+import { cancelRow } from './cancel';
 import { reviewsFor } from './data/people';
 import { FREE_ROOMS } from './data/stays';
 import { apartmentQuote, hotelQuote } from './pricing';
@@ -542,10 +543,9 @@ export async function handleApi(
     const { table } = bookingTable(parts[2] ?? '');
     const row = table.find((r) => r.id === decodeURIComponent(parts[3] ?? ''));
     if (row === undefined) return json({ error: 'not_found' }, 404);
-    if ('status' in row) row.status = 'cancelled';
-    if ('booking_status' in row) row.booking_status = 'cancelled';
-    row.payment_status = 'refunded';
-    return json({ success: true, refunded: true });
+    const wasPaid = row.payment_status === 'completed' || row.payment_status === 'paid';
+    cancelRow(parts[2] ?? '', row);
+    return json({ success: true, refunded: wasPaid });
   }
   if (path === '/api/refunds/request') return json({ refund_request: { id: uid(4100) } }, 201);
   if (parts[1] === 'bookings' && parts[2] === 'event' && parts[4] === 'transfer')

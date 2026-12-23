@@ -257,8 +257,25 @@ describe('hotel', () => {
   });
 
   // The "Lowest price" tag agrees with "From": it marks the room priced at the lowest bookable
-  // price, never a cheaper room type the hotel can't sell (the Lagoon House's sold-out twin).
-  it('tags the room at the lowest bookable price, not a cheaper sold-out room type', async () => {
+  // price, and only when no cheaper room type shows above it. A cheaper type the hotel can't sell
+  // (the Lagoon House's sold-out twin) leaves the tag off: on the bookable king it would read as a
+  // wrong label beside a cheaper card, and customers can't see which room types have rooms left.
+  it('tags the cheapest room when it is the lowest bookable price', async () => {
+    show({
+      ...HOTEL,
+      hotel: { ...HOTEL.hotel, min_room_price: 85000 },
+      roomTypes: [
+        roomType.parse({ id: 'king', hotel_id: ID, name: 'Deluxe king', base_price: 85000 }),
+        roomType.parse({ id: 'suite', hotel_id: ID, name: 'Suite', base_price: 150000 }),
+      ],
+      rates: [],
+    });
+    await render(<ListingScreen kind="hotel" {...props} />);
+    expect(screen.getByTestId('room-lowest-king')).toBeTruthy();
+    expect(screen.queryByTestId('room-lowest-suite')).toBeNull();
+  });
+
+  it('tags no room when a cheaper room type that cannot be booked is shown', async () => {
     show({
       ...HOTEL,
       hotel: { ...HOTEL.hotel, min_room_price: 85000 },
@@ -269,7 +286,7 @@ describe('hotel', () => {
       rates: [],
     });
     await render(<ListingScreen kind="hotel" {...props} />);
-    expect(screen.getByTestId('room-lowest-king')).toBeTruthy();
+    expect(screen.queryByTestId('room-lowest-king')).toBeNull();
     expect(screen.queryByTestId('room-lowest-twin')).toBeNull();
   });
 

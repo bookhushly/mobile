@@ -7,7 +7,7 @@ import { passwordRules, RULES } from '@/features/auth/domain/passwordRules';
 import { WEAK_PASSWORD_MESSAGE } from '@/features/auth/domain/signUpErrors';
 import { transientMessage } from '@/features/auth/domain/transientMessage';
 import type { Result } from '@/shared/lib/result';
-import { Banner, Button, PasswordField, RuleList, Stack, Text } from '@/shared/ui';
+import { Banner, Button, FieldError, PasswordField, RuleList, Stack, Text } from '@/shared/ui';
 
 type Props = {
   onSave: (password: string) => Promise<Result<true, AccountFailure>>;
@@ -97,11 +97,7 @@ export function NewPasswordScreen({ onSave, onSaved, onLeave }: Props) {
             autoComplete="new-password"
             textContentType="newPassword"
           />
-          {rules.tooLong ? (
-            <Text variant="bodySm" tone="dangerFg" accessibilityLiveRegion="polite">
-              {TOO_LONG_MESSAGE}
-            </Text>
-          ) : null}
+          {rules.tooLong ? <FieldError message={TOO_LONG_MESSAGE} /> : null}
           <RuleList
             rules={RULES.map((r) => ({ id: r.id, label: r.label, met: rules.met[r.id] }))}
             touched={password.length > 0}

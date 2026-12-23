@@ -139,7 +139,8 @@ describe('bookingActions: events', () => {
         event_time: '2026-10-19T18:00:00+00:00',
       }),
     });
-    expect(bookingActions(row, 'event', TODAY, NOW)).toEqual(['review']);
+    // Nor a review: tonight's event hasn't happened yet.
+    expect(bookingActions(row, 'event', TODAY, NOW)).toEqual([]);
   });
 
   it('Lagos midnight: the day before the event offers actions until 23:59:59 Lagos', () => {
@@ -151,7 +152,7 @@ describe('bookingActions: events', () => {
       'refund',
       'cancel',
     ]);
-    expect(bookingActions(row, 'event', ...at(MIDNIGHT))).toEqual(['review']);
+    expect(bookingActions(row, 'event', ...at(MIDNIGHT))).toEqual([]);
   });
 
   it('a start instant that has passed counts as passed', () => {
@@ -178,11 +179,28 @@ describe('bookingActions: events', () => {
       ]);
     });
 
-    it('the event day itself is reviewable (date ≤ today)', () => {
+    it('the event day offers a review only once the event has started', () => {
+      const tonight = ev({
+        listing: listing({
+          event_date: '2026-10-19T00:00:00',
+          event_time: '2026-10-19T18:00:00+00:00',
+        }),
+      });
+      expect(bookingActions(tonight, 'event', TODAY, NOW)).not.toContain('review');
+      const thisMorning = ev({
+        listing: listing({
+          event_date: '2026-10-19T00:00:00',
+          event_time: '2026-10-19T09:00:00+00:00',
+        }),
+      });
+      expect(bookingActions(thisMorning, 'event', TODAY, NOW)).toEqual(['review']);
+    });
+
+    it('the event day with no start time: no review until the day after', () => {
       const row = ev({
         listing: listing({ event_date: '2026-10-19T00:00:00', event_time: null }),
       });
-      expect(bookingActions(row, 'event', TODAY, NOW)).toEqual(['review']);
+      expect(bookingActions(row, 'event', TODAY, NOW)).toEqual([]);
     });
 
     it.each([
@@ -211,9 +229,9 @@ describe('bookingActions: events', () => {
       ).toEqual([]);
     });
 
-    it('Lagos midnight: the review appears from 00:00 Lagos on the event date', () => {
+    it('Lagos midnight: an untimed event’s review appears from 00:00 Lagos the day after', () => {
       const row = ev({
-        listing: listing({ event_date: '2026-10-20T00:00:00', event_time: null }),
+        listing: listing({ event_date: '2026-10-19T00:00:00', event_time: null }),
       });
       expect(bookingActions(row, 'event', ...at(LAST_SECOND))).not.toContain('review');
       expect(bookingActions(row, 'event', ...at(MIDNIGHT))).toEqual(['review']);

@@ -39,6 +39,16 @@ function eventStarted(row: EventBookingRow, today: IsoDate, nowMs: number): bool
   return Number.isFinite(t) && t <= nowMs;
 }
 
+function eventHappened(row: EventBookingRow, today: IsoDate, nowMs: number): boolean {
+  const date = row.listing?.event_date;
+  if (!date) return false;
+  const days = daysBetween(date.slice(0, 10), today);
+  if (days > 0) return true;
+  if (days < 0) return false;
+  const t = row.listing?.event_time ? Date.parse(row.listing.event_time) : NaN;
+  return Number.isFinite(t) && t <= nowMs;
+}
+
 // What the booking would offer if no ticket were away.
 function eventActionsAll(row: EventBookingRow, today: IsoDate, nowMs: number): BookingAction[] {
   const out: BookingAction[] = [];
@@ -46,13 +56,13 @@ function eventActionsAll(row: EventBookingRow, today: IsoDate, nowMs: number): B
   const paid = row.payment_status === 'completed';
   if (!started && paid && row.status === 'confirmed') out.push('transfer', 'refund');
   // Review (E8, web `bookingQualifies`): paid, confirmed or completed, event date ≤ today. The
-  // listing id is the review target, and the date must come from the listing.
-  const date = row.listing?.event_date;
+  // listing id is the review target, and the date must come from the listing. Stricter than the
+  // web on the day itself: offered only once the start time has gone (tonight's event hasn't
+  // happened yet); with no start time, from the day after.
   if (
     paid &&
     (row.status === 'confirmed' || row.status === 'completed') &&
-    date &&
-    daysBetween(date.slice(0, 10), today) >= 0
+    eventHappened(row, today, nowMs)
   ) {
     out.push('review');
   }
