@@ -154,7 +154,7 @@ export function PayReview({
         image={summary.image}
       />
       <View style={{ gap: space.s2 }}>
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="headline" accessibilityRole="header">
           Your details
         </Text>
         <DetailRows rows={[{ label: 'Email', value: email }]} testID="pay-details" />

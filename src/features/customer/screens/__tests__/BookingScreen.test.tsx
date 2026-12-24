@@ -170,8 +170,9 @@ it('event: tickets still being issued says so, with no Show tickets', async () =
 it('a hidden listing shows the kind word and still opens (C4)', async () => {
   loaded({ row: ev({ id: ID, listing: null, booking_date: '2026-10-20' }) });
   await show('event');
+  // The kind word is the page title; the bar carries no second title (heading roles, 2026-12-24).
   expect(screen.getByRole('header', { name: 'Event' })).toBeTruthy();
-  expect(screen.getByRole('header', { name: 'Booking' })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: 'Booking' })).toBeNull();
   expect(screen.getByText('Details aren’t available right now')).toBeTruthy();
   expect(screen.getByText('Tue 20 Oct · 10:00 am')).toBeTruthy();
 });
@@ -332,7 +333,8 @@ it('just transferred away: "not found" is the transfer working, never "not yours
     loaded({ row: null });
     await show('event');
     expect(screen.queryByText('This booking isn’t on your account')).toBeNull();
-    expect(screen.getByRole('header', { name: 'Booking' })).toBeTruthy();
+    // The booking's own frame, with its way back.
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
   } finally {
     await act(() => {
       sentNotice.clear();

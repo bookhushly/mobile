@@ -73,7 +73,7 @@ export function NewPasswordScreen({ onSave, onLeave }: Props) {
   return (
     <AuthSheet {...(saving ? {} : { onLeave })} leaveIcon={X} leaveLabel="Cancel">
       <Stack gap="s3">
-        <Text variant="displaySm" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           Choose a new password
         </Text>
         <Text variant="subtitle" tone="textSecondary">

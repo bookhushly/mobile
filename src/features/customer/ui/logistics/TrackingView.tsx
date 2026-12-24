@@ -53,7 +53,7 @@ export function TrackingView({ request: r, stage, nowMs }: Props) {
         <Text variant="label" tone="textSecondary" testID="logistics-stage">
           {`${stage === 'refunded' ? 'Refunded' : stage === 'problem' ? 'Problem reported' : 'Paid'} · ${shortDate(r.pickupDate)}`}
         </Text>
-        <Text variant="titleLg" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           {title}
         </Text>
         {phase === 'delivered' ? (

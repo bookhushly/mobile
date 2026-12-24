@@ -152,7 +152,7 @@ export function TripScreen({
     >
       <View style={{ gap: space.s7, paddingBottom: space.s8 }}>
         <View style={{ gap: space.s2 }}>
-          <Text variant="titleLg" accessibilityRole="header">
+          <Text variant="display" accessibilityRole="header">
             {t.name}
           </Text>
           {facts.length === 0 ? null : (

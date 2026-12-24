@@ -99,14 +99,14 @@ export function BookedView({ request: r, stage }: Props) {
         <Text variant="label" tone="textSecondary" testID="car-stage">
           {`${head.eyebrow} · ${dateRange(r.pickupDate, r.returnDate)}`}
         </Text>
-        <Text variant="titleLg" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           {head.title}
         </Text>
       </View>
       <View style={{ gap: space.s3 }}>
         <CarPhoto source={photo} height={PHOTO} />
         <View style={{ gap: space.s2 }}>
-          <Text variant="title">{carName(offer?.vehicle ?? null, r.vehicleType)}</Text>
+          <Text variant="bodyStrong">{carName(offer?.vehicle ?? null, r.vehicleType)}</Text>
           <Text variant="body" tone="textSecondary">
             {who}
           </Text>

@@ -132,7 +132,7 @@ export function PayStates(props: Props) {
     <Screen
       header={
         <Header
-          title="Payment"
+          title=""
           left={
             state === 'checking' ? undefined : (
               <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={props.onBack} />
@@ -146,7 +146,7 @@ export function PayStates(props: Props) {
         {state === 'checking' ? (
           <>
             <Spinner tone="textSecondary" />
-            <Text variant="titleLg" accessibilityLiveRegion="polite">
+            <Text variant="display" accessibilityRole="header" accessibilityLiveRegion="polite">
               Checking your payment
             </Text>
             <Text variant="body" tone="textSecondary">
@@ -156,7 +156,7 @@ export function PayStates(props: Props) {
         ) : (
           <>
             <Icon as={LOOK[state].icon} size="lg" tone={LOOK[state].tone} />
-            <Text variant="titleLg" accessibilityLiveRegion="polite">
+            <Text variant="display" accessibilityRole="header" accessibilityLiveRegion="polite">
               {LOOK[state].title}
             </Text>
             {LOOK[state].message !== null ? (

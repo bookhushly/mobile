@@ -63,7 +63,7 @@ export function ForgotPasswordScreen({ initialEmail, onSubmit, onSent, onBack }:
   return (
     <AuthSheet onLeave={onBack}>
       <Stack gap="s3">
-        <Text variant="displaySm" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           Reset your password
         </Text>
         <Text variant="subtitle" tone="textSecondary">

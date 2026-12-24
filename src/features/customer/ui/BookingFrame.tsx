@@ -89,7 +89,7 @@ export function BookingFrame({
       }
       header={
         <Header
-          title="Booking"
+          title=""
           left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />}
         />
       }
@@ -113,7 +113,7 @@ export function BookingFrame({
       ) : null}
       {b !== undefined ? (
         <View style={{ gap: space.s3 }}>
-          <Text variant="titleLg" accessibilityRole="header">
+          <Text variant="display" accessibilityRole="header">
             {b.title ?? kindWord(b.kind)}
           </Text>
           {b.title === null ? (

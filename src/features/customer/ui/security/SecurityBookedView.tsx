@@ -70,7 +70,7 @@ export function SecurityBookedView({ request: r, stage }: Props) {
         <Text variant="label" tone="textSecondary" testID="security-stage">
           {`${head.eyebrow} · ${dateRange(r.pickupDate, r.endDate)}`}
         </Text>
-        <Text variant="titleLg" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           {head.title}
         </Text>
       </View>

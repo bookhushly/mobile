@@ -134,7 +134,7 @@ export function SignUpScreen({
       }
     >
       <Stack gap="s3">
-        <Text variant="displaySm" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           Create your account
         </Text>
         <Text variant="subtitle" tone="textSecondary">

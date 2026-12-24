@@ -23,7 +23,7 @@ export function NotificationPrimerScreen({ onTurnOn, onNotNow }: Props) {
       }}
     >
       <Stack gap="s3" style={{ paddingHorizontal: layout.formGutter }}>
-        <Text variant="displaySm" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           Know before you go
         </Text>
         <Text variant="subtitle" tone="textSecondary">

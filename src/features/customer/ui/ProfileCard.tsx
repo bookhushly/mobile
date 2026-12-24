@@ -61,7 +61,7 @@ export function ProfileCard({ name, email, avatar, onChangePicture }: Props) {
         </View>
       </Pressable>
       <View style={{ alignItems: 'center', gap: space.s2 }}>
-        <Text variant="title" align="center" numberOfLines={2}>
+        <Text variant="bodyStrong" align="center" numberOfLines={2}>
           {name === '' ? 'Your account' : name}
         </Text>
         <Text variant="bodySm" tone="textSecondary" align="center" numberOfLines={1}>

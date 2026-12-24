@@ -69,12 +69,6 @@ import {
   useMotionTier,
 } from '@/shared/ui';
 
-const KIND_WORD: Record<ListingKind, string> = {
-  hotel: 'Hotel',
-  apartment: 'Apartment',
-  event: 'Event',
-};
-
 /** Where in-app checkout starts (P22): Select for the listing, or a hotel's room type. */
 export type CheckoutTarget = { kind: ListingKind; listingId: string; roomTypeId?: string };
 
@@ -143,7 +137,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   const back = <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />;
   const header = (
     <Header
-      title={KIND_WORD[kind]}
+      title=""
       left={back}
       right={
         s === null ? undefined : (

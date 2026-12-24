@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import {
   cloneElement,
+  isValidElement,
   useContext,
   useState,
   type ReactElement,
@@ -19,6 +20,7 @@ import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-cont
 import { borderWidth, color, layout, space } from '@/shared/theme';
 
 import { useDensityName } from './DensityProvider';
+import { Header } from './Header';
 import { useInTabs } from './TabScreens';
 import { refreshColors } from './refreshColors';
 import { useWide } from './useWide';
@@ -48,6 +50,8 @@ type Props = {
 
 // About a photo's height: past it the floating buttons would sit on the page's text.
 const OVERLAY_UNTIL = 240;
+// Where a page title ends before it has been measured: 16 above it plus one 44 pt line.
+const TITLE_FOOT = 60;
 
 export function Screen({
   children,
@@ -67,13 +71,44 @@ export function Screen({
   // the page doesn't end in a hard cut mid-tile (2026-12-22 screenshots). Borders before shadows (§5).
   const [under, setUnder] = useState(false);
   const pinned = header !== undefined && !overlayHeader && scroll === true;
+  const densityName = useDensityName();
+  // Top-level customer pages with a `Header` (DESIGN_SYSTEM §3, heading roles): its actions stay
+  // in the bar and its large page title scrolls with the content, as large titles do on iOS. Once
+  // the title has scrolled away, the bar shows it small. Inner pages (a left button) keep their
+  // title in the bar from the start, so they aren't split.
+  const [pastTitle, setPastTitle] = useState(false);
+  const [titleFoot, setTitleFoot] = useState(TITLE_FOOT);
+  const split =
+    pinned &&
+    densityName === 'customer' &&
+    isValidElement(header) &&
+    header.type === Header &&
+    (header.props as { left?: unknown }).left === undefined;
+  const titled = split && (header.props as { title: string }).title !== '';
+  const bar = split
+    ? cloneElement(header as ReactElement<{ part?: string; compactTitle?: boolean }>, {
+        part: 'bar',
+        compactTitle: pastTitle,
+      })
+    : header;
+  const title = titled ? (
+    <View
+      onLayout={(e) => {
+        const { y, height } = e.nativeEvent.layout;
+        setTitleFoot(y + height);
+      }}
+      // 24 under the title: the page's own 16 plus these 8.
+      style={{ marginBottom: space.s3 }}
+    >
+      {cloneElement(header as ReactElement<{ part?: string }>, { part: 'title' })}
+    </View>
+  ) : null;
   // Context, not the hook: the hook throws without a provider, which bare unit renders lack.
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0 };
   // DESIGN_SYSTEM §2: 16 pt side gutters on phones, 24 on tablets.
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   // Customers get white pages (Expedia, Airbnb: cards sit on white with a hairline); staff tools
   // keep the grey canvas that separates dense panels.
-  const densityName = useDensityName();
   const page = bg ?? (densityName === 'customer' ? 'surface' : 'canvas');
   const refresh =
     refreshControl === undefined
@@ -107,7 +142,7 @@ export function Screen({
             borderBottomColor: pinned && under ? color.border : 'transparent',
           }}
         >
-          {header}
+          {bar}
         </View>
       ) : null}
       {/* The footer (the page's primary action) must stay above the keyboard, as in Sheet: iOS
@@ -120,6 +155,7 @@ export function Screen({
       >
         {scroll ? (
           <ScrollView
+            testID="screen-scroll"
             ref={scrollRef}
             contentContainerStyle={body}
             keyboardShouldPersistTaps="handled"
@@ -140,12 +176,16 @@ export function Screen({
                 ? {
                     scrollEventThrottle: 32,
                     onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-                      const scrolled = e.nativeEvent.contentOffset.y > 0;
+                      const y = e.nativeEvent.contentOffset.y;
+                      const scrolled = y > 0;
                       if (scrolled !== under) setUnder(scrolled);
+                      const past = titled && y > titleFoot;
+                      if (past !== pastTitle) setPastTitle(past);
                     },
                   }
                 : {})}
           >
+            {title}
             {children}
           </ScrollView>
         ) : (

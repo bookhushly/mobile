@@ -122,7 +122,7 @@ export function RfqStatusView({ request: r, stage, today, nowMs, copy, askAgain 
         <Text variant="label" tone="textSecondary" testID="car-stage">
           {eyebrow}
         </Text>
-        <Text variant="titleLg" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           {title}
         </Text>
         <Text variant="body" tone="textSecondary">
