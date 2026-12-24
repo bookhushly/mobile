@@ -63,6 +63,9 @@ export function useModeState(userId: string | null): {
   const q = useQuery({
     queryKey: ['mode', userId],
     enabled: userId !== null,
+    // The mode-error screen mounts this hook for its retry. Refetching a failed lookup on mount
+    // would put the root back on loading, which closes that screen, and so on in a loop.
+    retryOnMount: false,
     queryFn: async () => {
       const r = await withDeadline(
         loadModeInputs(db, userId ?? '', MODE_OPTIONS),
