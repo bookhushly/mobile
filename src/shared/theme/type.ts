@@ -45,9 +45,19 @@ export const typeVariants = {
   },
   bodySm: { font: 'sans', weight: 400, size: 16, lineHeight: 24, letterSpacing: 0, maxScale: 1.6 },
   body: { font: 'sans', weight: 400, size: 18, lineHeight: 24, letterSpacing: 0, maxScale: 1.6 },
-  // Button labels. Hanken's 600 matches the stroke of Nike's medium (Helvetica Neue Medium):
-  // measured stem/cap 0.166 vs 0.175; Hanken 500 is 0.146, close to Helvetica's regular.
-  button: { font: 'sans', weight: 600, size: 18, lineHeight: 24, letterSpacing: 0, maxScale: 1.6 },
+  // Button labels, sized to the button and not to body text (2026-12-24, owner: 18 read too small):
+  // 20 on the 56 and 64 tall buttons, `buttonSm` 18 on the desk's 48. Hanken's
+  // 600 matches the stroke of Nike's medium (Helvetica Neue Medium): measured stem/cap 0.166 vs
+  // 0.175; Hanken 500 is 0.146, close to Helvetica's regular.
+  button: { font: 'sans', weight: 600, size: 20, lineHeight: 28, letterSpacing: 0, maxScale: 1.6 },
+  buttonSm: {
+    font: 'sans',
+    weight: 600,
+    size: 18,
+    lineHeight: 24,
+    letterSpacing: 0,
+    maxScale: 1.6,
+  },
   // Standalone links (under a form, beside buttons): one step quieter than a button.
   linkLg: { font: 'sans', weight: 500, size: 18, lineHeight: 24, letterSpacing: 0, maxScale: 1.6 },
   bodyStrong: {

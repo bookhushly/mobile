@@ -192,7 +192,8 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     : kind === 'event'
       ? 'Get tickets'
       : kind === 'hotel'
-        ? 'Choose a room'
+        ? // Short, so "From ₦150,000" keeps its room beside it on a 360 pt phone.
+          'See rooms'
         : 'Book';
   const offered = EVENT_WAITLIST_ENABLED && 'event_date' in data && waitlistOffered(data, now);
   // Sold out again: the "tickets are back" note no longer holds.

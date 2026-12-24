@@ -123,7 +123,7 @@ export function TourScreen({ onDone }: Props) {
                 />
               </View>
             ) : null}
-            <View style={{ flex: 2 }}>
+            <View style={{ flex: 1 }}>
               <Button
                 label={page === LAST ? 'Get started' : 'Next'}
                 onPress={() => {

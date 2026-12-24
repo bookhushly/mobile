@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { useCarActions, useCarReview } from '@/features/customer/hooks/useCarActions';
 import { useCarDraft } from '@/features/customer/hooks/useCarDraft';
@@ -9,6 +10,11 @@ import { CarQuoteScreen } from '@/features/customer/screens/CarQuoteScreen';
 import { CarRequestScreen } from '@/features/customer/screens/CarRequestScreen';
 
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+// Jest's window has text at 2x; the pick-up buttons' row is checked at the normal size.
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+}));
 // The screens are shared (useRequestScreen, QuoteScreen) and read through the generic hooks; the
 // car names wrap them, so both answer from the same mock (the kind argument is ignored).
 jest.mock('@/features/customer/hooks/useCarRequests', () => {
@@ -252,6 +258,17 @@ describe('CarRequestScreen', () => {
     expect(screen.getByText('Toyota Camry 2019')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Directions' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Call Ikeja Car Hire' })).toBeTruthy();
+    // Side by side on a 390 pt phone (358 inside the gutters), one above the other at 360 (328).
+    const row = StyleSheet.flatten(
+      screen.getByTestId('car-pickup-actions').props.style as ViewStyle,
+    );
+    const each = StyleSheet.flatten(
+      screen.getByTestId('car-directions-slot').props.style as ViewStyle,
+    );
+    expect(row.flexWrap).toBe('wrap');
+    const pair = 2 * Number(each.flexBasis) + Number(row.columnGap);
+    expect(pair).toBeLessThanOrEqual(358);
+    expect(pair).toBeGreaterThan(328);
     expect(screen.getByRole('button', { name: 'Confirm trip’s done' })).toBeDisabled();
     expect(screen.getByText('Available once Ikeja Car Hire marks the trip done')).toBeTruthy();
   });

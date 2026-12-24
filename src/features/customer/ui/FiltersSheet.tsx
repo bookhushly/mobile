@@ -48,7 +48,8 @@ type Props = {
 // dates: the route can't read rooms, so those return nothing (R1).
 const NOUN: Record<Category, [string, string]> = {
   hotels: ['hotel', 'hotels'],
-  serviced_apartments: ['apartment', 'apartments'],
+  // "Show 128 apartments" would wrap beside "Clear all" on a 360 pt phone.
+  serviced_apartments: ['stay', 'stays'],
   events: ['event', 'events'],
 };
 // Naira bands for a night (owner, 2026-11-15: the price guests think in first).

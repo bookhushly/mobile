@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import type { StayProblem } from '@/features/vendor/hooks/useListings';
 
@@ -13,7 +13,7 @@ import { SummaryRows } from '@/features/vendor/ui/SummaryRows';
 import { ListingTodayFrame, type Load, type Top } from '@/features/vendor/ui/ListingTodayFrame';
 import { SectionTitle } from '@/features/vendor/ui/TodayTop';
 import { shortDate } from '@/shared/lib/lagosDay';
-import { borderWidth, color, radius, space } from '@/shared/theme';
+import { borderWidth, color, largeTextScale, radius, space } from '@/shared/theme';
 import { Banner, Button, formatNaira, Text } from '@/shared/ui';
 
 function DateBox({ label, value }: { label: string; value: string }) {
@@ -43,6 +43,8 @@ export function ApartmentTodayScreen({
   onAnswer: (b: ListingBooking, confirm: boolean) => void;
   onOpenBookings: () => void;
 }) {
+  // At large text "Confirm" would break mid-word in half a row.
+  const stacked = useWindowDimensions().fontScale >= largeTextScale;
   const list = state.status === 'ready' ? state.data : [];
   const s = staySummary(list, top.today);
   const waiting = splitBookings(list, top.today).toConfirm[0] ?? null;
@@ -99,8 +101,14 @@ export function ApartmentTodayScreen({
             <Text variant="bodySm">
               {`${waiting.guest} · ${stayParts(waiting).nights} · ${stayParts(waiting).guests}`}
             </Text>
-            <View style={{ flexDirection: 'row', gap: space.s3 }}>
-              <View style={{ flex: 1 }}>
+            <View
+              testID="vendor-answer"
+              style={{
+                flexDirection: stacked ? 'column' : 'row',
+                gap: stacked ? space.s5 : space.s3,
+              }}
+            >
+              <View style={stacked ? null : { flex: 1 }}>
                 <Button
                   label="Decline"
                   variant="secondary"
@@ -111,7 +119,7 @@ export function ApartmentTodayScreen({
                   testID="vendor-decline"
                 />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={stacked ? null : { flex: 1 }}>
                 <Button
                   label="Confirm"
                   loading={busyId === waiting.id}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigation, Phone } from 'lucide-react-native';
-import { Alert, Linking, Platform, View } from 'react-native';
+import { Alert, Linking, Platform, useWindowDimensions, View } from 'react-native';
 
 import type { Stage } from '@/features/customer/domain/carRental/carStatus';
 import type { CarRequest } from '@/features/customer/schemas/carRental';
@@ -9,12 +9,14 @@ import { stateName } from '@/features/customer/ui/car/WhereStep';
 import { TRIP, carName, dateRange, timeWords } from '@/features/customer/ui/car/carWords';
 import { formatNaira } from '@/shared/lib/formatNaira';
 import { longDate } from '@/shared/lib/lagosDay';
-import { borderWidth, color, space } from '@/shared/theme';
+import { borderWidth, color, iconSize, space, typeVariants } from '@/shared/theme';
 import { Button, Stack, Text } from '@/shared/ui';
 
 type Props = { request: CarRequest; stage: Stage };
 
 const PHOTO = 176;
+// The word "Directions" in the `button` style, measured and rounded up.
+const DIRECTIONS_WIDTH = 92;
 
 const HEAD: Partial<Record<Stage, { eyebrow: string; title: string }>> = {
   booked: { eyebrow: 'Paid', title: 'Your car is booked' },
@@ -81,6 +83,16 @@ export function BookedView({ request: r, stage }: Props) {
   // Only once paid (web rule), and only a number that can be dialled.
   const dial = (r.selectedVendor?.phone ?? '').replace(/[^\d+]/g, '');
   const phone = /\d{7,}/.test(dial) ? dial : null;
+  const { fontScale } = useWindowDimensions();
+  // Directions and Call share a row only where "Directions" fits on one line; else they stack.
+  const slot = {
+    flexGrow: 1,
+    flexBasis:
+      DIRECTIONS_WIDTH * Math.min(fontScale, typeVariants.button.maxScale) +
+      iconSize.sm +
+      space.s3 +
+      2 * (space.s7 + borderWidth.hairline),
+  };
   return (
     <Stack gap="s7">
       <View style={{ gap: space.s2 }}>
@@ -116,8 +128,16 @@ export function BookedView({ request: r, stage }: Props) {
         <Text variant="body" tone="textSecondary">
           {meet}
         </Text>
-        <View style={{ flexDirection: 'row', gap: space.s3 }}>
-          <View style={{ flex: 1 }}>
+        <View
+          testID="car-pickup-actions"
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            columnGap: space.s3,
+            rowGap: space.s5,
+          }}
+        >
+          <View testID="car-directions-slot" style={slot}>
             <Button
               label="Directions"
               icon={Navigation}
@@ -132,7 +152,7 @@ export function BookedView({ request: r, stage }: Props) {
             />
           </View>
           {phone === null ? null : (
-            <View style={{ flex: 1 }}>
+            <View style={slot}>
               <Button
                 label="Call"
                 accessibilityLabel={`Call ${r.selectedVendor?.name ?? 'the company'}`}

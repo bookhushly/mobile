@@ -33,6 +33,24 @@ it('is 64 tall under gate density', async () => {
   expect(screen.getByRole('button', { name: 'Confirm' })).toHaveStyle({ minHeight: 64 });
 });
 
+it.each([
+  ['customer', 20],
+  ['gate', 20],
+  ['work', 18],
+] as const)('sizes the label to the button under %s density', async (name, size) => {
+  await render(
+    <DensityProvider density={name}>
+      <Button label="Continue" onPress={jest.fn()} />
+    </DensityProvider>,
+  );
+  expect(screen.getByText('Continue')).toHaveStyle({ fontSize: size });
+});
+
+it('leaves 24 at the sides, clear of the pill’s curve', async () => {
+  await render(<Button label="Sign out" onPress={jest.fn()} />);
+  expect(screen.getByRole('button', { name: 'Sign out' })).toHaveStyle({ paddingHorizontal: 24 });
+});
+
 it('keeps the label visible while busy and blocks presses', async () => {
   const onPress = jest.fn();
   await render(<Button label="Confirm" loading onPress={onPress} />);
