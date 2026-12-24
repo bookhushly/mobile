@@ -83,6 +83,8 @@ describe('ApartmentTodayScreen', () => {
     expect(screen.getByTestId('vendor-headline')).toHaveTextContent(
       '2 bookings to confirm,\n1 check-in today',
     );
+    // Jest's window has text at 2x: Decline and Confirm stack, so neither word breaks.
+    expect(screen.getByTestId('vendor-answer')).toHaveStyle({ flexDirection: 'column' });
     await fireEvent.press(screen.getByTestId('vendor-confirm'));
     expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }), true);
   });

@@ -99,7 +99,10 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: d.controlHeight,
-        paddingHorizontal: space.s5,
+        // Clears the pill's curve, so short labels don't crowd its ends.
+        paddingHorizontal: space.s7,
+        // Only a label on two lines, or large text, reaches this; it grows the button.
+        paddingVertical: space.s3,
         borderRadius: radius.rFull,
         borderCurve: 'continuous',
         justifyContent: 'center',
@@ -122,7 +125,7 @@ export function Button({
           <Icon as={icon} size="sm" tone={fg} />
         ) : null}
         <Text
-          variant="button"
+          variant={d.buttonText}
           tone={fg}
           numberOfLines={2}
           align="center"

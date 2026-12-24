@@ -53,8 +53,8 @@ export function WelcomeScreen({
   const still = useMotionTier() === 'none';
   // Decided once, on the first frame: the intro is about to play over this screen.
   const [after] = useState(() => (welcomeUnderIntro() ? WELCOME_ENTERS_AT : 0));
-  // Side by side where "Create account" fits on one line; stacked where it would wrap (iPhone SE,
-  // 375 pt, or large text: device check 2026-11-28). Latched per width and text size, since the
+  // Side by side where "Create account" fits on one line; stacked where it would wrap (every
+  // phone under 432 pt since the 20 pt label, or large text). Latched per width and text size, since the
   // stacked pill is wide enough to fit and would otherwise flip back.
   const d = useDensity();
   const { width, fontScale } = useWindowDimensions();
@@ -135,9 +135,9 @@ export function WelcomeScreen({
             <WelcomeSlides />
           </Rise>
           <Rise still={still} delay={riseAt(2, after)} style={{ marginTop: space.s7 }}>
-            {/* Side by side, as Nike and IHG do: two equal choices, neither a full-width slab. Where
-                "Create account" would wrap (a 375 pt phone, large text) they stack instead, a
-                touch-target gap apart. */}
+            {/* Side by side where "Create account" fits on one line; since the 20 pt label (owner,
+                2026-12-24) that is only wide screens, so phones stack them, a touch-target gap
+                apart. */}
             <View
               testID="welcome-actions"
               style={{

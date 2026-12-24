@@ -704,7 +704,7 @@ describe('in-app checkout (P2)', () => {
     show(HOTEL);
     await render(<ListingScreen kind="hotel" {...props} />);
     expect(screen.getByText('Book on bookhushly.com')).toBeTruthy();
-    expect(screen.queryByText('Choose a room')).toBeNull();
+    expect(screen.queryByText('See rooms')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Select Deluxe king' })).toBeNull();
   });
 
@@ -717,7 +717,7 @@ describe('in-app checkout (P2)', () => {
     const toEnd = jest
       .spyOn(ScrollView.prototype, 'scrollToEnd')
       .mockImplementation(() => undefined);
-    await fireEvent.press(screen.getByRole('button', { name: 'Choose a room' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'See rooms' }));
     expect(toEnd).toHaveBeenCalled();
     expect(props.onCheckout).not.toHaveBeenCalled();
     expect(openBrowserAsync).not.toHaveBeenCalled();

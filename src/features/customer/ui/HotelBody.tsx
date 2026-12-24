@@ -16,7 +16,7 @@ import { space } from '@/shared/theme';
 type Props = {
   listing: HotelListing;
   onShowAmenities: () => void;
-  /** Where the Rooms section starts in the scroll content (the footer's "Choose a room"). */
+  /** Where the Rooms section starts in the scroll content (the footer's "See rooms"). */
   onRoomsAt?: (y: number) => void;
   /** With stays checkout on (P2): a room type's Select. Absent → the rooms are display only. */
   onSelectRoom?: (roomTypeId: string) => void;
