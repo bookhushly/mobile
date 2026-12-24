@@ -37,6 +37,7 @@ async function open(received: { fromName: string } | null) {
     savedAt: null,
     today: TODAY,
     error: false,
+    fresh: true,
     refetch: jest.fn(() => Promise.resolve()),
   });
   const qc = makeQueryClient();

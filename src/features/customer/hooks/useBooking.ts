@@ -110,6 +110,8 @@ export function useBooking<K extends BookingKind>(
   /** Lagos today, re-read whenever a fetch settles: for status words and "today". */
   today: IsoDate;
   error: boolean;
+  /** `row` is a read that worked: not the list's copy, nor one being (or waiting to be) re-read. */
+  fresh: boolean;
   refetch: () => Promise<unknown>;
 } {
   const qc = useQueryClient();
@@ -168,6 +170,7 @@ export function useBooking<K extends BookingKind>(
     savedAt: fromWallet === null ? null : (wallet?.savedAt ?? null),
     today,
     error: failed && wallet !== undefined && fromWallet === null,
+    fresh: q.isSuccess && !q.isPlaceholderData && q.fetchStatus === 'idle',
     refetch: userId === '' ? noRefetch : q.refetch,
   };
 }

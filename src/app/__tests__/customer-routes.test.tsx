@@ -24,6 +24,7 @@ const mockNav: {
   params: Record<string, unknown>;
 } = { tabs: null, tabNames: [], stack: {}, params: {} };
 
+const mockFocused = { current: true };
 jest.mock('expo-router', () => {
   const Tabs = ({ screenOptions, children }: { screenOptions: Options; children: ReactNode }) => {
     mockNav.tabs = screenOptions;
@@ -43,6 +44,7 @@ jest.mock('expo-router', () => {
     Stack,
     router: { back: jest.fn(), canGoBack: () => true, replace: jest.fn(), push: jest.fn() },
     useLocalSearchParams: () => mockNav.params,
+    useIsFocused: () => mockFocused.current,
   };
 });
 jest.mock('@/features/auth/hooks/useAuth', () => ({
@@ -275,6 +277,29 @@ it('hands the details screen a parsed booking', async () => {
   mockNav.params = { kind: 'hotel', id: ID };
   await render(<MyBookingRoute />);
   expect(mockScreen.booking).toEqual({ kind: 'hotel', id: ID });
+});
+
+it.each([
+  [{ review: '1' }, true, true],
+  [{ review: '1' }, false, false],
+  [{}, true, false],
+])('params %j, in front %s: opens the review form: %s', async (extra, focused, expected) => {
+  mockNav.params = { kind: 'hotel', id: ID, ...extra };
+  mockFocused.current = focused;
+  await render(<MyBookingRoute />);
+  mockFocused.current = true;
+  expect(mockScreen.pay).toHaveProperty('openReview', expected);
+});
+
+it('a review request is over once the screen has been left', async () => {
+  mockNav.params = { kind: 'hotel', id: ID, review: '1' };
+  const r = await render(<MyBookingRoute />);
+  expect(mockScreen.pay).toHaveProperty('openReview', true);
+  mockFocused.current = false;
+  await r.rerender(<MyBookingRoute />);
+  mockFocused.current = true;
+  await r.rerender(<MyBookingRoute />);
+  expect(mockScreen.pay).toHaveProperty('openReview', false);
 });
 
 it('Select hands a paid booking to Pay with from=select; a free one with free=1 only (A2a)', async () => {

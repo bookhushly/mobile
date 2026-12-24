@@ -31,8 +31,12 @@ jest.mock('@/features/customer/ui/BookingActions', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   return {
-    BookingActions: ({ target, email }: { target: { kind: string }; email: string }) =>
-      createElement(Text, null, `manage ${target.kind} ${email}`),
+    BookingActions: (p: { target: { kind: string }; email: string; reviewRequest?: string }) =>
+      createElement(
+        Text,
+        null,
+        `manage ${p.target.kind} ${p.email}${p.reviewRequest === undefined ? '' : ` review ${p.reviewRequest}`}`,
+      ),
   };
 });
 // Sharing is off on the server here: the tickets list has no send actions.
@@ -86,6 +90,7 @@ function loaded(over: Partial<ReturnType<typeof useBooking>>) {
     savedAt: null,
     today: TODAY,
     error: false,
+    fresh: true,
     refetch,
     ...over,
   });
@@ -539,4 +544,22 @@ describe('join online event', () => {
     expect(mockJoin).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Join online event' })).toBeNull();
   });
+});
+
+it('from a review request: asks for the form only once the booking is fresh', async () => {
+  const view = () => (
+    <BookingScreen
+      userId="u1"
+      email="me@example.com"
+      booking={{ kind: 'hotel', id: ID }}
+      openReview
+      {...h}
+    />
+  );
+  loaded({ row: ho({ id: ID }), fresh: false });
+  const r = await render(view(), { wrapper: wrapper(makeQueryClient()) });
+  expect(screen.getByText('manage hotel me@example.com review waiting')).toBeTruthy();
+  loaded({ row: ho({ id: ID }) });
+  await r.rerender(view());
+  expect(screen.getByText('manage hotel me@example.com review ready')).toBeTruthy();
 });

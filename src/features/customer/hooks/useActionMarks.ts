@@ -8,6 +8,8 @@ import { refundMarks, reviewedMarks, type MarkSet } from '@/features/customer/of
 export type Marks = {
   /** False until the device has answered (and for an id never marked). */
   has: (id: string) => boolean;
+  /** The device has answered (or failed to). */
+  ready: boolean;
   /** Remembers `id` now (memory) and on disk, only while `userId` is still signed in. */
   mark: (id: string) => Promise<void>;
 };
@@ -54,7 +56,7 @@ function useMarks(userId: string, set: MarkSet, keyOf: (u: string) => readonly u
     },
     [qc, set, keyOf, userId],
   );
-  return { has, mark };
+  return { has, ready: q.isFetched, mark };
 }
 
 /** Spec E8: listing ids this customer has reviewed (plainKv `bh.reviewed.<uid>`). */

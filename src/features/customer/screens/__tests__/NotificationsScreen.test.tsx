@@ -160,7 +160,7 @@ it('a tap marks it read and opens the booking it is about', async () => {
   const h = await open();
   await fireEvent.press(await screen.findByRole('button', { name: /^Unread, Booking confirmed/ }));
   expect(db.markRead).toHaveBeenCalledWith('u1', ['booked']);
-  expect(h.onOpenBooking).toHaveBeenCalledWith('event', 'e1');
+  expect(h.onOpenBooking).toHaveBeenCalledWith('event', 'e1', false);
   // TanStack batches its notifications on a 0 ms timer.
   await waitFor(() => {
     expect(screen.queryByTestId('unread-booked')).toBeNull();

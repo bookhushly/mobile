@@ -20,20 +20,27 @@ export type DbMock = {
 
 export const ME = 'me@example.com';
 
-export async function showActions(target: ActionTarget) {
+type ReviewRequest = 'waiting' | 'ready';
+
+export async function showActions(
+  target: ActionTarget,
+  opts: { reviewRequest?: ReviewRequest } = {},
+) {
   const qc = makeQueryClient();
   const onTransferred = jest.fn();
-  const r = await render(
+  const view = (reviewRequest?: ReviewRequest) => (
     <BookingActions
       userId={USER}
       email={ME}
       target={target}
       today={TODAY}
       onTransferred={onTransferred}
-    />,
-    { wrapper: wrapper(qc) },
+      reviewRequest={reviewRequest}
+    />
   );
-  return { ...r, qc, onTransferred };
+  const r = await render(view(opts.reviewRequest), { wrapper: wrapper(qc) });
+  const setReviewRequest = (v: ReviewRequest) => r.rerender(view(v));
+  return { ...r, qc, onTransferred, setReviewRequest };
 }
 
 /** The Manage booking rows, in order. */

@@ -4,11 +4,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 
 import type { ListingKind } from '@/features/customer/domain/discover';
 import type { BookingKind } from '@/features/customer/domain/myBookings';
-import {
-  notificationBookingId,
-  notificationShareId,
-  notificationTarget,
-} from '@/features/customer/domain/notificationTarget';
+import { notificationTarget } from '@/features/customer/domain/notificationTarget';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useNotifications } from '@/features/customer/hooks/useNotifications';
 import type { NotificationRow as Row } from '@/features/customer/schemas/notifications';
@@ -39,8 +35,9 @@ const TRANSIENT = 'Couldn’t update — try again';
 type Props = {
   userId: string;
   onBack: () => void;
-  onOpenBooking: (kind: BookingKind, id: string) => void;
-  onOpenTab: (tab: 'bookings' | 'account') => void;
+  /** `review`: open it on the review form (a review request). */
+  onOpenBooking: (kind: BookingKind, id: string, review: boolean) => void;
+  onOpenTab: (tab: 'bookings' | 'account' | 'explore') => void;
   /** A friend's ticket request: Bookings, on that request. */
   onOpenShare: (shareId: string) => void;
   /** A support reply: the Nora chat, on that conversation when it names one. */
@@ -100,17 +97,11 @@ export function NotificationsScreen({
       notes.open(n);
     });
     const lists = my.bookings;
-
-    // Bookings not loaded yet (cold open, or failed with nothing saved): a booking notification
-    // can't be matched, so go to the Bookings tab rather than guess from the link (ruling).
-    if (lists === null && notificationBookingId(n) !== null && notificationShareId(n) === null) {
-      onOpenTab('bookings');
-      return;
-    }
-    const mine = lists === null ? [] : [...lists.today, ...lists.upcoming, ...lists.past];
+    const mine = lists === null ? null : [...lists.today, ...lists.upcoming, ...lists.past];
     const target = notificationTarget(n, mine);
     if (target === null) return;
-    if (target.kind === 'booking') onOpenBooking(target.bookingKind, target.id);
+    if (target.kind === 'booking')
+      onOpenBooking(target.bookingKind, target.id, target.review === true);
     else if (target.kind === 'ticketShare') onOpenShare(target.shareId);
     else if (target.kind === 'support') onOpenSupport(target.conversationId);
     else if (target.kind === 'listing') onOpenListing(target.listingKind, target.id);

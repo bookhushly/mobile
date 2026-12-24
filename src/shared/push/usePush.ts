@@ -48,12 +48,13 @@ export function usePush({ signedIn, mode, onOpen }: Props): void {
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const target = pushTarget(response.notification.request.content.data, mode);
     if (target === null) return;
+    // Browsing signed out with an old push still in the tray: an account page would never load.
+    if (!signedIn && target.kind !== 'event' && target.kind !== 'explore') return;
     // A tick later: on a cold start the mode's home redirect lands first, then this opens on top.
-    const t = setTimeout(() => {
+    // Never cancelled in a cleanup: clearing the response above re-runs this effect at once (Expo
+    // hands the hook null), and that cleanup ate every tap until 2026-12-24.
+    setTimeout(() => {
       onOpen(target);
     }, 0);
-    return () => {
-      clearTimeout(t);
-    };
-  }, [response, mode, onOpen]);
+  }, [response, mode, signedIn, onOpen]);
 }

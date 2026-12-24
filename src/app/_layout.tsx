@@ -63,7 +63,7 @@ function openPush(t: NonNullable<PushTarget>): void {
     case 'booking':
       router.push({
         pathname: '/my-booking/[kind]/[id]',
-        params: { kind: t.bookingKind, id: t.id },
+        params: { kind: t.bookingKind, id: t.id, ...(t.review === true ? { review: '1' } : {}) },
       });
       return;
     case 'request': {
@@ -91,6 +91,9 @@ function openPush(t: NonNullable<PushTarget>): void {
       return;
     case 'vendorRequest':
       router.push({ pathname: '/vendor/request/[id]', params: { id: t.id } });
+      return;
+    case 'explore':
+      router.navigate('/explore');
       return;
     case 'inbox':
       router.push('/notifications');

@@ -13,11 +13,14 @@ export default function NotificationsRoute() {
         if (router.canGoBack()) router.back();
         else router.replace('/bookings');
       }}
-      onOpenBooking={(kind, id) => {
-        router.push({ pathname: '/my-booking/[kind]/[id]', params: { kind, id } });
+      onOpenBooking={(kind, id, review) => {
+        router.push({
+          pathname: '/my-booking/[kind]/[id]',
+          params: { kind, id, ...(review ? { review: '1' } : {}) },
+        });
       }}
       onOpenTab={(tab) => {
-        router.navigate(tab === 'account' ? '/account' : '/bookings');
+        router.navigate(`/${tab}`);
       }}
       onOpenShare={(share) => {
         router.navigate({ pathname: '/bookings', params: { share } });

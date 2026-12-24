@@ -42,6 +42,22 @@ describe('pushTarget (web lib/push/dispatch.js data)', () => {
     expect(eventIdOf(42, null)).toBeNull();
   });
 
+  it('a review request opens its booking on the review form', () => {
+    expect(
+      pushTarget({ type: 'review_request', booking_type: 'hotel', booking_id: UUID }, 'customer'),
+    ).toEqual({ kind: 'booking', bookingKind: 'hotel', id: UUID, review: true });
+  });
+
+  it('a "browse what is new" push (/services) opens Explore, not a listing link', () => {
+    expect(pushTarget({ type: 'system', link: '/services' }, 'customer')).toEqual({
+      kind: 'explore',
+    });
+    expect(pushTarget({ type: 'system', link: `/services/${UUID}` }, 'customer')).toEqual({
+      kind: 'inbox',
+    });
+    expect(pushTarget({ type: 'system', link: '/services' }, 'vendor')).toBeNull();
+  });
+
   it('an unknown type still opens the inbox', () => {
     expect(pushTarget({ type: 'something_new', listing_id: UUID }, 'customer')).toEqual({
       kind: 'inbox',

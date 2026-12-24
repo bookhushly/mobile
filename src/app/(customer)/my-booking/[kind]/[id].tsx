@@ -3,9 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { bookingRefParams } from '@/features/customer/domain/routeParams';
 import { BookingScreen } from '@/features/customer/screens/BookingScreen';
+import { useFirstVisit } from '@/shared/platform/useFirstVisit';
 
 export default function MyBookingRoute() {
-  const params = useLocalSearchParams<{ kind: string; id: string }>();
+  const params = useLocalSearchParams<{ kind: string; id: string; review?: string }>();
+  const firstVisit = useFirstVisit();
   const state = useAuth((s) => s.state);
   const userId = state.status === 'signedIn' ? state.userId : '';
   const email = state.status === 'signedIn' ? state.email : '';
@@ -15,6 +17,7 @@ export default function MyBookingRoute() {
       email={email}
       // Anything but a booking kind and a UUID is "isn't on your account", without a query.
       booking={bookingRefParams(params.kind, params.id)}
+      openReview={params.review === '1' && firstVisit}
       onBack={() => {
         if (router.canGoBack()) router.back();
         else router.replace('/bookings');
