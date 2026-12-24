@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import type { ColorValue } from 'react-native';
 import { View } from 'react-native';
 
-import { color, radius, space } from '@/shared/theme';
+import { color, iconStroke, radius, space } from '@/shared/theme';
 
 // The indicator bar's size: short and slim, a mark rather than a fill (Expedia's active tab).
 const BAR_WIDTH = space.s7;
@@ -24,7 +24,7 @@ export function DeskTabIcon({ icon: Glyph, focused, tint, size }: Props) {
           backgroundColor: focused ? color.actionPressed : 'transparent',
         }}
       />
-      <Glyph color={tint} size={size} />
+      <Glyph color={tint} size={size} strokeWidth={iconStroke} />
     </View>
   );
 }
