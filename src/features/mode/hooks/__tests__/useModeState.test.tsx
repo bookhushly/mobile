@@ -1,6 +1,6 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react-native';
+import { useEffect, type ReactNode } from 'react';
 
 import type { ModeInputs } from '@/features/mode/domain/resolveMode';
 import { resolveRoute } from '@/features/mode/domain/route';
@@ -33,7 +33,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function routeOf(r: { current: ReturnType<typeof useModeState> }) {
+function routeOf(r: { current: Pick<ReturnType<typeof useModeState>, 'state' | 'chosen'> }) {
   return resolveRoute({
     versionOk: true,
     auth: 'signedIn',
@@ -188,4 +188,74 @@ it('sign-out (the always-wipes) deletes the cached resolution', async () => {
   await seedCache('u6', customer);
   await runAlwaysWipes();
   expect(mockKv.dump()['bh.mode.last.u6']).toBeUndefined();
+});
+
+// The mode-error route calls this hook too (for retry). Mounting it must not look the account up
+// again: that put the root back on loading, which closed the screen, and it reopened on the next
+// failure, about once a second, too fast to tap Sign out (2026-12-24).
+describe('with the mode error screen mounted', () => {
+  let shown: ReturnType<typeof resolveRoute>[] = [];
+  let retry: () => void = () => undefined;
+  function ErrorRoute() {
+    const mode = useModeState('u-loop');
+    useEffect(() => {
+      retry = mode.retry;
+    });
+    return null;
+  }
+  function Root() {
+    const { state, chosen } = useModeState('u-loop');
+    const route = routeOf({ current: { state, chosen } });
+    useEffect(() => {
+      shown.push(route);
+    }, [route]);
+    return route === 'modeError' ? <ErrorRoute /> : null;
+  }
+  const settle = () =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(5_000);
+    });
+
+  beforeEach(() => {
+    shown = [];
+  });
+
+  it('stays on the error, and looks the account up only when asked to retry', async () => {
+    mockLoad.mockResolvedValue(err({ kind: 'notFound' }));
+    await render(<Root />, { wrapper });
+    await settle();
+    expect(shown).toEqual(['loading', 'modeError']);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+
+    await act(() => {
+      retry();
+    });
+    await settle();
+    expect(mockLoad).toHaveBeenCalledTimes(2);
+    expect(shown.at(-1)).toBe('modeError');
+
+    mockLoad.mockResolvedValue(ok(customer));
+    await act(() => {
+      retry();
+    });
+    await settle();
+    expect(shown.at(-1)).toBe('customer');
+  });
+});
+
+it('signing out and back in looks the account up again after an error', async () => {
+  mockLoad.mockResolvedValueOnce(err({ kind: 'notFound' }));
+  const { result, rerender } = await renderHook(
+    ({ id }: { id: string | null }) => useModeState(id),
+    { wrapper, initialProps: { id: 'u-back' } },
+  );
+  await waitFor(() => {
+    expect(routeOf(result)).toBe('modeError');
+  });
+  await rerender({ id: null });
+  mockLoad.mockResolvedValueOnce(ok(customer));
+  await rerender({ id: 'u-back' });
+  await waitFor(() => {
+    expect(routeOf(result)).toBe('customer');
+  });
 });
