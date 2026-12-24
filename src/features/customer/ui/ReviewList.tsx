@@ -96,7 +96,7 @@ export function ReviewItem({ r }: { r: Review }) {
       }}
     >
       <View accessible accessibilityLabel={spoken(r)} style={{ gap: space.s2 }}>
-        <Text variant="headline" tabular>
+        <Text variant="bodyStrong" tabular>
           {heading(r)}
         </Text>
         <Text variant="bodySm" tone="textSecondary" numberOfLines={1}>

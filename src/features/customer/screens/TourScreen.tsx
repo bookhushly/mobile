@@ -169,7 +169,7 @@ export function TourScreen({ onDone }: Props) {
               tier={tier}
             />
             <Stack gap="s3" style={{ paddingHorizontal: space.s5, paddingTop: space.s7 }}>
-              <Text variant="displaySm" accessibilityRole="header">
+              <Text variant="display" accessibilityRole="header">
                 {item.headline}
               </Text>
               <Text variant="body" tone="textSecondary">

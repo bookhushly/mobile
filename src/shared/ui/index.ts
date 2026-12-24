@@ -15,7 +15,7 @@ export { EmptyState } from './EmptyState';
 export { ErrorState } from './ErrorState';
 export { FieldError } from './FieldError';
 export { FilterChips } from './FilterChips';
-export { Header } from './Header';
+export { Header, PageTitle } from './Header';
 export { Icon } from './Icon';
 export { IconButton } from './IconButton';
 export { Illustration } from './Illustration';

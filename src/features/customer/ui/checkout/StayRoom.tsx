@@ -24,7 +24,7 @@ export function StayRoom({ roomType, rates, rateId, beds, onRate }: Props) {
     <Stack gap="s5">
       <Card>
         <View style={{ gap: space.s2 }} testID="room-summary">
-          <Text variant="headline">{roomType.name ?? 'Room'}</Text>
+          <Text variant="bodyStrong">{roomType.name ?? 'Room'}</Text>
           {beds !== null ? (
             <Text variant="bodySm" tone="textSecondary">
               {beds}
@@ -39,7 +39,7 @@ export function StayRoom({ roomType, rates, rateId, beds, onRate }: Props) {
       </Card>
       {rates.length > 1 ? (
         <Stack gap="s2" testID="bed-options">
-          <Text variant="title" accessibilityRole="header">
+          <Text variant="headline" accessibilityRole="header">
             Bed option
           </Text>
           {rates.map((r) => (

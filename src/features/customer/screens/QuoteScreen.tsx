@@ -90,7 +90,7 @@ export function QuoteScreen<R extends RfqRow, B>({
 
   if (r === null || o === null) {
     return (
-      <Screen header={<Header title="Quote" left={back} />}>
+      <Screen header={<Header title="" left={back} />}>
         {q.loading ? (
           <SkeletonRows count={4} />
         ) : r !== null ? (
@@ -156,7 +156,7 @@ export function QuoteScreen<R extends RfqRow, B>({
   return (
     <Screen
       scroll
-      header={<Header title="Quote" left={back} />}
+      header={<Header title="" left={back} />}
       footer={
         open ? (
           <View style={{ gap: space.s5 }}>
@@ -185,7 +185,7 @@ export function QuoteScreen<R extends RfqRow, B>({
           <QuotePhotos photos={photos} label={name} icon={terms.icon} />
         )}
         <View style={{ gap: space.s2 }}>
-          <Text variant="titleLg" accessibilityRole="header">
+          <Text variant="display" accessibilityRole="header">
             {name}
           </Text>
           <View

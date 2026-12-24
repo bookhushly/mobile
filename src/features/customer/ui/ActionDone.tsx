@@ -8,7 +8,7 @@ export function ActionDone({ title, message }: Props) {
   return (
     <Stack gap="s5">
       <SuccessMark size={64} animate />
-      <Text variant="titleLg" accessibilityRole="header" accessibilityLiveRegion="polite">
+      <Text variant="display" accessibilityRole="header" accessibilityLiveRegion="polite">
         {title}
       </Text>
       {message !== undefined && message !== null ? (

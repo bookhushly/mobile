@@ -100,7 +100,7 @@ export function SignInScreen({
       }
     >
       <Stack gap="s3">
-        <Text variant="displaySm" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           Welcome back
         </Text>
         <Text variant="subtitle" tone="textSecondary">

@@ -82,7 +82,7 @@ export function TodayCard({
             {`Today · ${kindWord(b.kind)}`}
           </Text>
         ) : null}
-        <Text variant="title" numberOfLines={2}>
+        <Text variant="bodyStrong" numberOfLines={2}>
           {title}
         </Text>
         <Text variant="body" tone="textSecondary">

@@ -18,7 +18,7 @@ export function FilterSection({ title, subtitle, children }: Props) {
       }}
     >
       <View style={{ gap: space.s2 }}>
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="headline" accessibilityRole="header">
           {title}
         </Text>
         {subtitle !== undefined ? (

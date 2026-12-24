@@ -213,7 +213,7 @@ export function CodeScreen({
       }
     >
       <Stack gap="s3">
-        <Text variant="displaySm" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           {TITLE[purpose]}
         </Text>
         <Inline gap="s2" style={{ flexWrap: 'wrap' }}>

@@ -85,7 +85,7 @@ export function TripFlowScreen({ userId, onClose, onCreated }: Props) {
   const { title, note } = TITLE[step];
   const heading = (
     <View style={{ gap: space.s2 }}>
-      <Text variant="titleLg" accessibilityRole="header">
+      <Text variant="display" accessibilityRole="header">
         {title}
       </Text>
       {note === undefined ? null : (

@@ -91,7 +91,7 @@ export function QuoteCard({
         )}
         <View style={{ padding: space.s5, gap: space.s3 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s3 }}>
-            <Text variant="title" style={{ flex: 1 }} numberOfLines={2}>
+            <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={2}>
               {name}
             </Text>
             <RatingLine

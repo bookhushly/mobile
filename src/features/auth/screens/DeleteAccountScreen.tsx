@@ -162,7 +162,7 @@ export function DeleteAccountScreen({
       }
     >
       <Stack gap="s3">
-        <Text variant="displaySm" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           Delete your account
         </Text>
         <Text variant="body" tone="textSecondary">
