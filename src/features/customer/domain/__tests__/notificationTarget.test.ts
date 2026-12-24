@@ -203,3 +203,59 @@ it('notificationBookingId reads data.bookingId or data.booking_id, else null', (
   expect(notificationBookingId(n({ data: { bookingId: '' } }))).toBeNull();
   expect(notificationBookingId(n())).toBeNull();
 });
+
+describe('review requests and Explore', () => {
+  const ID = '11111111-2222-4333-8444-555555555555';
+  const ask = (data: Record<string, unknown>) =>
+    n({ type: 'review_request', data, link: '/dashboard/customer' });
+
+  it('a review request opens its booking on the review form', () => {
+    expect(notificationTarget(ask({ booking_id: 'h1' }), bookings)).toEqual({
+      kind: 'booking',
+      bookingKind: 'hotel',
+      id: 'h1',
+      review: true,
+    });
+  });
+
+  it('before my bookings load, the notification’s own kind opens the booking', () => {
+    expect(notificationTarget(ask({ booking_type: 'hotel', booking_id: ID }), null)).toEqual({
+      kind: 'booking',
+      bookingKind: 'hotel',
+      id: ID,
+      review: true,
+    });
+  });
+
+  it('a booking missing from my list (older, or the saved copy) opens by its own kind', () => {
+    expect(notificationTarget(ask({ booking_type: 'hotel', booking_id: ID }), [])).toEqual({
+      kind: 'booking',
+      bookingKind: 'hotel',
+      id: ID,
+      review: true,
+    });
+  });
+
+  it('a vendor notification about someone else’s booking opens nothing here', () => {
+    const row = n({
+      data: { booking_type: 'hotel', booking_id: ID },
+      link: '/vendor/dashboard',
+    });
+    expect(notificationTarget(row, bookings)).toBeNull();
+  });
+
+  it.each([
+    { booking_id: ID },
+    { booking_type: 'yacht', booking_id: ID },
+    { booking_type: 'hotel', booking_id: '../x' },
+  ])('before my bookings load, %j is not guessed at: the Bookings tab', (data) => {
+    expect(notificationTarget(ask(data), null)).toEqual({ kind: 'tab', tab: 'bookings' });
+  });
+
+  it('/services opens Explore', () => {
+    expect(notificationTarget(n({ type: 'system', link: '/services' }), bookings)).toEqual({
+      kind: 'tab',
+      tab: 'explore',
+    });
+  });
+});

@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
+import { useState } from 'react';
 
 import { pushRegistration } from '@/shared/push/pushDevice';
 import { usePush } from '@/shared/push/usePush';
@@ -97,4 +98,36 @@ it('a tap that lands in a staff mode is dropped, not opened later in customer mo
   await rerender({ mode: 'customer' });
   await tick();
   expect(onOpen).not.toHaveBeenCalled();
+});
+
+it('still opens when clearing the tap empties the hook, as Expo does', async () => {
+  // The real hook re-renders with null as soon as the response is cleared.
+  lastResponse.mockImplementation(() => {
+    const [r, setR] = useState<Notifications.NotificationResponse | null>(() =>
+      tapped({ type: 'review_request', booking_type: 'hotel', booking_id: UUID }),
+    );
+    jest.mocked(Notifications.clearLastNotificationResponse).mockImplementation(() => {
+      setR(null);
+    });
+    return r;
+  });
+  const onOpen = jest.fn();
+  await renderHook(() => {
+    usePush({ signedIn: true, mode: 'customer', onOpen });
+  });
+  await tick();
+  expect(onOpen).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [{ type: 'review_request', booking_type: 'hotel', booking_id: UUID }, 0],
+  [{ type: 'system', link: '/services' }, 1],
+])('browsing signed out, %j opens %i pages', async (data, times) => {
+  lastResponse.mockReturnValue(tapped(data));
+  const onOpen = jest.fn();
+  await renderHook(() => {
+    usePush({ signedIn: false, mode: 'customer', onOpen });
+  });
+  await tick();
+  expect(onOpen).toHaveBeenCalledTimes(times);
 });

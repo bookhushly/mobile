@@ -3,7 +3,10 @@ import type { BookingKind, MyBooking } from '@/features/customer/domain/myBookin
 import {
   EVENT_TYPES,
   eventIdOf,
+  isBookingKind,
+  isExploreLink,
   isUuid,
+  REVIEW_REQUEST,
   SHARE_RECEIVED,
   SUPPORT_REPLY,
   supportConversation,
@@ -11,11 +14,12 @@ import {
 import type { NotificationRow } from '@/features/customer/schemas/notifications';
 
 export type NotificationTarget =
-  | { kind: 'booking'; bookingKind: BookingKind; id: string }
+  /** `review`: a review request, so the booking opens on its review form. */
+  | { kind: 'booking'; bookingKind: BookingKind; id: string; review?: true }
   | { kind: 'ticketShare'; shareId: string }
   /** A support reply: the Nora chat on that conversation (`null`: the newest open one). */
   | { kind: 'support'; conversationId: string | null }
-  | { kind: 'tab'; tab: 'bookings' | 'account' }
+  | { kind: 'tab'; tab: 'bookings' | 'account' | 'explore' }
   /** A listing page (`/services/{id}`: the waitlist and follow notifications). */
   | { kind: 'listing'; listingKind: ListingKind; id: string }
   | null;
@@ -63,9 +67,10 @@ function listingOf(path: string): NotificationTarget {
 
 const under = (path: string, base: string): boolean => path === base || path.startsWith(`${base}/`);
 
+/** `myBookings` is null while the list hasn't loaded (or failed with nothing saved). */
 export function notificationTarget(
   n: NotificationRow,
-  myBookings: readonly MyBooking[],
+  myBookings: readonly MyBooking[] | null,
 ): NotificationTarget {
   // A received share's `booking_id` is the sender's booking: open the request, not a booking.
   if (n.type === SHARE_RECEIVED) {
@@ -80,10 +85,22 @@ export function notificationTarget(
     if (eventId !== null) return { kind: 'listing', listingKind: 'event', id: eventId };
   }
   const id = bookingIdOf(n.data);
-  const hit = id === null ? undefined : myBookings.find((b) => b.id === id);
-  if (hit !== undefined) return { kind: 'booking', bookingKind: hit.kind, id: hit.id };
-
+  const review = n.type === REVIEW_REQUEST ? { review: true as const } : {};
+  const hit = id === null ? undefined : myBookings?.find((b) => b.id === id);
+  if (hit !== undefined) return { kind: 'booking', bookingKind: hit.kind, id: hit.id, ...review };
   const path = n.link === null ? null : pathOf(n.link);
+  if (id !== null) {
+    // No match: not loaded yet, an older list, or the saved copy (which has no past bookings). The
+    // notification's own kind will do (the server writes it with the id), unless its link is not a
+    // customer page (a vendor's notification). Without one, the link decides; before the list has
+    // loaded, the Bookings tab rather than a guess (ruling).
+    const kind = n.data?.booking_type ?? n.data?.bookingType;
+    if (isBookingKind(kind) && isUuid(id) && (path === null || under(path, CUSTOMER)))
+      return { kind: 'booking', bookingKind: kind, id, ...review };
+    if (myBookings === null) return { kind: 'tab', tab: 'bookings' };
+  }
+  if (isExploreLink(n.link)) return { kind: 'tab', tab: 'explore' };
+
   if (path === null) return null;
   if (ACCOUNT_PATHS.some((p) => under(path, p))) return { kind: 'tab', tab: 'account' };
   if (under(path, CUSTOMER)) return { kind: 'tab', tab: 'bookings' };

@@ -25,7 +25,10 @@ import { TransferSheet } from '@/features/customer/ui/TransferSheet';
 import { clock } from '@/shared/api/instance';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 import { maskEmail } from '@/shared/lib/maskEmail';
+import { useNoSheetOpen } from '@/shared/ui';
 
+/** A review request gives up on opening the form if the booking takes longer than this to load. */
+export const REVIEW_WAIT_MS = 5000;
 /** iOS: leave this long after closing the sheet if its dismissal never arrives. */
 export const LEAVE_FALLBACK_MS = 600;
 
@@ -37,11 +40,23 @@ type Props = {
   today: IsoDate;
   /** After a transfer: leave the booking (it is no longer this user's). */
   onTransferred: () => void;
+  /**
+   * From a review request: open the review form once `target` is fresh (`ready`), if a review can
+   * still be left. It ends for good when the user picks an action or the wait runs out.
+   */
+  reviewRequest?: 'waiting' | 'ready';
 };
 
 // Spec E9: the Manage booking rows and their sheets. One sheet at a time; a sheet closes before
 // the screen navigates (iOS: after it has slid away).
-export function BookingActions({ userId, email, target, today, onTransferred }: Props) {
+export function BookingActions({
+  userId,
+  email,
+  target,
+  today,
+  onTransferred,
+  reviewRequest,
+}: Props) {
   const { kind, row } = target;
   const nowMs = clock.serverNow();
   const f = actionFacts(target, today, nowMs);
@@ -54,6 +69,24 @@ export function BookingActions({ userId, email, target, today, onTransferred }: 
   const review = usePostReview(userId, f.review);
   const qc = useQueryClient();
   const [open, setOpen] = useState<BookingAction | null>(null);
+  // Waits for this phone's list of reviewed places, so a request already answered opens no form.
+  const noSheetOpen = useNoSheetOpen();
+  const [reviewAnswered, setReviewAnswered] = useState(false);
+  if (reviewRequest === 'ready' && !reviewAnswered && review.ready && noSheetOpen) {
+    setReviewAnswered(true);
+    if (f.actions.includes('review') && !review.reviewed) setOpen('review');
+  }
+
+  // A form that covers the page long after the tap is worse than none: the row is still there.
+  useEffect(() => {
+    if (reviewRequest !== 'waiting') return;
+    const t = setTimeout(() => {
+      setReviewAnswered(true);
+    }, REVIEW_WAIT_MS);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [reviewRequest]);
 
   // A transfer that landed: navigate once the sheet is gone. If the screen unmounts first (the
   // booking query was dropped), navigate from the cleanup instead.
@@ -101,6 +134,7 @@ export function BookingActions({ userId, email, target, today, onTransferred }: 
   // Ruling (a): while a lost cancel or transfer is unsettled, Cancel, Transfer and Refund all open
   // the sheet of the action actually sent, so its own Check again (and side effects) settles it.
   const openAction = (a: BookingAction) => {
+    setReviewAnswered(true);
     setOpen(
       latch !== null && a !== 'review' && (latch.action === 'cancel' || latch.action === 'transfer')
         ? latch.action

@@ -13,6 +13,7 @@ import { EventDetails } from '@/features/customer/ui/EventDetails';
 import { HotelDetails } from '@/features/customer/ui/HotelDetails';
 import { NeedHelpRow } from '@/features/customer/ui/NeedHelpRow';
 import { SavedDetails } from '@/features/customer/ui/SavedDetails';
+import type { IsoDate } from '@/shared/lib/lagosDay';
 import { ErrorState, SkeletonRows } from '@/shared/ui';
 
 type Handlers = {
@@ -30,6 +31,8 @@ type Props = Handlers & {
   email: string;
   /** null: the route params weren't a booking kind and UUID. */
   booking: { kind: BookingKind; id: string } | null;
+  /** From a review request: open on the review form when a review can still be left. */
+  openReview?: boolean;
 };
 
 function NotYours({ onBack }: { onBack: () => void }) {
@@ -84,10 +87,14 @@ function settle<R>(
   );
 }
 
-type One = Handlers & { userId: string; email: string; id: string };
+type One = Handlers & { userId: string; email: string; id: string; openReview: boolean };
 
 // Manage booking, then the quiet "Need help?" row; a received event has only the help row.
-function manage(p: One, target: ActionTarget | null, today: string): ReactNode {
+function manage(
+  p: One,
+  target: ActionTarget | null,
+  b: { today: IsoDate; fresh: boolean },
+): ReactNode {
   return (
     <>
       {target === null ? null : (
@@ -95,7 +102,9 @@ function manage(p: One, target: ActionTarget | null, today: string): ReactNode {
           userId={p.userId}
           email={p.email}
           target={target}
-          today={today}
+          today={b.today}
+          // Not on the list's older copy: it may say the booking can't be reviewed yet.
+          reviewRequest={p.openReview ? (b.fresh ? 'ready' : 'waiting') : undefined}
           onTransferred={p.onTransferred}
         />
       )}
@@ -122,7 +131,7 @@ function EventBooking(p: One) {
       onRefresh={b.refetch}
       onShowTickets={h.onShowTickets}
       received={b.received ?? null}
-      manage={manage(p, b.received ? null : { kind: 'event', row }, b.today)}
+      manage={manage(p, b.received ? null : { kind: 'event', row }, b)}
     />
   ));
 }
@@ -139,7 +148,7 @@ function HotelBooking(p: One) {
       onBack={h.onBack}
       onRefresh={b.refetch}
       onShowCheckInCode={h.onShowCheckInCode}
-      manage={manage(p, { kind: 'hotel', row }, b.today)}
+      manage={manage(p, { kind: 'hotel', row }, b)}
     />
   ));
 }
@@ -155,22 +164,21 @@ function ApartmentBooking(p: One) {
       today={b.today}
       onBack={h.onBack}
       onRefresh={b.refetch}
-      manage={manage(p, { kind: 'apartment', row }, b.today)}
+      manage={manage(p, { kind: 'apartment', row }, b)}
     />
   ));
 }
 
 // C12: one booking's details, per kind.
-export function BookingScreen({ userId, email, booking, ...h }: Props) {
+export function BookingScreen({ userId, email, booking, openReview = false, ...h }: Props) {
   if (booking === null) return <NotYours onBack={h.onBack} />;
+  const one = { userId, email, id: booking.id, openReview, ...h };
   switch (booking.kind) {
     case 'event':
-      return <EventBooking key={booking.id} userId={userId} email={email} id={booking.id} {...h} />;
+      return <EventBooking key={booking.id} {...one} />;
     case 'hotel':
-      return <HotelBooking key={booking.id} userId={userId} email={email} id={booking.id} {...h} />;
+      return <HotelBooking key={booking.id} {...one} />;
     case 'apartment':
-      return (
-        <ApartmentBooking key={booking.id} userId={userId} email={email} id={booking.id} {...h} />
-      );
+      return <ApartmentBooking key={booking.id} {...one} />;
   }
 }

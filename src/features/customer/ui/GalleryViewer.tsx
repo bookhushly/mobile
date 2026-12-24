@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { color, density, space } from '@/shared/theme';
-import { IconButton, Text, useMotionTier } from '@/shared/ui';
+import { IconButton, Text, useCountSheet, useMotionTier } from '@/shared/ui';
 
 type Props = {
   title: string;
@@ -27,6 +27,7 @@ type Props = {
 export function GalleryViewer({ title, images, startIndex, onClose }: Props) {
   const { width } = useWindowDimensions();
   const tier = useMotionTier();
+  useCountSheet(true);
   const start = Math.min(images.length - 1, Math.max(0, startIndex));
   const [index, setIndex] = useState(start);
   const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {

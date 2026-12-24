@@ -7,6 +7,7 @@ import { borderWidth, color, space } from '@/shared/theme';
 
 import { IconButton } from './IconButton';
 import { useMotionTier } from './motion';
+import { useCountSheet } from './openSheets';
 import { Text } from './Text';
 
 // Room for a text action on the right ("Clear") and the same on the left, so the title centres.
@@ -45,6 +46,7 @@ export function Sheet({
   children,
 }: Props) {
   const tier = useMotionTier();
+  useCountSheet(visible);
   // With nothing on the right, both sides shrink to the close button so the title gets the room.
   const side = right === undefined ? MIN_SIDE : SIDE;
   // Context, not the hook: the hook throws without a provider, which bare unit renders lack.

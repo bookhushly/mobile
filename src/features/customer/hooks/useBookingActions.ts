@@ -255,6 +255,8 @@ export function usePostReview(
   state: ActionState<ReviewDone>;
   /** Posted from this device, or the server said it was already reviewed. */
   reviewed: boolean;
+  /** `reviewed` is known (read from this device). */
+  ready: boolean;
   post: (rating: number, comment: string) => Promise<ActionResult<ReviewDone> | null>;
   reset: () => void;
 } {
@@ -282,5 +284,11 @@ export function usePostReview(
       }),
     [run, mark, qc, listingId, type],
   );
-  return { state, reviewed: listingId !== null && marks.has(listingId), post, reset };
+  return {
+    state,
+    reviewed: listingId !== null && marks.has(listingId),
+    ready: marks.ready,
+    post,
+    reset,
+  };
 }

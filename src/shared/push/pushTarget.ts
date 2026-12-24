@@ -6,7 +6,8 @@
 import { z } from 'zod';
 
 export type PushTarget =
-  | { kind: 'booking'; bookingKind: BookingKind; id: string }
+  /** `review`: a review request, so the booking opens on its review form. */
+  | { kind: 'booking'; bookingKind: BookingKind; id: string; review?: true }
   | {
       kind: 'request';
       requestType: RequestType;
@@ -20,6 +21,8 @@ export type PushTarget =
   | { kind: 'support'; conversationId: string | null }
   /** An event's page: tickets are back (waitlist) or an organiser I follow posted it (web #285). */
   | { kind: 'event'; id: string }
+  /** "Browse new hotels…": Explore. */
+  | { kind: 'explore' }
   | { kind: 'inbox' }
   | null;
 
@@ -28,6 +31,11 @@ export const CLAIM_TYPE = 'push_token_claim';
 export const SHARE_RECEIVED = 'ticket_share_received';
 /** Web notification type for a support agent's reply (`docs/mobile/SUPPORT_CHAT_API.md` §5). */
 export const SUPPORT_REPLY = 'support_reply';
+/** Web notification type for "How was your stay?". */
+export const REVIEW_REQUEST = 'review_request';
+/** The web's browse page (`/services`, a path or an absolute URL), which is Explore here. */
+export const isExploreLink = (link: unknown): boolean =>
+  typeof link === 'string' && /^(?:https?:\/\/[^/]+)?\/services\/?(?:[?#].*)?$/i.test(link.trim());
 const conversationUuid = z.uuid();
 
 /** The conversation a `support_reply` names, when it is a UUID. */
@@ -44,7 +52,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export const isUuid = (v: string): boolean => UUID.test(v);
 type BookingKind = 'event' | 'hotel' | 'apartment';
 type RequestType = 'car_rental' | 'logistics' | 'security';
-const isBookingKind = (v: string | null): v is BookingKind =>
+export const isBookingKind = (v: unknown): v is BookingKind =>
   v === 'event' || v === 'hotel' || v === 'apartment';
 const isRequestType = (v: string | null): v is RequestType =>
   v === 'car_rental' || v === 'logistics' || v === 'security';
@@ -99,9 +107,15 @@ export function pushTarget(data: unknown, mode: string): PushTarget {
   const bookingKind = field(data, 'booking_type');
   const bookingId = uuid(data, 'booking_id');
   if (isBookingKind(bookingKind) && bookingId !== null)
-    return { kind: 'booking', bookingKind, id: bookingId };
+    return {
+      kind: 'booking',
+      bookingKind,
+      id: bookingId,
+      ...(type === REVIEW_REQUEST ? { review: true as const } : {}),
+    };
   if (isRequestType(requestType) && requestId !== null)
     return { kind: 'request', requestType, id: requestId, offerId: uuid(data, 'offerId') };
+  if (isExploreLink(field(data, 'link'))) return { kind: 'explore' };
   return { kind: 'inbox' };
 }
 

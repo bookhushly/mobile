@@ -1,10 +1,13 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, renderHook, screen, within } from '@testing-library/react-native';
 
 import { cancelBooking, requestRefund } from '@/features/customer/api/bookingActionsApi';
 import { unsettled } from '@/features/customer/hooks/unsettled';
+import { REVIEW_WAIT_MS } from '@/features/customer/ui/BookingActions';
 import type { ApiError } from '@/shared/lib/errors';
 import type { memoryKv } from '@/shared/lib/kv';
 import { err, ok } from '@/shared/lib/result';
+import { useCountSheet } from '@/shared/ui';
+import { SHEET_GONE_MS } from '@/shared/ui/openSheets';
 
 import { ap, ev, ho, USER } from '../../hooks/__tests__/customerTestUtils';
 import { pastEvent, rowNames, showActions, type DbMock } from './actionsKit';
@@ -260,6 +263,77 @@ describe('Refund sheet', () => {
       await screen.findByText('You’ve already asked for a refund for this booking.'),
     ).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Refund requested' })).toBeTruthy();
+    await r.unmount();
+  });
+});
+
+describe('opened from a review request', () => {
+  const stayed = { check_in_date: '2026-10-10', check_out_date: '2026-10-12' };
+  const hotel = (over: Parameters<typeof ho>[0]) => ({ kind: 'hotel' as const, row: ho(over) });
+
+  it('shows the review form at once, and only once', async () => {
+    const r = await showActions(hotel(stayed), { reviewRequest: 'ready' });
+    expect(await screen.findByRole('button', { name: 'Post review' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
+    await r.unmount();
+  });
+
+  it('stays closed for a place already reviewed on this phone', async () => {
+    const target = hotel(stayed);
+    await mockKv.set(`bh.reviewed.${USER}`, JSON.stringify([target.row.hotel?.id]));
+    const r = await showActions(target, { reviewRequest: 'ready' });
+    expect(await screen.findByLabelText('Reviewed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
+    await r.unmount();
+  });
+
+  it('never opens by itself after the user opened and closed it while the booking loaded', async () => {
+    const r = await showActions(hotel(stayed), { reviewRequest: 'waiting' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Write a review' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await act(() => new Promise<void>((done) => setTimeout(done, SHEET_GONE_MS + 50)));
+    await r.setReviewRequest('ready');
+    expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
+    await r.unmount();
+  });
+
+  it('opens when the booking arrives, but not after too long a wait', async () => {
+    const quick = await showActions(hotel(stayed), { reviewRequest: 'waiting' });
+    await screen.findByRole('button', { name: 'Write a review' });
+    await quick.setReviewRequest('ready');
+    expect(await screen.findByRole('button', { name: 'Post review' })).toBeTruthy();
+    await quick.unmount();
+    await act(() => new Promise<void>((done) => setTimeout(done, SHEET_GONE_MS + 50)));
+
+    const slow = await showActions(hotel(stayed), { reviewRequest: 'waiting' });
+    await screen.findByRole('button', { name: 'Write a review' });
+    await act(() => new Promise<void>((done) => setTimeout(done, REVIEW_WAIT_MS + 50)));
+    await slow.setReviewRequest('ready');
+    expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
+    await slow.unmount();
+  });
+
+  it('waits for another open sheet to go away, then opens', async () => {
+    const other = await renderHook(
+      (v: { open: boolean }) => {
+        useCountSheet(v.open);
+      },
+      { initialProps: { open: true } },
+    );
+    const r = await showActions(hotel(stayed), { reviewRequest: 'ready' });
+    expect(await screen.findByRole('button', { name: 'Write a review' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
+    await other.rerender({ open: false });
+    expect(await screen.findByRole('button', { name: 'Post review' })).toBeTruthy();
+    await r.unmount();
+    await other.unmount();
+  });
+
+  it('stays closed when the booking can’t be reviewed', async () => {
+    const r = await showActions(hotel(futureHotel), { reviewRequest: 'ready' });
+    expect(await screen.findByRole('button', { name: 'Cancel booking' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
     await r.unmount();
   });
 });

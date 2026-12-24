@@ -77,6 +77,7 @@ function loaded(over: Partial<ReturnType<typeof useBooking>>) {
     savedAt: null,
     today: TODAY,
     error: false,
+    fresh: true,
     refetch: jest.fn(() => Promise.resolve()),
     ...over,
   });
