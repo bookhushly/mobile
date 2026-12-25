@@ -18,7 +18,7 @@ type Props = {
   /** Back to Welcome; the header button is hidden when absent (bare unit renders). */
   onBack?: () => void;
   /** Terms and privacy pages; the line is left out when absent (bare unit renders). */
-  onOpenLink?: (url: string) => void;
+  onOpenLegal?: (doc: 'terms' | 'privacy') => void;
 };
 
 type FieldErrors = { email?: string; password?: string };
@@ -45,7 +45,7 @@ export function SignInScreen({
   onCreateAccount,
   onConfirmEmail,
   onBack,
-  onOpenLink,
+  onOpenLegal,
 }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -95,7 +95,7 @@ export function SignInScreen({
           <View style={{ alignItems: 'center' }}>
             <TextLink size="lg" label="New here? Create account" onPress={onCreateAccount} />
           </View>
-          {onOpenLink !== undefined ? <TermsLine onOpenLink={onOpenLink} /> : null}
+          {onOpenLegal !== undefined ? <TermsLine onOpenLegal={onOpenLegal} /> : null}
         </>
       }
     >

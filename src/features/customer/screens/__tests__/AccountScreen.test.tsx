@@ -105,6 +105,8 @@ async function open(over: { modeSwitcher?: React.ReactNode } = {}) {
   const h = {
     onSignOut: jest.fn(),
     onPrivacy: jest.fn(),
+    onHelp: jest.fn(),
+    onTerms: jest.fn(),
     onChatWithNora: jest.fn(),
     onEditProfile: jest.fn(),
     onOpenBooking: jest.fn(),
@@ -140,10 +142,16 @@ it('shows the header, each detail, help links and the version', async () => {
   expect(screen.getByText('12 Marina Road')).toBeTruthy();
   expect(screen.getByText('Version 1.2.3')).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Help centre, opens bookhushly.com' }));
-  expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/help');
-  await fireEvent.press(screen.getByRole('button', { name: 'Terms, opens bookhushly.com' }));
-  expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/terms');
+  expect(openBrowserAsync).not.toHaveBeenCalled();
+});
+
+it('opens the Help centre and Terms in the app', async () => {
+  withProfile({ ...empty, name: 'Ada' });
+  const h = await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Help centre' }));
+  expect(h.onHelp).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Terms' }));
+  expect(h.onTerms).toHaveBeenCalledTimes(1);
 });
 
 it('falls back to the email letter for the avatar', async () => {

@@ -11,7 +11,14 @@ const noop = () => undefined;
 
 async function show(over: Partial<Parameters<typeof SignedOutAccount>[0]> = {}) {
   await render(
-    <SignedOutAccount onSignIn={noop} onCreateAccount={noop} onChatWithNora={noop} {...over} />,
+    <SignedOutAccount
+      onSignIn={noop}
+      onCreateAccount={noop}
+      onChatWithNora={noop}
+      onHelp={noop}
+      onLegal={noop}
+      {...over}
+    />,
   );
 }
 
@@ -44,10 +51,15 @@ it('says what an account gives, each as one line for a screen reader', async () 
 });
 
 it('keeps Help and Legal, with no sign out or delete', async () => {
-  await show();
-  expect(screen.getByRole('button', { name: 'Help centre, opens bookhushly.com' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Terms, opens bookhushly.com' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Privacy policy, opens bookhushly.com' })).toBeTruthy();
+  const onHelp = jest.fn();
+  const onLegal = jest.fn();
+  await show({ onHelp, onLegal });
+  await fireEvent.press(screen.getByRole('button', { name: 'Help centre' }));
+  expect(onHelp).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Terms' }));
+  expect(onLegal).toHaveBeenLastCalledWith('terms');
+  await fireEvent.press(screen.getByRole('button', { name: 'Privacy policy' }));
+  expect(onLegal).toHaveBeenLastCalledWith('privacy');
   expect(screen.queryByText('Sign out')).toBeNull();
   expect(screen.queryByText('Delete account')).toBeNull();
 });

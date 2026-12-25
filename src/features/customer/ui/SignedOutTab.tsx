@@ -21,6 +21,8 @@ const HOTEL = require('../../../../assets/images/auth/hotel.webp') as number;
 const APARTMENT = require('../../../../assets/images/auth/apartment.webp') as number;
 const EVENT = require('../../../../assets/images/auth/event.webp') as number;
 const TRIP = require('../../../../assets/images/trips/trip.webp') as number;
+// The same photo at the cover's size: the card copy is 720 wide and went soft across the page.
+const TRIP_COVER = require('../../../../assets/images/trips/trip-cover.webp') as number;
 
 type Copy = {
   page: string;
@@ -62,7 +64,7 @@ const COPY: Record<SignedOutTabName, Copy> = {
   },
   saved: {
     page: 'Saved',
-    cover: TRIP,
+    cover: TRIP_COVER,
     photos: [APARTMENT, EVENT, HOTEL],
     kind: 'saved',
     photosLabel: 'An apartment, an event and a hotel, each saved',

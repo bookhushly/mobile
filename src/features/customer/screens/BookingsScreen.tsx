@@ -3,7 +3,6 @@ import {
   ChevronRight,
   CircleCheck,
   CircleHelp,
-  ExternalLink,
   History,
   Map,
   MessageCircle,
@@ -39,13 +38,11 @@ import { ClaimCard, claimCardKind } from '@/features/customer/ui/ClaimCard';
 import { ClaimSheet } from '@/features/customer/ui/ClaimSheet';
 import { ACCEPTED, IncomingShares } from '@/features/customer/ui/IncomingShares';
 import { mainAction } from '@/features/customer/ui/mainAction';
-import { openWeb } from '@/features/customer/ui/links';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { updatedLine } from '@/features/customer/ui/savedAt';
 import { StateRow } from '@/features/customer/ui/StateRow';
 import { TodayRail } from '@/features/customer/ui/TodayRail';
 import { clock } from '@/shared/api/instance';
-import { HELP_URL } from '@/shared/config/store';
 import { layout, space } from '@/shared/theme';
 import {
   Button,
@@ -103,6 +100,8 @@ type Props = {
   onBrowseCategory: (category: Category) => void;
   /** The Nora support chat, offered when nothing loads. */
   onChatWithNora: () => void;
+  /** The Help centre, offered beside it. */
+  onHelp: () => void;
   /** Trip planning: the customer's trips (each groups bookings). */
   onOpenTrips: () => void;
   /** A friend's ticket request a push or notification named: it is at the top, highlighted. */
@@ -123,6 +122,7 @@ export function BookingsScreen({
   onBrowse,
   onBrowseCategory,
   onChatWithNora,
+  onHelp,
   onOpenTrips,
   highlightShareId = null,
 }: Props) {
@@ -292,13 +292,10 @@ export function BookingsScreen({
           />
           <ListRow
             title={HELP_CENTRE}
-            subtitle="Opens bookhushly.com"
+            subtitle="Answers to common questions"
             leading={<Icon as={CircleHelp} size="md" />}
-            trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
-            accessibilityLabel={`${HELP_CENTRE}, opens bookhushly.com`}
-            onPress={() => {
-              openWeb(HELP_URL);
-            }}
+            trailing={chevron}
+            onPress={onHelp}
           />
         </Stack>
       </CoverPage>

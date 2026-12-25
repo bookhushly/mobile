@@ -3,7 +3,6 @@ import {
   Bell,
   ChevronRight,
   CircleHelp,
-  ExternalLink,
   FileText,
   Heart,
   MessageCircle,
@@ -13,11 +12,10 @@ import {
 } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import type { LegalSlug } from '@/features/customer/schemas/content';
 import { AccountCover, COVER_RISE } from '@/features/customer/ui/AccountCover';
 import { BenefitList, type Benefit } from '@/features/customer/ui/BenefitList';
-import { openWeb } from '@/features/customer/ui/links';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
-import { HELP_URL, PRIVACY_URL, TERMS_URL } from '@/shared/config/store';
 import { color, elevation, radius, space } from '@/shared/theme';
 import { Button, Icon, ListRow, Screen, SectionHeader, Stack, Text } from '@/shared/ui';
 
@@ -55,6 +53,8 @@ type Props = {
   onCreateAccount: () => void;
   /** Asks this person to sign in first. */
   onChatWithNora: () => void;
+  onHelp: () => void;
+  onLegal: (doc: LegalSlug) => void;
 };
 
 function Photo({ source, size, z }: { source: number; size: number; z: number }) {
@@ -79,16 +79,21 @@ function Photo({ source, size, z }: { source: number; size: number; z: number })
   );
 }
 
-function WebLink({ title, url, icon }: { title: string; url: string; icon: LucideIcon }) {
+function PageLink({
+  title,
+  icon,
+  onPress,
+}: {
+  title: string;
+  icon: LucideIcon;
+  onPress: () => void;
+}) {
   return (
     <ListRow
       title={title}
       leading={<Icon as={icon} size="md" />}
-      accessibilityLabel={`${title}, opens bookhushly.com`}
-      onPress={() => {
-        openWeb(url);
-      }}
-      trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
+      onPress={onPress}
+      trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
     />
   );
 }
@@ -96,7 +101,13 @@ function WebLink({ title, url, icon }: { title: string; url: string; icon: Lucid
 // Owner, 2026-12-25 (O3): the same shape as the signed-in Account. The cover, then a stay, an
 // event and an apartment where their picture would be, a welcome, and the two buttons where Edit
 // profile sits; what an account gives, then Help and Legal as signed in.
-export function SignedOutAccount({ onSignIn, onCreateAccount, onChatWithNora }: Props) {
+export function SignedOutAccount({
+  onSignIn,
+  onCreateAccount,
+  onChatWithNora,
+  onHelp,
+  onLegal,
+}: Props) {
   return (
     <Screen scroll overlayHeader>
       <AccountCover image={null} nextLine={null} />
@@ -149,12 +160,24 @@ export function SignedOutAccount({ onSignIn, onCreateAccount, onChatWithNora }: 
           trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
           testID="signed-out-chat-with-nora"
         />
-        <WebLink title={HELP_CENTRE} url={HELP_URL} icon={CircleHelp} />
+        <PageLink title={HELP_CENTRE} icon={CircleHelp} onPress={onHelp} />
       </Stack>
       <Stack gap="s2">
         <SectionHeader label="Legal" />
-        <WebLink title="Terms" url={TERMS_URL} icon={FileText} />
-        <WebLink title="Privacy policy" url={PRIVACY_URL} icon={ShieldCheck} />
+        <PageLink
+          title="Terms"
+          icon={FileText}
+          onPress={() => {
+            onLegal('terms');
+          }}
+        />
+        <PageLink
+          title="Privacy policy"
+          icon={ShieldCheck}
+          onPress={() => {
+            onLegal('privacy');
+          }}
+        />
       </Stack>
     </Screen>
   );

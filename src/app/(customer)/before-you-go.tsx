@@ -8,8 +8,6 @@ import { stake } from '@/features/customer/domain/leaving';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useTrips } from '@/features/customer/hooks/useTrips';
 import { BeforeYouGoScreen } from '@/features/customer/screens/BeforeYouGoScreen';
-import { openWeb } from '@/features/customer/ui/links';
-import { HELP_URL } from '@/shared/config/store';
 
 export { ScreenError as ErrorBoundary } from '@/shared/ui/ScreenError';
 
@@ -40,7 +38,7 @@ export default function BeforeYouGoRoute() {
         signOut();
       }}
       onHelp={() => {
-        openWeb(HELP_URL);
+        router.push('/help');
       }}
       onContinue={() => {
         router.push('/delete-account');

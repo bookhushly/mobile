@@ -12,6 +12,9 @@ export default function PrivacyDataRoute() {
         if (router.canGoBack()) router.back();
         else router.replace('/');
       }}
+      onPrivacyPolicy={() => {
+        router.push('/legal/privacy');
+      }}
       onNotificationSettings={() => {
         void Linking.openSettings().catch(() => undefined);
       }}

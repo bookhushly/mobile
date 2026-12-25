@@ -88,6 +88,7 @@ async function show() {
       onBrowse={jest.fn()}
       onBrowseCategory={jest.fn()}
       onChatWithNora={jest.fn()}
+      onHelp={jest.fn()}
       onOpenTrips={jest.fn()}
     />,
     { wrapper: wrapper(qc) },

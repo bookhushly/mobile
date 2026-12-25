@@ -83,6 +83,11 @@ export const discoverKeys = {
     ['discover', 'reviews', kind, id, pageSize] as const,
 };
 
+/** The website's Terms, Privacy and Help words: public, the same for everyone. */
+export const contentKeys = {
+  doc: (slug: 'terms' | 'privacy' | 'help') => ['content', slug] as const,
+};
+
 // Checkout reads (Phase 4c). Listing extras and prices are public, so not per user; never
 // persisted. Availability is short-lived: it is re-read for each date pair.
 export const checkoutKeys = {

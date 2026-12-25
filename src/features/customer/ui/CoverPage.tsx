@@ -52,7 +52,6 @@ export function CoverPage(p: Props) {
         image={null}
         nextLine={null}
         fallback={p.cover}
-        deep
         right={p.right}
       />
       <View

@@ -28,7 +28,7 @@ type Props = {
   /** `email_taken`: the route resends the confirmation code and opens the code screen. */
   onVerifyExisting: (email: string) => Promise<void>;
   onSignIn: () => void;
-  onOpenLink: (url: string) => void;
+  onOpenLegal: (doc: 'terms' | 'privacy') => void;
   onBack?: () => void;
 };
 
@@ -48,7 +48,7 @@ export function SignUpScreen({
   onVerified,
   onVerifyExisting,
   onSignIn,
-  onOpenLink,
+  onOpenLegal,
   onBack,
 }: Props) {
   const [name, setName] = useState('');
@@ -129,7 +129,7 @@ export function SignUpScreen({
           <View style={{ alignItems: 'center' }}>
             <TextLink size="lg" label="Already have an account? Sign in" onPress={onSignIn} />
           </View>
-          <TermsLine onOpenLink={onOpenLink} />
+          <TermsLine onOpenLegal={onOpenLegal} />
         </>
       }
     >
