@@ -91,7 +91,8 @@ export function AccountCover({
           variant="display"
           tone="onInverse"
           accessibilityRole="header"
-          maxScale={1.2}
+          // Under a Back button the tint has no room for a second line.
+          maxScale={top === undefined ? 1.2 : 1}
           style={{ flexShrink: 1 }}
         >
           {title}

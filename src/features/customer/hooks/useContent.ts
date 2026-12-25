@@ -5,6 +5,7 @@ import { contentKeys, CustomerLoadError } from '@/features/customer/hooks/custom
 import { discoverRetry } from '@/features/customer/hooks/discoverRetry';
 import { loadFailed } from '@/features/customer/hooks/loadState';
 import type { HelpDoc, LegalDoc, LegalSlug } from '@/features/customer/schemas/content';
+import type { ApiError } from '@/shared/lib/errors';
 import { api } from '@/shared/api/instance';
 
 // The server caches these for an hour, so asking sooner brings nothing new.
@@ -13,6 +14,8 @@ const FRESH_MS = 60 * 60 * 1000;
 type Loaded<T> = {
   data: T | null;
   failed: boolean;
+  /** Why, when it failed; null when offline paused it. */
+  error: ApiError | null;
   fetching: boolean;
   refetch: () => Promise<unknown>;
 };
@@ -27,11 +30,14 @@ export function useLegal(slug: LegalSlug): Loaded<LegalDoc> {
       return r.value;
     },
     staleTime: FRESH_MS,
+    // Kept as long as it is fresh, or leaving the page for five minutes would drop it.
+    gcTime: FRESH_MS,
     retry: discoverRetry,
   });
   return {
     data: q.data ?? null,
     failed: loadFailed(q),
+    error: q.error instanceof CustomerLoadError ? q.error.apiError : null,
     fetching: q.isFetching,
     refetch: q.refetch,
   };
@@ -47,11 +53,14 @@ export function useHelp(): Loaded<HelpDoc> {
       return r.value;
     },
     staleTime: FRESH_MS,
+    // Kept as long as it is fresh, or leaving the page for five minutes would drop it.
+    gcTime: FRESH_MS,
     retry: discoverRetry,
   });
   return {
     data: q.data ?? null,
     failed: loadFailed(q),
+    error: q.error instanceof CustomerLoadError ? q.error.apiError : null,
     fetching: q.isFetching,
     refetch: q.refetch,
   };

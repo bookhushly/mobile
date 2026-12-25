@@ -61,6 +61,7 @@ export function HelpScreen({ onBack, onOpenTopic, onChatWithNora }: Props) {
   const topics = help.data?.categories ?? [];
   const typed = query.trim();
   const found = searchHelp(topics, typed);
+  const failed = help.failed && help.data === null;
   const searching = typed !== '' && help.data !== null;
   useAnnounce(searching ? (found.length === 0 ? 'No matches' : questions(found.length)) : null);
 
@@ -72,12 +73,15 @@ export function HelpScreen({ onBack, onOpenTopic, onChatWithNora }: Props) {
         nextLine={null}
         top={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />}
       >
-        <SearchField
-          label="Search questions"
-          value={query}
-          onChangeText={setQuery}
-          testID="help-search"
-        />
+        {/* Nothing to search when the questions didn't load. */}
+        {failed ? null : (
+          <SearchField
+            label="Search questions"
+            value={query}
+            onChangeText={setQuery}
+            testID="help-search"
+          />
+        )}
       </AccountCover>
       <View style={{ marginTop: -(RISE + space.s8) }}>
         {help.data === null ? (
@@ -85,6 +89,7 @@ export function HelpScreen({ onBack, onOpenTopic, onChatWithNora }: Props) {
             <LoadFailed
               title="Couldn’t load the Help centre"
               url={HELP_URL}
+              error={help.error}
               onRetry={() => {
                 void help.refetch();
               }}
@@ -94,7 +99,10 @@ export function HelpScreen({ onBack, onOpenTopic, onChatWithNora }: Props) {
           )
         ) : searching ? (
           <Stack gap="s2">
-            <SectionHeader label={found.length === 0 ? 'No matches' : questions(found.length)} />
+            {/* Android reads the new count from here; iOS from useAnnounce above. */}
+            <View accessibilityLiveRegion="polite" testID="help-count">
+              <SectionHeader label={found.length === 0 ? 'No matches' : questions(found.length)} />
+            </View>
             {found.length === 0 ? (
               <Text variant="body" tone="textSecondary">
                 {`Nothing here mentions “${typed}”. Try another word, or ask Nora.`}
@@ -110,6 +118,7 @@ export function HelpScreen({ onBack, onOpenTopic, onChatWithNora }: Props) {
               <ListRow
                 key={t.id}
                 title={t.title}
+                numberOfLines={2}
                 subtitle={questions(t.faqs.length)}
                 leading={<Icon as={ICON[t.icon] ?? CircleHelp} size="md" />}
                 trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
@@ -121,7 +130,7 @@ export function HelpScreen({ onBack, onOpenTopic, onChatWithNora }: Props) {
           </Stack>
         )}
       </View>
-      <NoraCard onChat={onChatWithNora} />
+      <NoraCard onChat={onChatWithNora} quiet={failed} />
     </Screen>
   );
 }

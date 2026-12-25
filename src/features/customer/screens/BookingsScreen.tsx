@@ -293,6 +293,7 @@ export function BookingsScreen({
           <ListRow
             title={HELP_CENTRE}
             subtitle="Answers to common questions"
+            numberOfLines={2}
             leading={<Icon as={CircleHelp} size="md" />}
             trailing={chevron}
             onPress={onHelp}

@@ -43,6 +43,7 @@ export function HelpTopicScreen({ topicId, onBack, onChatWithNora }: Props) {
         <LoadFailed
           title="Couldn’t load these questions"
           url={HELP_URL}
+          error={help.error}
           onRetry={() => {
             void help.refetch();
           }}
@@ -50,7 +51,7 @@ export function HelpTopicScreen({ topicId, onBack, onChatWithNora }: Props) {
       ) : (
         <SkeletonRows count={4} />
       )}
-      <NoraCard onChat={onChatWithNora} />
+      <NoraCard onChat={onChatWithNora} quiet={help.failed && help.data === null} />
     </Screen>
   );
 }

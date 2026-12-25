@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
-import { Linking, ScrollView } from 'react-native';
+import { AccessibilityInfo, Linking, ScrollView } from 'react-native';
 
 import { fetchHelp, fetchLegal } from '@/features/customer/api/contentApi';
 import { HelpScreen } from '@/features/customer/screens/HelpScreen';
@@ -84,9 +84,19 @@ describe('Terms and Privacy', () => {
       nativeEvent: { layout: { x: 0, y: 640, width: 358, height: 100 } },
     });
     await fireEvent.press(screen.getByRole('button', { name: 'Jump to a section' }));
+    const dismissed = screen.getByTestId('sections').props.onDismiss as () => void;
     await fireEvent.press(screen.getByRole('button', { name: '2. Contact' }));
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 640 }));
     expect(screen.queryByRole('button', { name: '2. Contact' })).toBeNull();
+    // A screen reader follows once the sheet has gone.
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
+    await act(() => {
+      dismissed();
+    });
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    focus.mockRestore();
     scrollTo.mockRestore();
   });
 
@@ -106,6 +116,21 @@ describe('Terms and Privacy', () => {
     expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/privacy');
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(legal).toHaveBeenCalledTimes(2);
+  });
+
+  it('blames the connection only when it was the connection', async () => {
+    legal.mockResolvedValue(err({ kind: 'network' }));
+    await render(<LegalScreen slug="terms" onBack={jest.fn()} />, { wrapper: wrapper(qc) });
+    expect(await screen.findByText('Check your connection and try again.')).toBeTruthy();
+  });
+
+  it('an answer the app can’t read leads to the website, with no Try again', async () => {
+    legal.mockResolvedValue(err({ kind: 'validation' }));
+    await render(<LegalScreen slug="terms" onBack={jest.fn()} />, { wrapper: wrapper(qc) });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Read it on bookhushly.com' }));
+    expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/terms');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText(/connection/)).toBeNull();
   });
 });
 
@@ -152,6 +177,8 @@ describe('Help centre', () => {
       { wrapper: wrapper(qc) },
     );
     expect(await screen.findByText('Couldn’t load the Help centre')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByTestId('help-search')).toBeNull();
     expect(screen.queryByText('No matches')).toBeNull();
     expect(screen.getByRole('button', { name: 'Chat with Nora' })).toBeTruthy();
   });

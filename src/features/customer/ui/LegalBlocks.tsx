@@ -77,7 +77,7 @@ function Block({ block: b }: { block: LegalBlock }) {
       );
     case 'h':
       return (
-        <Text variant="bodyStrong" accessibilityRole="header">
+        <Text variant="headline" accessibilityRole="header">
           {b.text}
         </Text>
       );
@@ -91,7 +91,9 @@ function Block({ block: b }: { block: LegalBlock }) {
             backgroundColor: color.wash,
           }}
         >
-          <Text variant="bodyStrong">{b.title}</Text>
+          <Text variant="bodyStrong" accessibilityRole="header">
+            {b.title}
+          </Text>
           <Text variant="bodySm" tone="textSecondary">
             {b.text}
           </Text>
@@ -104,7 +106,9 @@ function Block({ block: b }: { block: LegalBlock }) {
         <Stack gap="s5">
           {b.items.map((g) => (
             <Stack key={g.title} gap="s2">
-              <Text variant="bodyStrong">{g.title}</Text>
+              <Text variant="bodyStrong" accessibilityRole="header">
+                {g.title}
+              </Text>
               {g.text === undefined ? null : (
                 <Text variant="body" tone="textSecondary">
                   {g.text}
