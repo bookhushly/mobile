@@ -426,11 +426,9 @@ describe('cancelMoneyLine', () => {
     expect(cancelMoneyLine(ap(), 'apartment')).toBe('refundIfReversible');
   });
 
-  it('an already refunded payment moves no money', () => {
-    expect(cancelMoneyLine(ev({ payment_status: 'refunded' }), 'event')).toBe('nothingCharged');
-    expect(cancelMoneyLine(ap({ payment_status: 'partially_refunded' }), 'apartment')).toBe(
-      'nothingCharged',
-    );
+  it('an already refunded payment has no line: "you haven’t paid" would be false', () => {
+    expect(cancelMoneyLine(ev({ payment_status: 'refunded' }), 'event')).toBeNull();
+    expect(cancelMoneyLine(ap({ payment_status: 'partially_refunded' }), 'apartment')).toBeNull();
   });
 });
 

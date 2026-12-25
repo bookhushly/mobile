@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { canSendTicket, ticketsOf, type TicketView } from '@/features/customer/domain/tickets';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
-import { unsettled } from '@/features/customer/hooks/unsettled';
+import { useUnsettled } from '@/features/customer/hooks/unsettled';
 import {
   useCancelShare,
   useOutgoingShares,
@@ -49,7 +49,7 @@ function SendSheet({
 }) {
   const share = useShareTicket(userId, ticket.id);
   const b = fromEvent(row, today);
-  const latch = unsettled.get(userId, 'event', ticket.id);
+  const latch = useUnsettled(userId, 'event', ticket.id);
   return (
     <ShareTicketSheet
       visible

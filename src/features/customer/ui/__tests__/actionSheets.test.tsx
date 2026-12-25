@@ -14,13 +14,16 @@ function cancelSheet(state: ActionState<CancelDone>, paid: boolean) {
   return (
     <CancelSheet
       visible
+      kind="event"
       title="Afrobeats night"
       when="Tue 20 Oct · 7:00 pm"
       money="refundIfReversible"
       paid={paid}
+      quote={{ kind: 'none' }}
       state={state}
       unsettled={false}
       onCancel={noop}
+      onRetryQuote={noop}
       onRecheck={noop}
       onClose={noop}
     />
@@ -33,7 +36,7 @@ describe('CancelSheet', () => {
     await screen.rerender(cancelSheet({ kind: 'sending' }, true));
     const done: ActionState<CancelDone> = {
       kind: 'done',
-      value: { refunded: false, refundMessage: null },
+      value: { refunded: false, refundMessage: null, refundAmount: null },
     };
     await screen.rerender(cancelSheet(done, true));
     // The details refetch: payment_status is now 'refunded', so the live prop says unpaid.

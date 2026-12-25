@@ -1,5 +1,6 @@
 import {
   cancelBooking,
+  fetchCancelQuote,
   requestRefund,
   transferTickets,
 } from '@/features/customer/api/bookingActionsApi';
@@ -27,20 +28,49 @@ describe('cancelBooking', () => {
     });
     expect(await cancelBooking(ev.client, 'event', 'b1')).toEqual({
       ok: true,
-      value: { refunded: true, refundMessage: null },
+      value: { refunded: true, refundMessage: null, refundAmount: null },
     });
     const ho = fakeRequester({
       body: { success: true, refund_initiated: true, refund_message: 'Refund has been queued' },
     });
     expect(await cancelBooking(ho.client, 'hotel', 'b1')).toEqual({
       ok: true,
-      value: { refunded: true, refundMessage: 'Refund has been queued' },
+      value: { refunded: true, refundMessage: 'Refund has been queued', refundAmount: null },
     });
     const none = fakeRequester({ body: { success: true, refund_initiated: false } });
     expect(await cancelBooking(none.client, 'hotel', 'b1')).toEqual({
       ok: true,
-      value: { refunded: false, refundMessage: null },
+      value: { refunded: false, refundMessage: null, refundAmount: null },
     });
+  });
+});
+
+describe('the refund quote', () => {
+  it('GETs the amounts, and the cancel sends the one that was shown', async () => {
+    const { client, calls } = fakeRequester({
+      body: {
+        paid_amount: 300000,
+        refund_amount: 150000,
+        kept_amount: 150000,
+        refund_policy: null,
+      },
+    });
+    expect(await fetchCancelQuote(client, 'hotel', 'b/1')).toEqual({
+      ok: true,
+      value: { paid: 300000, refund: 150000, policy: null },
+    });
+    expect(calls[0]?.path).toBe('/api/bookings/hotel/b%2F1/cancel');
+    expect(calls[0]?.opts.method).toBeUndefined();
+    const post = fakeRequester({ body: { success: true } });
+    await cancelBooking(post.client, 'hotel', 'b1', 0);
+    expect(post.calls[0]?.opts.body).toEqual({ expected_refund: 0 });
+  });
+
+  it('a server without quotes (405) is null; any other failure stays one', async () => {
+    const old = fakeRequester({ error: { kind: 'unknown', status: 405 } });
+    expect(await fetchCancelQuote(old.client, 'event', 'b1')).toEqual({ ok: true, value: null });
+    const down = fakeRequester({ error: { kind: 'unavailable', status: 503 } });
+    expect((await fetchCancelQuote(down.client, 'event', 'b1')).ok).toBe(false);
   });
 });
 

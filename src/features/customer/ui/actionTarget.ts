@@ -30,7 +30,7 @@ export type ActionFacts = {
   actions: BookingAction[];
   title: string;
   when: string;
-  money: MoneyLine;
+  money: MoneyLine | null;
   paid: boolean;
   /** Event tickets (issued, else the party size); 0 for stays. */
   tickets: number;

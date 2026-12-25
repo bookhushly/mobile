@@ -2,14 +2,15 @@ import { z } from 'zod';
 
 import { isIsoDate } from '@/shared/lib/lagosDay';
 
-// Explicit columns only: no contact details or `users.*` (C2, R19). The one money column is the
-// booking's own `total_amount`, shown on its details screen; it is never saved to the wallet.
+// Explicit columns only: no contact details or `users.*` (C2, R19). The only money columns are
+// the booking's own `total_amount` and `refund_amount`, shown on its details screen; neither is ever
+// saved to the wallet.
 export const EVENT_BOOKING_COLUMNS =
-  'id, status, payment_status, total_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket, is_online:category_data->>is_online ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
+  'id, status, payment_status, total_amount, refund_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket, is_online:category_data->>is_online ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
 export const HOTEL_BOOKING_COLUMNS =
-  'id, check_in_date, check_out_date, adults, children, payment_status, total_amount, booking_status, checked_in, checked_in_at, checked_out_at, check_in_code, created_at, hotel:hotel_id ( id, name, city, state, address, image_urls, check_in_time, check_out_time ), room_type:room_type_id ( id, name )';
+  'id, check_in_date, check_out_date, adults, children, payment_status, total_amount, refund_amount, booking_status, checked_in, checked_in_at, checked_out_at, check_in_code, created_at, hotel:hotel_id ( id, name, city, state, address, image_urls, check_in_time, check_out_time ), room_type:room_type_id ( id, name )';
 export const APARTMENT_BOOKING_COLUMNS =
-  'id, check_in_date, check_out_date, number_of_nights, number_of_guests, payment_status, total_amount, booking_status, checked_in_at, checked_out_at, created_at, apartment:apartment_id ( id, name, city, state, area, address, image_urls, check_in_time, check_out_time )';
+  'id, check_in_date, check_out_date, number_of_nights, number_of_guests, payment_status, total_amount, refund_amount, booking_status, checked_in_at, checked_out_at, created_at, apartment:apartment_id ( id, name, city, state, area, address, image_urls, check_in_time, check_out_time )';
 
 const isoDate = z
   .string()
@@ -75,6 +76,7 @@ export const eventBookingRow = z.object({
   status: z.enum(['pending', 'confirmed', 'completed', 'cancelled']).nullable(),
   payment_status: z.enum(['pending', 'completed', 'failed', 'refunded']).nullable(),
   total_amount: money,
+  refund_amount: money.optional(),
   booking_date: isoDate,
   booking_time: clock,
   guests: z.number().int().nullable(),
@@ -118,6 +120,7 @@ export const hotelBookingRow = z.object({
   children: z.number().int().nullable(),
   payment_status: z.enum(['pending', 'completed', 'refunded', 'failed']).nullable(),
   total_amount: money,
+  refund_amount: money.optional(),
   // `completed` is not in the table's check constraint today, but the web review rule accepts it
   // (contract review K4): read it rather than fail the row.
   booking_status: z
@@ -157,6 +160,7 @@ export const apartmentBookingRow = z.object({
     .enum(['pending', 'paid', 'failed', 'refunded', 'partially_refunded'])
     .nullable(),
   total_amount: money,
+  refund_amount: money.optional(),
   booking_status: z
     .enum([
       'pending',

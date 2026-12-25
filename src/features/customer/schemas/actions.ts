@@ -92,6 +92,8 @@ export type CancelResult = {
   refunded: boolean;
   /** Hotel only: the payment provider's message. Never shown as-is. */
   refundMessage: string | null;
+  /** What was actually sent back, in naira; null from a server that doesn't say. */
+  refundAmount: number | null;
 };
 
 export const cancelBody = z
@@ -100,10 +102,28 @@ export const cancelBody = z
     refunded: z.boolean().nullish(),
     refund_initiated: z.boolean().nullish(),
     refund_message: z.string().nullish().catch(null),
+    // Never fail a cancel that happened over it.
+    refund_amount: z.number().nonnegative().nullish().catch(null),
   })
   .transform((b): CancelResult => ({
     refunded: b.refunded === true || b.refund_initiated === true,
     refundMessage: b.refund_message ?? null,
+    refundAmount: b.refund_amount ?? null,
+  }));
+
+/** GET /api/bookings/{kind}/{id}/cancel: what a cancel would give back now, in naira. */
+export type CancelQuote = { paid: number; refund: number; policy: string | null };
+
+export const cancelQuoteBody = z
+  .object({
+    paid_amount: z.number().nonnegative(),
+    refund_amount: z.number().nonnegative(),
+    refund_policy: z.string().nullable(),
+  })
+  .transform((b): CancelQuote => ({
+    paid: b.paid_amount,
+    refund: b.refund_amount,
+    policy: b.refund_policy,
   }));
 
 // ── POST /api/refunds/request ────────────────────────────────────────────────────────────────────

@@ -164,10 +164,10 @@ describe('select strings', () => {
     for (const banned of ['role', 'password']) expect(PROFILE_COLUMNS).not.toContain(banned);
   });
   it.each([EVENT_BOOKING_COLUMNS, HOTEL_BOOKING_COLUMNS, APARTMENT_BOOKING_COLUMNS])(
-    'booking lists read no contact details, and no money but the booking total: %s',
+    'booking lists read no contact details, and no money but the booking total and what was refunded: %s',
     (s) => {
       expect(s).toContain(', total_amount,');
-      const rest = s.replace(', total_amount,', ',');
+      const rest = s.replace(', total_amount, refund_amount,', ',');
       for (const banned of ['email', 'phone', 'amount', 'total', 'price']) {
         expect(rest).not.toContain(banned);
       }

@@ -1,7 +1,8 @@
 import type { Refusal } from '@/features/customer/domain/actionOutcome';
 import type { MoneyLine } from '@/features/customer/domain/bookingActions';
 import type { ActionResult } from '@/features/customer/hooks/actionState';
-import type { CancelResult } from '@/features/customer/schemas/actions';
+import type { CancelQuote, CancelResult } from '@/features/customer/schemas/actions';
+import { formatNaira } from '@/shared/lib/formatNaira';
 import type { StatusTone } from '@/shared/theme';
 
 // Spec E5–E8 wording. Refusals are in words (danger or warning); a lost answer, a rate limit or a
@@ -18,11 +19,42 @@ export const MONEY_LINE: Record<MoneyLine, string> = {
   refundIfReversible: 'We’ll refund you if the payment can be reversed.',
 };
 
+/** A free ticket: no policy kept anything. */
+export const NOTHING_PAID = 'You didn’t pay for this booking, so there’s nothing to refund.';
+
+/** The money line once the server has said what is due; `money` is what this copy of it says. */
+export function quoteLine(q: CancelQuote, money: MoneyLine | null): string | null {
+  if (q.paid <= 0) {
+    if (money === null) return null;
+    return money === 'nothingCharged' ? MONEY_LINE.nothingCharged : NOTHING_PAID;
+  }
+  if (q.refund <= 0) return 'You won’t get a refund.';
+  return q.refund < q.paid
+    ? `You’ll get back ${formatNaira(q.refund)} of the ${formatNaira(q.paid)} you paid.`
+    : `You’ll get back the full ${formatNaira(q.refund)}.`;
+}
+
+export const QUOTE_FAILED =
+  'We couldn’t work out your refund. Check your connection and try again.';
+export const QUOTE_FAILED_UNPAID =
+  'We couldn’t check your booking. Check your connection and try again.';
+
 /** The cancel result's refund line: only when the POST answered (a re-read knows nothing). */
-export function cancelRefundLine(r: CancelResult | null, paid: boolean): string | null {
-  if (r === null || !paid) return null;
-  return r.refunded
-    ? 'Your refund has been started. It goes back to your payment method.'
+export function cancelRefundLine(
+  r: CancelResult | null,
+  paid: boolean,
+  quote: CancelQuote | null = null,
+): string | null {
+  if (r === null) return null;
+  if (r.refunded) {
+    // What was sent, which can be more than was shown (an event moved to another day meanwhile).
+    const sent = r.refundAmount ?? quote?.refund ?? 0;
+    const amount = sent > 0 ? ` of ${formatNaira(sent)}` : '';
+    return `Your refund${amount} has been started. It goes back to your payment method.`;
+  }
+  if (quote === null ? !paid : quote.paid <= 0) return null;
+  return quote !== null && quote.refund <= 0
+    ? 'There’s no refund under this booking’s cancellation policy.'
     : 'No refund was sent automatically. Contact us on bookhushly.com if you were charged.';
 }
 
@@ -78,6 +110,11 @@ export function cancelNotice<T>(o: Failed<T>): Notice {
         return danger('Check-in has passed, so this booking can’t be cancelled.');
       if (r === 'bookingChanged')
         return warning('This booking changed — go back and pull to refresh.');
+      if (r === 'refundChanged') {
+        return warning(
+          'Your refund has changed, so nothing was cancelled. Check the amount, then decide.',
+        );
+      }
       if (r === 'forbidden' || r === 'notFound') return danger(NOT_YOURS);
       return danger('This booking can’t be cancelled now.');
     },

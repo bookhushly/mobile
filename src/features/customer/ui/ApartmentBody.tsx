@@ -5,6 +5,7 @@ import { nightsLabel } from '@/features/customer/domain/detailText';
 import { apartmentFacts, pricingRuleLine } from '@/features/customer/domain/listingDetail';
 import { clockLabel } from '@/features/customer/domain/myBookings';
 import { policyText } from '@/features/customer/domain/plainText';
+import { refundPolicyText } from '@/features/customer/domain/refundPolicy';
 import { AmenityList } from '@/features/customer/ui/AmenityList';
 import { DetailRows, type DetailRow } from '@/features/customer/ui/DetailRows';
 import { DetailSection } from '@/features/customer/ui/DetailSection';
@@ -35,7 +36,7 @@ export function ApartmentBody({ listing, onShowAmenities }: Props) {
   const seasonal = rules.map(pricingRuleLine).filter((r) => r !== null);
   const stay = a.minimum_stay !== null && a.minimum_stay > 1 ? Math.floor(a.minimum_stay) : null;
   const houseRules = policyText(a.house_rules);
-  const cancellation = policyText(a.cancellation_policy);
+  const cancellation = refundPolicyText(a.refund_policy, 'apartment');
   const deposit = a.caution_deposit !== null && a.caution_deposit > 0 ? a.caution_deposit : null;
   const prices = [
     priced('Per night', a.price_per_night, 'per night'),

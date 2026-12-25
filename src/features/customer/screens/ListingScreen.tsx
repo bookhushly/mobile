@@ -8,7 +8,7 @@ import {
   webListingUrl,
   type ListingKind,
 } from '@/features/customer/domain/discover';
-import { policyText } from '@/features/customer/domain/plainText';
+import { refundPolicyText } from '@/features/customer/domain/refundPolicy';
 import {
   apartmentSpecs,
   eventDateLine,
@@ -219,6 +219,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     setOpen({ to: 'amenities' });
   };
   const stay = kind === 'event' ? null : kind;
+  const cancellation = 'event_date' in data ? refundPolicyText(data.refund_policy, 'event') : null;
   // Final UX review U3: a stay's description comes right after the overview; an event's after
   // its date, venue and tickets.
   const about =
@@ -404,9 +405,9 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       {stay === null ? about : null}
       {'event_date' in data ? (
         <>
-          {policyText(data.cancellation_policy) !== null ? (
+          {cancellation !== null ? (
             <DetailSection label="Cancellation">
-              <ReadMoreText text={policyText(data.cancellation_policy) ?? ''} />
+              <ReadMoreText text={cancellation} />
             </DetailSection>
           ) : null}
           {data.vendor_name?.trim() ? (

@@ -18,6 +18,7 @@ jest.mock('@/shared/api/instance', () => ({
 }));
 jest.mock('@/features/customer/api/bookingActionsApi', () => ({
   cancelBooking: jest.fn(),
+  fetchCancelQuote: jest.fn(() => Promise.resolve({ ok: true, value: null })),
   requestRefund: jest.fn(),
   transferTickets: jest.fn(),
 }));

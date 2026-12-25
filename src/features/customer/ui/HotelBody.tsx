@@ -6,6 +6,7 @@ import { roomTypeFrom } from '@/features/customer/domain/discover';
 import { defaultBeds } from '@/features/customer/domain/listingDetail';
 import { clockLabel } from '@/features/customer/domain/myBookings';
 import { policyText } from '@/features/customer/domain/plainText';
+import { refundPolicyText } from '@/features/customer/domain/refundPolicy';
 import { AmenityList } from '@/features/customer/ui/AmenityList';
 import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { IconRow } from '@/features/customer/ui/IconRow';
@@ -44,6 +45,7 @@ export function HotelBody({ listing, onShowAmenities, onRoomsAt, onSelectRoom }:
   const policies = [policyText(h.policies), policyText(h.checkout_policy)]
     .filter((s): s is string => s !== null)
     .join('\n\n');
+  const cancellation = refundPolicyText(h.refund_policy, 'hotel');
   return (
     <>
       {h.amenities.length > 0 ? (
@@ -93,6 +95,11 @@ export function HotelBody({ listing, onShowAmenities, onRoomsAt, onSelectRoom }:
           subtitle={checkIn !== '' && checkOut !== '' ? `Check-out ${checkOut}` : null}
           testID="hotel-times"
         />
+      ) : null}
+      {cancellation !== null ? (
+        <DetailSection label="Cancellation">
+          <ReadMoreText text={cancellation} />
+        </DetailSection>
       ) : null}
       {policies !== '' ? (
         <DetailSection label="Policies">
