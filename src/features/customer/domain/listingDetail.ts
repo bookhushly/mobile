@@ -111,9 +111,10 @@ export function earlyBirdNote(pkg: PackageLike, nowMs: number): string | null {
   return `Early bird until ${shortDate(lagosToday(Date.parse(pkg.early_bird_end)))}`;
 }
 
+// Short, to fit one line on the footer's button; the page's banner has the full sentence.
 const BLOCKED: Partial<Record<EventStock, string>> = {
   soldOut: 'Sold out',
-  started: 'This event has started',
+  started: 'Event started',
   notOnSale: 'Not on sale',
 };
 

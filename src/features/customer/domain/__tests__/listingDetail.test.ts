@@ -93,7 +93,7 @@ describe('handoff', () => {
   });
   it('never offers tickets for sold-out, started or not-on-sale events', () => {
     expect(handoff('event', 'soldOut').blocked).toBe('Sold out');
-    expect(handoff('event', 'started').blocked).toBe('This event has started');
+    expect(handoff('event', 'started').blocked).toBe('Event started');
     expect(handoff('event', 'notOnSale').blocked).toBe('Not on sale');
   });
   it('offers tickets while on sale, including low stock', () => {
