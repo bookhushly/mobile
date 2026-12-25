@@ -251,7 +251,7 @@ export function LogisticsRequestScreen({ userId, id, onBack, onSeeQuotes, onAskA
         )}
         {tracking ? (
           <View style={{ gap: space.s3 }}>
-            <Text variant="headline" accessibilityRole="header">
+            <Text variant="title" accessibilityRole="header">
               {stage === 'problem' || stage === 'refunded'
                 ? 'Need help?'
                 : trackPhase({ ...r, confirmed: stage === 'done' }) === 'delivered' ||

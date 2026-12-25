@@ -209,7 +209,7 @@ export function CarRequestScreen({ userId, id, onBack, onSeeQuotes, onAskAgain }
         )}
         {booked ? (
           <View style={{ gap: space.s3 }}>
-            <Text variant="headline" accessibilityRole="header">
+            <Text variant="title" accessibilityRole="header">
               {stage === 'problem' || stage === 'refunded' ? 'Need help?' : 'After your trip'}
             </Text>
             {after}

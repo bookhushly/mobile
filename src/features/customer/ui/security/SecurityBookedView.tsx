@@ -36,7 +36,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         borderTopColor: color.border,
       }}
     >
-      <Text variant="headline" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         {title}
       </Text>
       {children}

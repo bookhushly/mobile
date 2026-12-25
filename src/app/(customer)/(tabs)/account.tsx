@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import { AccountScreen } from '@/features/customer/screens/AccountScreen';
-import { SignedOutTab } from '@/features/customer/ui/SignedOutTab';
+import { SignedOutAccount } from '@/features/customer/ui/SignedOutAccount';
 import { useModeSwitcher } from '@/features/mode/hooks/useModeSwitcher';
 import { ModeSwitcher } from '@/features/mode/screens/ModeSwitcher';
 
@@ -16,8 +16,7 @@ export default function AccountRoute() {
 
 function SignedOutRoute() {
   return (
-    <SignedOutTab
-      tab="account"
+    <SignedOutAccount
       onSignIn={() => {
         router.push('/sign-in');
       }}
@@ -47,6 +46,21 @@ function SignedInAccount({ userId, email }: { userId: string; email: string }) {
       }}
       onChatWithNora={() => {
         router.push('/help/chat');
+      }}
+      onEditProfile={() => {
+        router.push('/edit-profile');
+      }}
+      onOpenBooking={(kind, id) => {
+        router.push({ pathname: '/my-booking/[kind]/[id]', params: { kind, id } });
+      }}
+      onOpenListing={(kind, id) => {
+        router.push({ pathname: '/listing/[kind]/[id]', params: { kind, id } });
+      }}
+      onSeeBookings={() => {
+        router.navigate('/bookings');
+      }}
+      onSeeSaved={() => {
+        router.navigate('/saved');
       }}
     />
   );

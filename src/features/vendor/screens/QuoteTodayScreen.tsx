@@ -22,6 +22,7 @@ import {
   refreshColors,
   Screen,
   SectionHeader,
+  SeeAll,
   SkeletonRows,
   Text,
   TextLink,
@@ -50,15 +51,26 @@ function Heading({
   onAction,
 }: {
   title: string;
-  action: string;
+  /** A named link ("All jobs"), or the count for the See all pill. */
+  action: string | { seeAll: number };
   onAction: () => void;
 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s5 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: typeof action === 'string' ? 'baseline' : 'center',
+        gap: space.s5,
+      }}
+    >
       <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
         {title}
       </Text>
-      <TextLink label={action} onPress={onAction} />
+      {typeof action === 'string' ? (
+        <TextLink label={action} onPress={onAction} />
+      ) : (
+        <SeeAll section={title} count={action.seeAll} onPress={onAction} />
+      )}
     </View>
   );
 }
@@ -160,7 +172,7 @@ export function QuoteTodayScreen(p: QuoteTodayProps) {
           <View style={{ gap: space.s5 }}>
             <Heading
               title="New requests"
-              action={`See all ${String(data.requests.length)}`}
+              action={{ seeAll: data.requests.length }}
               onAction={p.onOpenRequests}
             />
             <RequestStrip

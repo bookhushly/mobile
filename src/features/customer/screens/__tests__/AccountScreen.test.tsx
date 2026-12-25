@@ -1,18 +1,23 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 
-import type { ProfileInput } from '@/features/customer/api/customerDb';
-import type { WriteOutcome } from '@/features/customer/hooks/sessionWrite';
-import { useProfile, useSaveProfile } from '@/features/customer/hooks/useProfile';
+import type { SavedItem } from '@/features/customer/api/savedDb';
+import type { MyBooking } from '@/features/customer/domain/myBookings';
+import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
+import { useProfile } from '@/features/customer/hooks/useProfile';
+import { useSaved } from '@/features/customer/hooks/useSaved';
 import { AccountScreen } from '@/features/customer/screens/AccountScreen';
 import type { ProfileRow } from '@/features/customer/schemas/profile';
 import { Text } from '@/shared/ui';
 
-jest.mock('@/features/customer/hooks/useProfile', () => ({
-  useProfile: jest.fn(),
-  useSaveProfile: jest.fn(),
+jest.mock('@/features/customer/hooks/useProfile', () => ({ useProfile: jest.fn() }));
+jest.mock('@/features/customer/hooks/useMyBookings', () => ({ useMyBookings: jest.fn() }));
+jest.mock('@/features/customer/hooks/useSaved', () => ({ useSaved: jest.fn() }));
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('@/shared/api/instance', () => ({
+  APP_VERSION: '1.2.3',
+  clock: { serverNow: () => Date.parse('2026-12-25T12:00:00Z') },
 }));
-jest.mock('@/shared/api/instance', () => ({ APP_VERSION: '1.2.3' }));
 jest.mock('expo-web-browser', () => ({
   openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })),
 }));
@@ -27,8 +32,6 @@ const full: ProfileRow = {
 };
 const empty: ProfileRow = { ...full, phone: null, state: null, address: null };
 
-let save: jest.Mock<Promise<WriteOutcome>, [ProfileInput]>;
-
 function withProfile(p: ProfileRow | null, over: Partial<ReturnType<typeof useProfile>> = {}) {
   jest.mocked(useProfile).mockReturnValue({
     profile: p,
@@ -39,28 +42,83 @@ function withProfile(p: ProfileRow | null, over: Partial<ReturnType<typeof usePr
   });
 }
 
-async function open(over: { modeSwitcher?: React.ReactNode } = {}) {
-  const h = { onSignOut: jest.fn(), onPrivacy: jest.fn(), onChatWithNora: jest.fn() };
-  await render(<AccountScreen userId="u1" email="ada@example.com" {...h} {...over} />);
-  return h;
+function booking(p: Partial<MyBooking> = {}): MyBooking {
+  return {
+    kind: 'hotel',
+    id: 'h1',
+    title: 'The Lagoon House',
+    place: 'Ikoyi, Lagos',
+    start: '2027-01-22',
+    end: '2027-01-29',
+    time: '14:00',
+    status: 'Confirmed',
+    tone: 'success',
+    paid: true,
+    pending: false,
+    when: 'upcoming',
+    next: 'Fri 22 Jan to Fri 29 Jan',
+    imageUrl: 'https://img/lagoon.jpg',
+    createdAt: '2026-10-02T10:00:00Z',
+    ...p,
+  };
+}
+const done = booking({
+  kind: 'event',
+  id: 'e1',
+  title: 'Afro Nation',
+  start: '2026-12-14',
+  end: '2026-12-14',
+  time: '19:00',
+  status: 'Completed',
+  tone: 'neutral',
+  when: 'past',
+  next: 'Sun 14 Dec · 2 tickets',
+});
+const savedItem: SavedItem = {
+  id: 's1',
+  listingId: 'l1',
+  kind: 'apartment',
+  title: 'Ikoyi studio',
+  image: null,
+  location: 'Ikoyi',
+  createdAt: '2026-12-01T00:00:00Z',
+};
+const toggle = jest.fn(() => Promise.resolve({ ok: true }));
+
+function withTrips(upcoming: MyBooking[], past: MyBooking[], items: SavedItem[] = []) {
+  jest.mocked(useMyBookings).mockReturnValue({
+    bookings: { today: [], upcoming, past },
+    rows: null,
+    saved: null,
+    loading: false,
+    error: false,
+    refetch: jest.fn(() => Promise.resolve()),
+  });
+  jest.mocked(useSaved).mockReturnValue({
+    items,
+    toggle,
+  } as unknown as ReturnType<typeof useSaved>);
 }
 
-type Node = { type: unknown; parent: Node | null };
-// Is there a scroll view between this element and its sheet (the Modal)?
-function scrollsInSheet(el: Node): boolean {
-  let n: Node | null = el.parent;
-  for (let i = 0; n !== null && i < 100; i++, n = n.parent) {
-    if (n.type === 'Modal') return false;
-    if (n.type === 'RCTScrollView') return true;
-  }
-  return false;
+async function open(over: { modeSwitcher?: React.ReactNode } = {}) {
+  const h = {
+    onSignOut: jest.fn(),
+    onPrivacy: jest.fn(),
+    onChatWithNora: jest.fn(),
+    onEditProfile: jest.fn(),
+    onOpenBooking: jest.fn(),
+    onOpenListing: jest.fn(),
+    onSeeBookings: jest.fn(),
+    onSeeSaved: jest.fn(),
+  };
+  await render(<AccountScreen userId="u1" email="ada@example.com" {...h} {...over} />);
+  return h;
 }
 
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
-  save = jest.fn<Promise<WriteOutcome>, [ProfileInput]>(() => Promise.resolve('ok'));
-  jest.mocked(useSaveProfile).mockReturnValue({ save, saving: false });
+  withTrips([], []);
 });
 
 afterEach(() => {
@@ -71,28 +129,20 @@ it('shows the header, each detail, help links and the version', async () => {
   withProfile(full);
   await open({ modeSwitcher: <Text>Mode switcher here</Text> });
   expect(screen.getByText('AL', { includeHiddenElements: true })).toBeTruthy();
-  // The page title is the header, as on every tab; the name sits under it.
+  // The page title sits on the cover; the name sits under it.
   expect(screen.getByRole('header', { name: 'Account' })).toBeTruthy();
   expect(screen.getAllByText('Ada Lovelace').length).toBeGreaterThan(0);
-  expect(screen.getByText('ada@example.com')).toBeTruthy();
+  expect(screen.getByText('Lagos · ada@example.com')).toBeTruthy();
   expect(screen.getByText('Mode switcher here')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Name, Ada Lovelace, edit' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Phone, 0803 123 4567, edit' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'State, Lagos, edit' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Address, 12 Marina Road, edit' })).toBeTruthy();
+  expect(screen.getByText('0803 123 4567')).toBeTruthy();
+  expect(screen.getByText('Lagos')).toBeTruthy();
+  expect(screen.getByText('12 Marina Road')).toBeTruthy();
   expect(screen.getByText('Version 1.2.3')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Help centre, opens bookhushly.com' }));
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/help');
   await fireEvent.press(screen.getByRole('button', { name: 'Terms, opens bookhushly.com' }));
   expect(openBrowserAsync).toHaveBeenCalledWith('https://bookhushly.com/terms');
-});
-
-it('unset details read "Add"', async () => {
-  withProfile(empty);
-  await open();
-  expect(screen.getAllByText('Add')).toHaveLength(3);
-  expect(screen.getByRole('button', { name: 'Phone, not set, add' })).toBeTruthy();
 });
 
 it('falls back to the email letter for the avatar', async () => {
@@ -109,123 +159,6 @@ it('says so when the details could not load', async () => {
   expect(screen.getByText('Couldn’t load your details')).toBeTruthy();
 });
 
-it('validates the phone on blur and saves it as E.164 with only the four fields', async () => {
-  withProfile(empty);
-  await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Phone, not set, add' }));
-  const input = screen.getByLabelText('Phone number');
-  await fireEvent.changeText(input, '12345');
-  await fireEvent(input, 'blur');
-  expect(screen.getByText('Enter a Nigerian number, like 0803 123 4567')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(save).not.toHaveBeenCalled();
-
-  await fireEvent.changeText(input, '803 123 4567');
-  await fireEvent(input, 'blur');
-  expect(screen.queryByText('Enter a Nigerian number, like 0803 123 4567')).toBeNull();
-  expect(screen.getByDisplayValue('0803 123 4567')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(save).toHaveBeenCalledWith({
-    name: 'Ada Lovelace',
-    phone: '+2348031234567',
-    state: null,
-    address: null,
-  });
-});
-
-it('an empty phone clears it', async () => {
-  withProfile(full);
-  await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Phone, 0803 123 4567, edit' }));
-  await fireEvent.changeText(screen.getByLabelText('Phone number'), '');
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(save).toHaveBeenCalledWith({
-    name: 'Ada Lovelace',
-    phone: null,
-    state: 'Lagos',
-    address: '12 Marina Road',
-  });
-});
-
-it('the name is required (2 to 80 characters) and saved trimmed', async () => {
-  withProfile(full);
-  await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Name, Ada Lovelace, edit' }));
-  const input = screen.getByLabelText('Full name');
-  await fireEvent.changeText(input, ' A ');
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(screen.getByText('Enter your name (2 to 80 characters)')).toBeTruthy();
-  expect(save).not.toHaveBeenCalled();
-  await fireEvent.changeText(input, '  Ada King ');
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(save).toHaveBeenCalledWith({
-    name: 'Ada King',
-    phone: '+2348031234567',
-    state: 'Lagos',
-    address: '12 Marina Road',
-  });
-});
-
-it('picks a state from a searchable list', async () => {
-  withProfile(full);
-  await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'State, Lagos, edit' }));
-  expect(screen.getByRole('radio', { name: 'Lagos', checked: true })).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('Search states'), 'kan');
-  expect(screen.queryByRole('radio', { name: 'Lagos' })).toBeNull();
-  await fireEvent.press(screen.getByRole('radio', { name: 'Kano' }));
-  expect(screen.getByRole('radio', { name: 'Kano', checked: true })).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(save).toHaveBeenCalledWith({
-    name: 'Ada Lovelace',
-    phone: '+2348031234567',
-    state: 'Kano',
-    address: '12 Marina Road',
-  });
-});
-
-it('a failed save keeps the input and says why', async () => {
-  withProfile(full);
-  save.mockResolvedValueOnce('transient').mockResolvedValueOnce('stale');
-  await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Address, 12 Marina Road, edit' }));
-  const input = screen.getByLabelText('Address');
-  await fireEvent.changeText(input, '1 New Street');
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(
-    await screen.findByText('Couldn’t save. Check your connection and try again.'),
-  ).toBeTruthy();
-  expect(screen.getByDisplayValue('1 New Street')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  expect(await screen.findByText('Couldn’t save: your session has expired.')).toBeTruthy();
-  expect(save).toHaveBeenLastCalledWith({
-    name: 'Ada Lovelace',
-    phone: '+2348031234567',
-    state: 'Lagos',
-    address: '1 New Street',
-  });
-});
-
-it('a stale save offers Sign in again, which signs out', async () => {
-  withProfile(full);
-  save.mockResolvedValueOnce('stale');
-  const h = await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Address, 12 Marina Road, edit' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Sign in again' }));
-  expect(h.onSignOut).toHaveBeenCalledTimes(1);
-});
-
-it('a saved edit closes the sheet', async () => {
-  withProfile(full);
-  await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Address, 12 Marina Road, edit' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => {
-    expect(screen.queryByLabelText('Address')).toBeNull();
-  });
-});
-
 it('sign out calls back; deleting lives one level down, under Privacy and data', async () => {
   withProfile(full);
   const h = await open();
@@ -234,16 +167,6 @@ it('sign out calls back; deleting lives one level down, under Privacy and data',
   expect(screen.queryByText('Delete account')).toBeNull();
   await fireEvent.press(screen.getByTestId('account-privacy'));
   expect(h.onPrivacy).toHaveBeenCalled();
-});
-
-it('text fields scroll in their sheet; the state list keeps its own list', async () => {
-  withProfile(full);
-  await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Address, 12 Marina Road, edit' }));
-  expect(scrollsInSheet(screen.getByLabelText('Address') as unknown as Node)).toBe(true);
-  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'State, Lagos, edit' }));
-  expect(scrollsInSheet(screen.getByLabelText('Search states') as unknown as Node)).toBe(false);
 });
 
 it('the picture opens a sheet of people; the pick is shown and kept', async () => {
@@ -265,4 +188,68 @@ it('Help: Chat with Nora opens the chat', async () => {
   expect(screen.getByRole('header', { name: 'Help' })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('account-chat-with-nora'));
   expect(h.onChatWithNora).toHaveBeenCalledTimes(1);
+});
+
+it('shows the details without editing them; Edit profile opens the one form', async () => {
+  withProfile(empty);
+  const h = await open();
+  // No Edit or Add per row: the rows only show.
+  expect(screen.queryByText('Edit')).toBeNull();
+  expect(screen.queryByText('Add')).toBeNull();
+  expect(screen.getAllByText('Not provided')).toHaveLength(3);
+  expect(screen.queryByRole('button', { name: /^Phone/ })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Edit profile' }));
+  expect(h.onEditProfile).toHaveBeenCalledTimes(1);
+});
+
+it('with no trips there is no journey, no next-trip line and no rails', async () => {
+  withProfile(full);
+  await open();
+  expect(screen.queryByTestId('account-journey')).toBeNull();
+  expect(screen.queryByText(/^Next stay/)).toBeNull();
+  expect(screen.queryByRole('header', { name: 'Your bookings' })).toBeNull();
+  expect(screen.queryByRole('header', { name: 'Saved' })).toBeNull();
+});
+
+it('shows the journey so far from real trips; a stamp opens its booking', async () => {
+  withProfile(full);
+  withTrips([booking()], [done]);
+  const h = await open();
+  expect(screen.getByText('Your journey so far')).toBeTruthy();
+  expect(screen.getByText('2 bookings since October 2026')).toBeTruthy();
+  expect(screen.getByText('Next stay · The Lagoon House, 22 Jan')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Afro Nation, Dec 2026, done' }));
+  expect(h.onOpenBooking).toHaveBeenCalledWith('event', 'e1');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next: The Lagoon House, 22 Jan' }));
+  expect(h.onOpenBooking).toHaveBeenLastCalledWith('hotel', 'h1');
+});
+
+it('Your bookings: big cards open the booking; See all opens the tab', async () => {
+  withProfile(full);
+  withTrips([booking()], [done]);
+  const h = await open();
+  // How soon is the tag; the dates are one line.
+  expect(screen.getByText('In 28 days')).toBeTruthy();
+  expect(screen.getByText('22–29 Jan · 7 nights')).toBeTruthy();
+  expect(screen.getByText('Mon 14 Dec · 7:00 pm · Ikoyi, Lagos')).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole('button', {
+      name: 'Afro Nation, Completed, Mon 14 Dec · 7:00 pm · Ikoyi, Lagos',
+    }),
+  );
+  expect(h.onOpenBooking).toHaveBeenCalledWith('event', 'e1');
+  await fireEvent.press(screen.getByRole('button', { name: /^See all \d+, Your bookings$/ }));
+  expect(h.onSeeBookings).toHaveBeenCalledTimes(1);
+});
+
+it('Saved: a photo opens the listing, the heart unsaves, See all opens the tab', async () => {
+  withProfile(full);
+  withTrips([], [], [savedItem]);
+  const h = await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Ikoyi studio, Ikoyi' }));
+  expect(h.onOpenListing).toHaveBeenCalledWith('apartment', 'l1');
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove Ikoyi studio from saved' }));
+  expect(toggle).toHaveBeenCalledWith(savedItem);
+  await fireEvent.press(screen.getByRole('button', { name: /^See all \d+, Saved$/ }));
+  expect(h.onSeeSaved).toHaveBeenCalledTimes(1);
 });

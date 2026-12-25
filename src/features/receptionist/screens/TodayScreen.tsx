@@ -11,6 +11,7 @@ import { useRooms } from '@/features/receptionist/hooks/useRooms';
 import { CountCard, type CountKey } from '@/features/receptionist/ui/CountCard';
 import { GuestRow } from '@/features/receptionist/ui/GuestRow';
 import { longDate } from '@/shared/lib/lagosDay';
+import { space } from '@/shared/theme';
 import {
   Button,
   EmptyState,
@@ -22,7 +23,7 @@ import {
   SkeletonRows,
   Stack,
   Text,
-  TextLink,
+  SeeAll,
 } from '@/shared/ui';
 
 type Props = {
@@ -88,10 +89,10 @@ export function TodayScreen({ onOpenGuests, onOpenFreeRooms, onOpenBooking }: Pr
             ))
           )}
           {arriving.length > shown.length ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <TextLink
-                label="See all"
-                accessibilityLabel={`See all ${String(arriving.length)} arriving`}
+            <View style={{ alignSelf: 'flex-start', marginTop: space.s5 }}>
+              <SeeAll
+                // The heading already carries the count ("Arriving today (12)").
+                section="Arriving today"
                 onPress={() => {
                   onOpenGuests('arriving');
                 }}

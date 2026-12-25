@@ -205,7 +205,7 @@ it('renders a rail per category with See all', async () => {
   expect(within(screen.getByTestId('rail-apartments')).getByText('Lekki loft')).toBeTruthy();
 
   expect(mockListings).toHaveBeenCalledWith('events', { q: '' }, { sort: 'top_rated' });
-  await fireEvent.press(screen.getByRole('link', { name: 'See all, Hotels in Lagos' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'See all, Hotels in Lagos' }));
   expect(p.onOpenResults).toHaveBeenCalledWith({ category: 'hotels', region: 'Lagos' });
   await fireEvent.press(screen.getByRole('button', { name: 'Events' }));
   expect(p.onOpenResults).toHaveBeenCalledWith({ category: 'events' });
@@ -547,7 +547,7 @@ it('See all from a city-only place sends the city', async () => {
   });
   const p = props();
   await render(<ExploreScreen {...p} />);
-  await fireEvent.press(screen.getByRole('link', { name: 'See all, Apartments in Port Harcourt' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'See all, Apartments in Port Harcourt' }));
   expect(p.onOpenResults).toHaveBeenCalledWith({
     category: 'serviced_apartments',
     city: 'Port Harcourt',

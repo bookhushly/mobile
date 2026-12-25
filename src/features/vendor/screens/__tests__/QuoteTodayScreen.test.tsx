@@ -69,7 +69,7 @@ describe('QuoteTodayScreen', () => {
     await render(<QuoteTodayScreen {...props(quiet)} />);
     expect(screen.getByTestId('vendor-headline')).toHaveTextContent('No jobs today');
     expect(screen.queryByTestId('vendor-next-job')).toBeNull();
-    expect(screen.queryByText('See all 0')).toBeNull();
+    expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
   });
 
   it('this month against the same days last month', async () => {

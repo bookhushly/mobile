@@ -9,7 +9,7 @@ import { PressableScale } from './PressableScale';
 import { Spinner } from './Spinner';
 import { Text } from './Text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+export type ButtonVariant = 'primary' | 'secondary' | 'tonal' | 'ghost' | 'destructive';
 
 type Props = {
   label: string;
@@ -55,6 +55,10 @@ function look(variant: ButtonVariant, onInverse: 'light' | 'dark' | undefined): 
         border: color.borderStrong,
         fg: 'textPrimary',
       };
+    case 'tonal':
+      // A filled grey pill (Airbnb's Edit profile, owner 2026-12-24): a real button without the
+      // outline, for an action that sits under content rather than ending a form.
+      return { bg: color.wash, pressed: color.border, border: null, fg: 'textPrimary' };
     case 'ghost':
       // A quiet button, not a link: ink, so violet stays on the primary and on real links.
       return { bg: 'transparent', pressed: color.wash, border: null, fg: 'textPrimary' };
