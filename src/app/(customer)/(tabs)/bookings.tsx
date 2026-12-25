@@ -21,6 +21,9 @@ function SignedOutRoute() {
       onCreateAccount={() => {
         router.push('/sign-up');
       }}
+      onBrowse={(category) => {
+        router.push({ pathname: '/results', params: { category } });
+      }}
     />
   );
 }
@@ -56,6 +59,12 @@ function SignedInBookings({ userId, email }: { userId: string; email: string }) 
       }}
       onBrowse={() => {
         router.navigate('/explore');
+      }}
+      onBrowseCategory={(category) => {
+        router.push({ pathname: '/results', params: { category } });
+      }}
+      onChatWithNora={() => {
+        router.push('/help/chat');
       }}
       onOpenTrips={() => {
         router.push('/trips');

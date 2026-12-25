@@ -33,6 +33,7 @@ jest.mock('@/features/customer/ui/IncomingShares', () => {
 });
 let mockTier: 'full' | 'none' = 'full';
 jest.mock('@/shared/ui/motion', () => ({ useMotionTier: () => mockTier }));
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('@/features/customer/hooks/useMyBookings', () => ({ useMyBookings: jest.fn() }));
 jest.mock('@/features/customer/hooks/useUnreadCount', () => ({ useUnreadCount: jest.fn() }));
 jest.mock('@/features/customer/hooks/useCarRequests', () => ({ useCarRequests: jest.fn() }));
@@ -164,6 +165,8 @@ function handlers(): Omit<Props, 'userId'> {
     onOpenLogisticsRequest: jest.fn(),
     onOpenSecurityRequest: jest.fn(),
     onBrowse: jest.fn(),
+    onBrowseCategory: jest.fn(),
+    onChatWithNora: jest.fn(),
     onOpenTrips: jest.fn(),
   };
 }
@@ -206,13 +209,14 @@ it('splits upcoming and past with counts, and a row opens its booking', async ()
   await render(<BookingsScreen userId="u1" {...h} />);
   expect(screen.getByRole('tab', { name: 'Upcoming (1)', selected: true })).toBeTruthy();
   expect(screen.getByText('Afrobeats night')).toBeTruthy();
-  expect(screen.getByText('Event · Tue 20 Oct · 7:00 pm')).toBeTruthy();
+  expect(screen.getByText('Tue 20 Oct · 7:00 pm')).toBeTruthy();
+  expect(screen.getByText('In 7 days')).toBeTruthy();
   expect(screen.getByText('Confirmed')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('tab', { name: 'Past (1)' }));
   expect(screen.queryByText('Afrobeats night')).toBeNull();
   // C4: a hidden listing lists as its kind word, with its dates and status.
-  const row = screen.getByRole('button', { name: /^Apartment stay, Thu 1 Oct/ });
+  const row = screen.getByRole('button', { name: /^Apartment stay, 1–/ });
   expect(screen.getByText('Details aren’t available right now')).toBeTruthy();
   expect(screen.getByText('Checked out')).toBeTruthy();
   await fireEvent.press(row);
@@ -234,28 +238,31 @@ it('a row thumbnail sits on a wash while it loads and recycles per booking', asy
   expect(thumb.props.recyclingKey).toBe(withImage.id);
 });
 
-it('leads with Today cards whose main action fits the booking', async () => {
+it('leads with a Today rail: one button each, and the card itself opens the booking', async () => {
   ready({ events: [tonight, upcoming], hotels: [stayToday], apartments: [unpaidToday] });
   const h = handlers();
   await render(<BookingsScreen userId="u1" {...h} />);
   expect(screen.getByRole('tab', { name: 'Upcoming (1)' })).toBeTruthy();
   // One primary action on screen: the first Today card's (the 2 pm check-in); later ones are
-  // secondary.
+  // tonal, and there are no outlined or ghost buttons.
   const hotel = screen.getByRole('button', { name: 'Show check-in code, Harbour Suites' });
   const event = screen.getByRole('button', { name: 'Show tickets, Jazz at the lagoon' });
   expect(hotel).toHaveStyle({ backgroundColor: color.actionFill });
-  expect(event).toHaveStyle({ backgroundColor: color.surface });
+  expect(event).toHaveStyle({ backgroundColor: color.wash });
   await fireEvent.press(screen.getByRole('button', { name: 'Show tickets, Jazz at the lagoon' }));
   expect(h.onShowTickets).toHaveBeenCalledWith('e-today');
   await fireEvent.press(screen.getByRole('button', { name: 'Show check-in code, Harbour Suites' }));
   expect(h.onShowCheckInCode).toHaveBeenCalledWith('h1');
-  await fireEvent.press(screen.getByRole('button', { name: 'View booking, Apartment stay' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish paying, Apartment stay' }));
   expect(h.onOpenBooking).toHaveBeenCalledWith('apartment', 'a-today');
-  await fireEvent.press(screen.getByRole('button', { name: 'Booking details, Harbour Suites' }));
+  await fireEvent.press(
+    screen.getByRole('button', { name: /^Booking details, Harbour Suites, Today/ }),
+  );
   expect(h.onOpenBooking).toHaveBeenCalledWith('hotel', 'h1');
 });
 
 it('saved bookings say so, and a saved ticket still shows from the Today card', async () => {
+  const refetch = jest.fn(() => Promise.resolve());
   const b = fromEvent(tonight, TODAY);
   const entry: WalletEntry = {
     ...b,
@@ -279,13 +286,14 @@ it('saved bookings say so, and a saved ticket still shows from the Today card', 
     saved: { savedAt: Date.parse('2026-10-13T09:42:00Z') },
     loading: false,
     error: false,
-    refetch: jest.fn(() => Promise.resolve()),
+    refetch,
   });
   const h = handlers();
   await render(<BookingsScreen userId="u1" {...h} />);
-  expect(
-    screen.getByText('Showing saved bookings — last updated 10:42 am. Pull to refresh.'),
-  ).toBeTruthy();
+  expect(screen.getByText('Saved bookings')).toBeTruthy();
+  expect(screen.getByText('Updated today, 10:42 am')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Refresh' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Show tickets, Jazz at the lagoon' }));
   expect(h.onShowTickets).toHaveBeenCalledWith('e-today');
 });
@@ -295,14 +303,17 @@ it('with no bookings at all, explains and offers Explore in the app (F3)', async
   const h = handlers();
   await render(<BookingsScreen userId="u1" {...h} />);
   expect(screen.getByText('No bookings yet')).toBeTruthy();
-  expect(
-    screen.getByText('Bookings you make while signed in with this email show up here.'),
-  ).toBeTruthy();
+  expect(screen.getByText('Stays and events you book will show up here')).toBeTruthy();
   // Nothing to claim: no guest bookings card.
   expect(screen.queryByTestId('claim-card')).toBeNull();
   expect(screen.queryByRole('tab')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Browse' }));
   expect(h.onBrowse).toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Apartments' }));
+  expect(h.onBrowseCategory).toHaveBeenCalledWith('serviced_apartments');
+  await fireEvent.press(screen.getByTestId('bookings-trips'));
+  expect(h.onOpenTrips).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
   expect(openBrowserAsync).not.toHaveBeenCalled();
 });
 
@@ -320,9 +331,13 @@ it('shows skeletons, then an error with Try again when nothing loaded and nothin
   await render(<BookingsScreen userId="u1" {...handlers()} />);
   expect(screen.getByLabelText('Loading')).toBeTruthy();
   mockMy.mockReturnValue({ ...base, loading: false, error: true });
-  await render(<BookingsScreen userId="u1" {...handlers()} />);
-  expect(screen.getByText('Couldn’t load your bookings')).toBeTruthy();
+  const h = handlers();
+  await render(<BookingsScreen userId="u1" {...h} />);
+  expect(screen.getByText('Your bookings are safe')).toBeTruthy();
+  expect(screen.getByText(/We couldn’t load them just now/)).toBeTruthy();
   expect(screen.queryByText('No bookings yet')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /^Chat with Nora/ }));
+  expect(h.onChatWithNora).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(refetch).toHaveBeenCalledTimes(1);
 });
@@ -340,7 +355,7 @@ it('a request named by a push shows while the bookings load or after they fail',
   mockMy.mockReturnValue({ ...base, loading: false, error: true });
   await render(<BookingsScreen userId="u1" {...handlers()} highlightShareId="s1" />);
   expect(screen.getByText('incoming:s1')).toBeTruthy();
-  expect(screen.getByText('Couldn’t load your bookings')).toBeTruthy();
+  expect(screen.getByText('Your bookings are safe')).toBeTruthy();
 });
 
 it.each([
@@ -423,16 +438,15 @@ it('pull to refresh uses the theme colours', async () => {
   expect(json).toContain(`"progressBackgroundColor":"${refreshColors.progressBackgroundColor}"`);
 });
 
-it('a failed car rentals load says so, and never reads as no bookings', async () => {
+it('a failed car rentals load says so and retries, and never reads as no bookings', async () => {
   ready({ events: [], hotels: [], apartments: [] });
-  mockCars.mockReturnValue({
-    requests: null,
-    loading: false,
-    failed: true,
-    refetch: jest.fn(() => Promise.resolve()),
-  });
+  const refetch = jest.fn(() => Promise.resolve());
+  mockCars.mockReturnValue({ requests: null, loading: false, failed: true, refetch });
   await render(<BookingsScreen userId="u1" {...handlers()} />);
   expect(screen.getByTestId('cars-failed')).toBeTruthy();
+  expect(screen.getByText('Car rentals')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('No bookings yet')).toBeNull();
 });
 

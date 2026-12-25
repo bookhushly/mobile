@@ -1,4 +1,4 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { needsYou, stageWords, type Stage } from '@/features/customer/domain/carRental/carStatus';
@@ -7,12 +7,11 @@ import { CarPhoto } from '@/features/customer/ui/car/CarPhoto';
 import { VEHICLE_PHOTO } from '@/features/customer/ui/car/carPhotos';
 import { stateName } from '@/features/customer/ui/car/WhereStep';
 import { dateRange } from '@/features/customer/ui/car/carWords';
+import { ROW_PHOTO } from '@/features/customer/ui/MiniCards';
 import { borderWidth, color, radius, space } from '@/shared/theme';
-import { Icon, Text, useDensity } from '@/shared/ui';
+import { Text, useDensity } from '@/shared/ui';
 
 type Props = { request: CarRequest; stage: Stage; onPress: (id: string) => void };
-
-const THUMB = 72;
 
 /** "Car · Lagos → Ogun". */
 export function carRowTitle(r: CarRequest): string {
@@ -38,7 +37,7 @@ type RowProps = {
 };
 
 // Owner, 2026-11-23: a photo, the status as a quiet line above the name (bold when it needs you),
-// the dates, a chevron. No coloured tags. Car rental and logistics rows.
+// the dates. No coloured tags. The photo is a booking row's size (2026-12-25, L1).
 export function RequestRow({ id, title, when, status, urgent, photo, icon, onPress }: RowProps) {
   const d = useDensity();
   return (
@@ -62,10 +61,10 @@ export function RequestRow({ id, title, when, status, urgent, photo, icon, onPre
     >
       <CarPhoto
         source={photo}
-        width={THUMB}
-        height={THUMB}
+        width={ROW_PHOTO}
+        height={ROW_PHOTO}
         recyclingKey={id}
-        corner={radius.r3}
+        corner={radius.r4}
         {...(icon === undefined ? {} : { icon })}
       />
       <View style={{ flex: 1, gap: space.s2 }}>
@@ -83,7 +82,6 @@ export function RequestRow({ id, title, when, status, urgent, photo, icon, onPre
           {when}
         </Text>
       </View>
-      <Icon as={ChevronRight} size="md" tone="textSecondary" />
     </Pressable>
   );
 }

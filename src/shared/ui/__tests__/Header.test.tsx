@@ -108,3 +108,12 @@ it('moves a long inner page title beside Back, on up to two lines', async () => 
   expect(align('Executive Suite with Lagoon Views')).toBeUndefined();
   expect(node.props.numberOfLines).toBe(2);
 });
+
+it('puts a pinned top-level title and its button on one line', async () => {
+  const bell = (
+    <IconButton icon={ArrowLeft} accessibilityLabel="Notifications" onPress={jest.fn()} />
+  );
+  await render(<Header title="Bookings" right={bell} />);
+  expect(fontSize('Bookings')).toBe(typeVariants.display.size);
+  expect(screen.toJSON()).toMatchObject({ props: { style: { flexDirection: 'row' } } });
+});

@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 it.each([
-  ['saved', SavedRoute, 'Your saved places live here'],
+  ['saved', SavedRoute, 'Keep the places you like'],
   ['bookings', BookingsRoute, 'Your bookings live here'],
   ['account', AccountRoute, 'Welcome to Bookhushly'],
 ])('%s signed out shows the sign-in tab and mounts no account hooks', async (_n, Route, title) => {
@@ -62,4 +62,16 @@ it.each([
   await fireEvent.press(screen.getByText('Create account'));
   expect(router.push).toHaveBeenCalledWith('/sign-in');
   expect(router.push).toHaveBeenCalledWith('/sign-up');
+});
+
+it.each([
+  ['saved', SavedRoute],
+  ['bookings', BookingsRoute],
+])('%s signed out still opens the listings from its tiles', async (_n, Route) => {
+  await render(<Route />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Apartments' }));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/results',
+    params: { category: 'serviced_apartments' },
+  });
 });

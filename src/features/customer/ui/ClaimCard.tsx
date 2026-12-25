@@ -1,7 +1,9 @@
+import { Mail } from 'lucide-react-native';
+
 import type { ClaimBlock } from '@/features/customer/hooks/useClaim';
 import type { ClaimCounts } from '@/features/customer/schemas/actions';
+import { StateRow } from '@/features/customer/ui/StateRow';
 import { maskEmail } from '@/shared/lib/maskEmail';
-import { Banner } from '@/shared/ui';
 
 export type ClaimCardKind = 'offer' | 'confirmEmail';
 
@@ -33,7 +35,6 @@ type Props = {
   onDismiss?: () => void;
 };
 
-const TITLE = 'Bookings made as a guest';
 /** UX review U4: where to confirm (the sign-in code is the only path in the app). */
 export const CONFIRM_EMAIL =
   'Confirm your email first: sign out, then sign in and follow the code we email you.';
@@ -42,25 +43,23 @@ export const CONFIRM_EMAIL =
 export function ClaimCard({ kind, email, total, onAdd, onDismiss }: Props) {
   if (kind === 'confirmEmail') {
     return (
-      <Banner
-        tone="info"
+      <StateRow
         testID="claim-card"
-        title={TITLE}
-        message={CONFIRM_EMAIL}
+        icon={Mail}
+        title="Confirm your email to add guest bookings"
+        message="Sign out, then sign in and follow the code we email you."
         onDismiss={onDismiss}
-        announceOnMount={false}
       />
     );
   }
   return (
-    <Banner
-      tone="info"
+    <StateRow
       testID="claim-card"
-      title={TITLE}
-      message={`${bookingsWord(total)} made with ${maskEmail(email)} can be added to your account.`}
+      art="guest"
+      title={`${String(total)} guest ${total === 1 ? 'booking' : 'bookings'} to add`}
+      message={`Made with ${maskEmail(email)}`}
       action={{ label: total === 1 ? 'Add it' : 'Add them', onPress: onAdd }}
       onDismiss={onDismiss}
-      announceOnMount={false}
     />
   );
 }

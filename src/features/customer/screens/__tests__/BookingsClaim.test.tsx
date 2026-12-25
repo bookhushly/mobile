@@ -82,6 +82,8 @@ async function show() {
       onOpenLogisticsRequest={jest.fn()}
       onOpenSecurityRequest={jest.fn()}
       onBrowse={jest.fn()}
+      onBrowseCategory={jest.fn()}
+      onChatWithNora={jest.fn()}
       onOpenTrips={jest.fn()}
     />,
     { wrapper: wrapper(qc) },
@@ -115,10 +117,8 @@ describe('the card', () => {
 
   it('offers the guest bookings with the masked email, and can be dismissed', async () => {
     await show();
-    expect(
-      await screen.findByText('3 bookings made with a•••a@gmail.com can be added to your account.'),
-    ).toBeTruthy();
-    expect(screen.getByText('Bookings made as a guest')).toBeTruthy();
+    expect(await screen.findByText('3 guest bookings to add')).toBeTruthy();
+    expect(screen.getByText('Made with a•••a@gmail.com')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByTestId('claim-card')).toBeNull();
   });
@@ -150,9 +150,7 @@ describe('the card', () => {
     countsMock.mockResolvedValue(err({ kind: 'forbidden', code: 'email_unverified' }));
     await show();
     expect(
-      await screen.findByText(
-        'Confirm your email first: sign out, then sign in and follow the code we email you.',
-      ),
+      await screen.findByText('Sign out, then sign in and follow the code we email you.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add them' })).toBeNull();
   });
@@ -162,9 +160,7 @@ describe('the card', () => {
     countsMock.mockResolvedValue(ok({ events: 1, hotels: 0, apartments: 0, total: 1 }));
     await show();
     expect(screen.getByText('No bookings yet')).toBeTruthy();
-    expect(
-      await screen.findByText('1 booking made with a•••a@gmail.com can be added to your account.'),
-    ).toBeTruthy();
+    expect(await screen.findByText('1 guest booking to add')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add it' })).toBeTruthy();
   });
 });

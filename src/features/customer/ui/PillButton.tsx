@@ -1,0 +1,34 @@
+import { color, radius, space } from '@/shared/theme';
+import { PressableScale, Text } from '@/shared/ui';
+
+const HEIGHT = 40;
+/** The pill is 40 tall; the slop makes the target 48 (DESIGN_SYSTEM: targets ≥ 48). */
+const SLOP = (48 - HEIGHT) / 2;
+
+type Props = { label: string; onPress: () => void; disabled?: boolean };
+
+/** The small filled grey action inside a row, the size of "See all". */
+export function PillButton({ label, onPress, disabled = false }: Props) {
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={SLOP}
+      style={({ pressed }) => ({
+        alignSelf: 'flex-start',
+        minHeight: HEIGHT,
+        justifyContent: 'center',
+        paddingHorizontal: space.s5,
+        borderRadius: radius.rFull,
+        backgroundColor: pressed ? color.border : color.wash,
+      })}
+    >
+      <Text variant="label" tone={disabled ? 'textMuted' : 'textPrimary'} maxScale={1.3}>
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}

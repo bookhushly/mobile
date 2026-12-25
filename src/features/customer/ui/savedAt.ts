@@ -7,3 +7,9 @@ export function savedAtLabel(savedAt: number, now: number): string {
   const time = lagosClock12(iso);
   return day === lagosToday(now) ? time : `${shortDate(day)}, ${time}`;
 }
+
+/** "Updated today, 10:42 am", or "Updated Sat 10 Oct, 10:42 am". */
+export function updatedLine(savedAt: number, now: number): string {
+  const label = savedAtLabel(savedAt, now);
+  return `Updated ${lagosToday(savedAt) === lagosToday(now) ? `today, ${label}` : label}`;
+}
