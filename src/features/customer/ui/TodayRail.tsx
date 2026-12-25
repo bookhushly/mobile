@@ -135,7 +135,16 @@ export function TodayRail({ bookings, actionOf, onOpen, onShowTickets, onShowChe
                   Today
                 </Text>
               </View>
-              <View style={{ paddingHorizontal: space.s5, paddingTop: space.s5, gap: space.s2 }}>
+              {/* A set width: without one the list measured the card before a long name wrapped, and
+                  the button hung out of its foot (large text, 2026-12-25). */}
+              <View
+                style={{
+                  width: card,
+                  paddingHorizontal: space.s5,
+                  paddingTop: space.s5,
+                  gap: space.s2,
+                }}
+              >
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s3 }}>
                   <Text variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
                     {title}
