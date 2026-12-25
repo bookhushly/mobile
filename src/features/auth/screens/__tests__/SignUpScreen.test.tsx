@@ -17,7 +17,7 @@ const props = () => ({
   onVerified: jest.fn(),
   onVerifyExisting: jest.fn().mockResolvedValue(undefined),
   onSignIn: jest.fn(),
-  onOpenLink: jest.fn(),
+  onOpenLegal: jest.fn(),
 });
 
 async function fillValid() {
@@ -193,8 +193,8 @@ it('footer links go to sign in and open the terms and privacy pages', async () =
   expect(p.onSignIn).toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('link', { name: 'Terms' }));
   await fireEvent.press(screen.getByRole('link', { name: 'Privacy policy' }));
-  expect(p.onOpenLink).toHaveBeenCalledWith('https://bookhushly.com/terms');
-  expect(p.onOpenLink).toHaveBeenCalledWith('https://bookhushly.com/privacy');
+  expect(p.onOpenLegal).toHaveBeenCalledWith('terms');
+  expect(p.onOpenLegal).toHaveBeenCalledWith('privacy');
 });
 
 it('shows Back and calls onBack', async () => {

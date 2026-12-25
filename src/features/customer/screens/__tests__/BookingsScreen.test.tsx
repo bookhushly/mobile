@@ -181,6 +181,7 @@ function handlers(): Omit<Props, 'userId'> {
     onBrowse: jest.fn(),
     onBrowseCategory: jest.fn(),
     onChatWithNora: jest.fn(),
+    onHelp: jest.fn(),
     onOpenTrips: jest.fn(),
   };
 }
@@ -353,6 +354,8 @@ it('shows skeletons, then an error with Try again when nothing loaded and nothin
   expect(screen.queryByText('No bookings yet')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: /^Chat with Nora/ }));
   expect(h.onChatWithNora).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: /^Help centre/ }));
+  expect(h.onHelp).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(refetch).toHaveBeenCalledTimes(1);
 });

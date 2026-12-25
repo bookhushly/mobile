@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Linking } from 'react-native';
 
 import { resendConfirmation, signUp } from '@/features/auth/api/accountApi';
 import { SignUpScreen } from '@/features/auth/screens/SignUpScreen';
@@ -22,8 +21,8 @@ export default function SignUpRoute() {
       onSignIn={() => {
         router.replace('/sign-in');
       }}
-      onOpenLink={(url) => {
-        void Linking.openURL(url);
+      onOpenLegal={(doc) => {
+        router.push({ pathname: '/legal/[doc]', params: { doc } });
       }}
       onBack={() => {
         if (router.canGoBack()) router.back();

@@ -26,6 +26,12 @@ function SignedOutRoute() {
       onChatWithNora={() => {
         useSignInPrompt.getState().ask('help');
       }}
+      onHelp={() => {
+        router.push('/help');
+      }}
+      onLegal={(doc) => {
+        router.push({ pathname: '/legal/[doc]', params: { doc } });
+      }}
     />
   );
 }
@@ -46,6 +52,12 @@ function SignedInAccount({ userId, email }: { userId: string; email: string }) {
       }}
       onChatWithNora={() => {
         router.push('/help/chat');
+      }}
+      onHelp={() => {
+        router.push('/help');
+      }}
+      onTerms={() => {
+        router.push('/legal/terms');
       }}
       onEditProfile={() => {
         router.push('/edit-profile');

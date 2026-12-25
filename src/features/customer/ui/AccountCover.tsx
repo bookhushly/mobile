@@ -26,24 +26,27 @@ type Props = {
   nextLine: string | null;
   /** The bundled photo shown when `image` is null. */
   fallback?: number;
-  /** A deeper tint behind the title, for a bright photo. */
-  deep?: boolean;
   /** A button on the title's line, at the right (the bell). */
   right?: ReactNode;
+  /** Above the title (Back). The tint is held lower to stay behind it. */
+  top?: ReactNode;
+  /** Under the title, on the photo (a search field). */
+  children?: ReactNode;
 };
 
 // Account (owner, 2026-12-24, P4): the photo runs edge to edge under the status bar and fades
-// slowly into the page; the page title sits on a light tint at the top, the next trip in a pill.
+// slowly into the page; the page title sits on an ink tint at the top, the next trip in a pill.
 // The signed-out Bookings and Saved tabs share it (owner, 2026-12-25, B1).
 export function AccountCover({
   title = 'Account',
   image,
   nextLine,
   fallback = FALLBACK,
-  deep = false,
   right,
+  top,
+  children,
 }: Props) {
-  const fade = deep ? color.coverFadeDeep : color.coverFade;
+  const fade = top === undefined ? color.coverFade : color.coverFadeLow;
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0 };
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const { width } = useWindowDimensions();
@@ -75,6 +78,7 @@ export function AccountCover({
         locations={fade.locations}
         style={StyleSheet.absoluteFill}
       />
+      {top === undefined ? null : <View style={{ alignSelf: 'flex-start' }}>{top}</View>}
       <View
         style={{
           flexDirection: 'row',
@@ -87,7 +91,10 @@ export function AccountCover({
           variant="display"
           tone="onInverse"
           accessibilityRole="header"
-          maxScale={1.2}
+          // Under a Back button the tint has no room for a second line: one line, a touch smaller
+          // on a 320 pt phone, and the size held at large text.
+          maxScale={top === undefined ? 1.2 : 1}
+          {...(top === undefined ? {} : { numberOfLines: 1, shrinkToFit: true })}
           style={{ flexShrink: 1 }}
         >
           {title}
@@ -114,6 +121,7 @@ export function AccountCover({
           </Text>
         </View>
       )}
+      {children === undefined ? null : <View style={{ marginTop: space.s5 }}>{children}</View>}
     </View>
   );
 }

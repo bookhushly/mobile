@@ -66,6 +66,9 @@ function SignedInBookings({ userId, email }: { userId: string; email: string }) 
       onChatWithNora={() => {
         router.push('/help/chat');
       }}
+      onHelp={() => {
+        router.push('/help');
+      }}
       onOpenTrips={() => {
         router.push('/trips');
       }}

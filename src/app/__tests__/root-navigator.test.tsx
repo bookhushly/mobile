@@ -91,7 +91,7 @@ beforeEach(async () => {
 
 it('signed out and not browsing: only the auth screens', async () => {
   await render(<RootLayout />);
-  expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
+  expect(declared()).toEqual(['index', '(auth)', 'delete-account', 'legal/[doc]']);
 });
 
 // Recorded 2026-11-15: mounted while the session was still restoring, the intro decided "not this
@@ -109,7 +109,7 @@ it('a launch that settles on Welcome plays the intro above the navigator', async
 it('a stored choice opens browsing, with the auth screens declared on top', async () => {
   await kv.set('bh.browse', '1');
   await render(<RootLayout />);
-  expect(declared()).toEqual(['index', '(customer)', '(auth)', 'delete-account']);
+  expect(declared()).toEqual(['index', '(customer)', '(auth)', 'delete-account', 'legal/[doc]']);
 });
 
 it('signing in removes the auth screens but holds customer while the mode loads', async () => {
@@ -119,7 +119,7 @@ it('signing in removes the auth screens but holds customer while the mode loads'
     useAuth.setState({ state: signedIn });
     await Promise.resolve();
   });
-  expect(declared()).toEqual(['index', '(customer)', 'delete-account']);
+  expect(declared()).toEqual(['index', '(customer)', 'delete-account', 'legal/[doc]']);
   expect(useBrowseChoice.getState().browsing).toBe(true);
   expect(kv.dump()['bh.browse']).toBe('1');
 });
@@ -134,7 +134,7 @@ it('forgets the choice once the signed-in mode is known', async () => {
   });
   expect(useBrowseChoice.getState().browsing).toBe(false);
   expect(kv.dump()['bh.browse']).toBeUndefined();
-  expect(declared()).toEqual(['index', '(customer)', 'delete-account']);
+  expect(declared()).toEqual(['index', '(customer)', 'delete-account', 'legal/[doc]']);
 });
 
 it('a reset started while browsing takes over, then lands in customer without a crash', async () => {
@@ -144,12 +144,12 @@ it('a reset started while browsing takes over, then lands in customer without a 
     useAuth.setState({ state: signedIn, recovery: true });
     await Promise.resolve();
   });
-  expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
+  expect(declared()).toEqual(['index', '(auth)', 'delete-account', 'legal/[doc]']);
   await act(async () => {
     useAuth.setState({ recovery: false });
     await Promise.resolve();
   });
-  expect(declared()).toEqual(['index', '(customer)', 'delete-account']);
+  expect(declared()).toEqual(['index', '(customer)', 'delete-account', 'legal/[doc]']);
 });
 
 it('an abandoned reset goes back to browsing with the auth screens still reachable', async () => {
@@ -168,7 +168,7 @@ it('an abandoned reset goes back to browsing with the auth screens still reachab
     useAuth.setState({ recovery: false });
     await Promise.resolve();
   });
-  expect(declared()).toEqual(['index', '(customer)', '(auth)', 'delete-account']);
+  expect(declared()).toEqual(['index', '(customer)', '(auth)', 'delete-account', 'legal/[doc]']);
   expect(useBrowseChoice.getState().browsing).toBe(true);
 });
 
@@ -192,17 +192,17 @@ describe('signing out ends browsing', () => {
   it('from the mode error screen', async () => {
     mockMode = { status: 'error' };
     await signIn();
-    expect(declared()).toEqual(['index', 'mode-error', 'delete-account']);
+    expect(declared()).toEqual(['index', 'mode-error', 'delete-account', 'legal/[doc]']);
     await signOut();
-    expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
+    expect(declared()).toEqual(['index', '(auth)', 'delete-account', 'legal/[doc]']);
     expect(kv.dump()['bh.browse']).toBeUndefined();
   });
 
   it('while the mode is still loading, with no render back on customer', async () => {
     await signIn();
-    expect(declared()).toEqual(['index', '(customer)', 'delete-account']);
+    expect(declared()).toEqual(['index', '(customer)', 'delete-account', 'legal/[doc]']);
     await signOut();
-    expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
+    expect(declared()).toEqual(['index', '(auth)', 'delete-account', 'legal/[doc]']);
     expect(kv.dump()['bh.browse']).toBeUndefined();
     expect(mockRendered).not.toContain('(customer)');
   });
@@ -213,7 +213,7 @@ describe('signing out ends browsing', () => {
     jest.spyOn(kv, 'delete').mockImplementation(() => new Promise<void>(() => undefined));
     await signOut();
     expect(useBrowseChoice.getState().clearing).toBe(true);
-    expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
+    expect(declared()).toEqual(['index', '(auth)', 'delete-account', 'legal/[doc]']);
     expect(mockRendered).not.toContain('(customer)');
   });
 
@@ -229,7 +229,7 @@ describe('signing out ends browsing', () => {
       await Promise.resolve();
     });
     await signOut();
-    expect(declared()).toEqual(['index', '(auth)', 'delete-account']);
+    expect(declared()).toEqual(['index', '(auth)', 'delete-account', 'legal/[doc]']);
     expect(kv.dump()['bh.browse']).toBeUndefined();
   });
 });

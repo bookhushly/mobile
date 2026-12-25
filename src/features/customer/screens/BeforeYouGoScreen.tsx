@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   BellOff,
   CalendarCheck,
+  ChevronRight,
   CircleHelp,
   ExternalLink,
   LogOut,
@@ -120,8 +121,7 @@ export function BeforeYouGoScreen({
           title="Tell us what went wrong"
           leading={<Icon as={CircleHelp} size="md" />}
           onPress={onHelp}
-          trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
-          accessibilityLabel="Tell us what went wrong, opens bookhushly.com"
+          trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
         />
       </Stack>
     </Screen>

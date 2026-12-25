@@ -57,6 +57,7 @@ describe('PrivacyDataScreen', () => {
     await render(
       <PrivacyDataScreen
         onBack={jest.fn()}
+        onPrivacyPolicy={jest.fn()}
         onNotificationSettings={jest.fn()}
         onDeleteAccount={onDeleteAccount}
       />,

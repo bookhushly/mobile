@@ -218,6 +218,8 @@ function Navigator() {
         </Stack.Protected>
         {/* Unguarded: it must survive the sign-out that a successful deletion triggers. */}
         <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
+        {/* Unguarded: read before there is an account, from Sign in and Create account. */}
+        <Stack.Screen name="legal/[doc]" />
       </Stack>
       {/* Above the navigator, not inside (auth): on screen from the frame the route settles, so the
         redirect and the push to Welcome happen hidden beneath it instead of eating its hold

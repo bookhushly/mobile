@@ -1,7 +1,6 @@
 import {
   ChevronRight,
   CircleHelp,
-  ExternalLink,
   FileText,
   LogOut,
   MessageCircle,
@@ -25,10 +24,8 @@ import { useProfile } from '@/features/customer/hooks/useProfile';
 import { AvatarSheet } from '@/features/customer/ui/AvatarSheet';
 import { initials } from '@/features/customer/ui/initials';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
-import { openWeb } from '@/features/customer/ui/links';
 import { ProfileCard } from '@/features/customer/ui/ProfileCard';
 import { APP_VERSION, clock } from '@/shared/api/instance';
-import { HELP_URL, TERMS_URL } from '@/shared/config/store';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { formatNigerianPhone } from '@/shared/lib/phone';
 import { space } from '@/shared/theme';
@@ -82,6 +79,8 @@ type Props = {
   onPrivacy: () => void;
   /** Opens the Nora support chat. */
   onChatWithNora: () => void;
+  onHelp: () => void;
+  onTerms: () => void;
   /** Opens Edit profile, where every detail is changed in one form. */
   onEditProfile: () => void;
   onOpenBooking: (kind: BookingKind, id: string) => void;
@@ -99,6 +98,8 @@ export function AccountScreen({
   onSignOut,
   onPrivacy,
   onChatWithNora,
+  onHelp,
+  onTerms,
   onEditProfile,
   onOpenBooking,
   onOpenListing,
@@ -154,15 +155,12 @@ export function AccountScreen({
     );
   }
 
-  const link = (title: string, url: string, icon: LucideIcon) => (
+  const link = (title: string, icon: LucideIcon, onPress: () => void) => (
     <ListRow
       title={title}
       leading={<Icon as={icon} size="md" />}
-      accessibilityLabel={`${title}, opens bookhushly.com`}
-      onPress={() => {
-        openWeb(url);
-      }}
-      trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
+      onPress={onPress}
+      trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
     />
   );
 
@@ -216,11 +214,11 @@ export function AccountScreen({
           trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
           testID="account-chat-with-nora"
         />
-        {link(HELP_CENTRE, HELP_URL, CircleHelp)}
+        {link(HELP_CENTRE, CircleHelp, onHelp)}
       </Stack>
       <Stack gap="s2">
         <SectionHeader label="Legal" />
-        {link('Terms', TERMS_URL, FileText)}
+        {link('Terms', FileText, onTerms)}
         <ListRow
           title="Privacy and data"
           leading={<Icon as={ShieldCheck} size="md" />}

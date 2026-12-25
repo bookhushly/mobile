@@ -7,13 +7,12 @@ import {
   UserX,
 } from 'lucide-react-native';
 
-import { openWeb } from '@/features/customer/ui/links';
 import { AI_PROVIDER_NOTE } from '@/features/customer/ui/noraWords';
-import { PRIVACY_URL } from '@/shared/config/store';
 import { Header, Icon, IconButton, ListRow, Screen, SectionHeader, Stack, Text } from '@/shared/ui';
 
 type Props = {
   onBack: () => void;
+  onPrivacyPolicy: () => void;
   onNotificationSettings: () => void;
   onDeleteAccount: () => void;
 };
@@ -21,7 +20,12 @@ type Props = {
 // Account › Privacy and data (owner decision 2026-12-08): where deleting the account lives, one
 // level below the Account tab rather than beside Sign out. It stays plainly findable, as Apple
 // (5.1.1(v)) and Google Play require: the last row, named for what it does.
-export function PrivacyDataScreen({ onBack, onNotificationSettings, onDeleteAccount }: Props) {
+export function PrivacyDataScreen({
+  onBack,
+  onPrivacyPolicy,
+  onNotificationSettings,
+  onDeleteAccount,
+}: Props) {
   return (
     <Screen
       scroll
@@ -37,11 +41,8 @@ export function PrivacyDataScreen({ onBack, onNotificationSettings, onDeleteAcco
         <ListRow
           title="Privacy policy"
           leading={<Icon as={ShieldCheck} size="md" />}
-          accessibilityLabel="Privacy policy, opens bookhushly.com"
-          onPress={() => {
-            openWeb(PRIVACY_URL);
-          }}
-          trailing={<Icon as={ExternalLink} size="sm" tone="textSecondary" />}
+          onPress={onPrivacyPolicy}
+          trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
         />
         <ListRow
           title="Notifications"
