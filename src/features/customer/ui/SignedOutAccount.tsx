@@ -14,6 +14,7 @@ import {
 import { View } from 'react-native';
 
 import { AccountCover, COVER_RISE } from '@/features/customer/ui/AccountCover';
+import { BenefitList, type Benefit } from '@/features/customer/ui/BenefitList';
 import { openWeb } from '@/features/customer/ui/links';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { HELP_URL, PRIVACY_URL, TERMS_URL } from '@/shared/config/store';
@@ -31,13 +32,17 @@ const PHOTOS = {
   hotel: require('../../../../assets/images/auth/hotel.webp') as number,
 };
 
-const BENEFITS: { icon: LucideIcon; title: string; line: string }[] = [
+const BENEFITS: readonly Benefit[] = [
   {
     icon: Ticket,
     title: 'Your tickets on your phone',
     line: 'Shown at the gate, even with no signal',
   },
-  { icon: Heart, title: 'Save places for later', line: 'Hotels, apartments and events in one list' },
+  {
+    icon: Heart,
+    title: 'Save places for later',
+    line: 'Hotels, apartments and events in one list',
+  },
   {
     icon: Bell,
     title: 'Know what’s next',
@@ -121,32 +126,18 @@ export function SignedOutAccount({ onSignIn, onCreateAccount, onChatWithNora }: 
             Sign in or create an account to book and keep your tickets
           </Text>
         </Stack>
-        <Stack gap="s5" style={{ alignSelf: 'stretch', marginTop: space.s5 }} testID="signed-out-actions">
+        <Stack
+          gap="s5"
+          style={{ alignSelf: 'stretch', marginTop: space.s5 }}
+          testID="signed-out-actions"
+        >
           <Button label="Create account" onPress={onCreateAccount} />
           <Button variant="tonal" label="Sign in" onPress={onSignIn} />
         </Stack>
       </View>
       <Stack gap="s5">
         <SectionHeader label="With an account" />
-        {BENEFITS.map((b) => (
-          <View
-            key={b.title}
-            accessible
-            accessibilityLabel={`${b.title}. ${b.line}`}
-            style={{ flexDirection: 'row', gap: space.s5, alignItems: 'flex-start' }}
-          >
-            {/* A bare ink icon level with the title's line (DESIGN_SYSTEM §6): no disc. */}
-            <View style={{ height: space.s7, justifyContent: 'center' }}>
-              <Icon as={b.icon} size="md" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">{b.title}</Text>
-              <Text variant="bodySm" tone="textSecondary">
-                {b.line}
-              </Text>
-            </View>
-          </View>
-        ))}
+        <BenefitList items={BENEFITS} />
       </Stack>
       <Stack gap="s2">
         <SectionHeader label="Help" />

@@ -122,6 +122,7 @@ beforeEach(() => {
     .mockResolvedValue({ data: { session: {} }, error: null } as never);
   jest.mocked(useMyBookings).mockReturnValue({
     bookings: splitBookings([fromEvent(ev(), TODAY)]),
+    today: '2026-12-25',
     rows: null,
     saved: null,
     loading: false,
@@ -316,6 +317,7 @@ it('says so when there are none, with Mark all disabled', async () => {
 it('a booking notification goes to the Bookings tab while bookings are not loaded', async () => {
   jest.mocked(useMyBookings).mockReturnValue({
     bookings: null,
+    today: '2026-12-25',
     rows: null,
     saved: null,
     loading: true,

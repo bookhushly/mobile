@@ -88,6 +88,7 @@ const toggle = jest.fn(() => Promise.resolve({ ok: true }));
 function withTrips(upcoming: MyBooking[], past: MyBooking[], items: SavedItem[] = []) {
   jest.mocked(useMyBookings).mockReturnValue({
     bookings: { today: [], upcoming, past },
+    today: '2026-12-25',
     rows: null,
     saved: null,
     loading: false,

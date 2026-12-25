@@ -19,10 +19,14 @@ import { RateLimitWait } from '@/features/customer/ui/RateLimitWait';
 import { isIsoDate, shortDate } from '@/shared/lib/lagosDay';
 import { Banner, Box, Button, Inline, SkeletonRows, Spinner, Stack, Text } from '@/shared/ui';
 
+export const ACCEPTED = 'Added to your tickets';
+
 type Props = {
   userId: string;
   /** The request a tapped push or notification named: shown with the selected wash. */
   highlightId: string | null;
+  /** A ticket was just accepted: the page may be redrawn around this list, which forgets it. */
+  onAccepted?: () => void;
 };
 
 /** "Ada sent you a ticket for Afrobeats night". */
@@ -42,7 +46,7 @@ function detailLine(s: TicketShare): string {
 // Tickets friends sent me, at the top of Bookings. Nothing when there are none, or while the
 // server's sharing switch is off (the list answers 404). A request a push named shows a placeholder
 // while the list loads, and a neutral line if it can't be read (never a refusal).
-export function IncomingShares({ userId, highlightId }: Props) {
+export function IncomingShares({ userId, highlightId, onAccepted }: Props) {
   const incoming = useIncomingShares(userId);
   // A request I just answered leaves the server's list at once; it stays here with its result.
   const [answered, setAnswered] = useState<readonly TicketShare[]>([]);
@@ -79,6 +83,7 @@ export function IncomingShares({ userId, highlightId }: Props) {
           share={s}
           highlighted={s.id === highlightId}
           primary={s.id === primaryId}
+          onAccepted={onAccepted}
           onAnswered={() => {
             setAnswered((prev) => (prev.some((a) => a.id === s.id) ? prev : [...prev, s]));
           }}
@@ -93,12 +98,14 @@ function IncomingShareRow({
   share,
   highlighted,
   primary,
+  onAccepted,
   onAnswered,
 }: {
   userId: string;
   share: TicketShare;
   highlighted: boolean;
   primary: boolean;
+  onAccepted: (() => void) | undefined;
   onAnswered: () => void;
 }) {
   const r = useRespondShare(userId, share.id);
@@ -112,6 +119,12 @@ function IncomingShareRow({
     // Once per start; the parent's callback changes identity every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answering]);
+  const accepted = state.kind === 'done' && state.value === 'accepted';
+  useEffect(() => {
+    if (accepted) onAccepted?.();
+    // Once per answer, as above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accepted]);
   const busy = state.kind === 'sending' || state.kind === 'checking';
   const unsure = state.kind === 'uncertain' || state.kind === 'checking';
   const closed = state.kind === 'refused' && state.reason === 'sharingClosed';
@@ -192,7 +205,7 @@ function Result({ state, sender }: { state: ActionState<RespondDone>; sender: st
     return (
       <Banner
         tone={state.value === 'accepted' ? 'success' : 'neutral'}
-        message={state.value === 'accepted' ? 'Added to your tickets' : 'Declined'}
+        message={state.value === 'accepted' ? ACCEPTED : 'Declined'}
         testID="respond-done"
       />
     );

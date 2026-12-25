@@ -58,6 +58,24 @@ export const color = {
     ] as const,
     locations: [0, 0.28, 0.4, 0.5, 0.6, 0.7, 0.79, 0.87, 0.93, 0.97] as const,
   },
+  /** The same fade with a deeper tint behind the title, for bright photos (signed-out tabs). */
+  coverFadeDeep: {
+    colors: [
+      palette.coverDeep,
+      palette.coverDeepMid,
+      palette.coverDeepEnd,
+      palette.coverClear,
+      palette.coverWhite06,
+      palette.coverWhite18,
+      palette.coverWhite38,
+      palette.coverWhite62,
+      palette.coverWhite84,
+      palette.coverWhite96,
+      palette.white,
+    ] as const,
+    // Held past the title: with a tall status bar it ends about a third of the way down.
+    locations: [0, 0.34, 0.42, 0.46, 0.5, 0.6, 0.7, 0.79, 0.87, 0.93, 0.97] as const,
+  },
   coverPill: palette.coverPill,
   status: {
     neutral: { bg: palette.wash, fg: palette.neutral, solid: palette.neutral },

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CalendarDays } from 'lucide-react-native';
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -18,15 +18,32 @@ export const COVER_RISE = 120;
 const FALLBACK = require('../../../../assets/images/auth/hotel.webp') as number;
 
 type Props = {
+  /** The page's title, white over the photo. */
+  title?: string;
   /** Their next trip's photo, else their last one's; null for the fallback. */
   image: string | null;
   /** "Next stay · The Lagoon House, 22 Jan"; null when nothing is coming up. */
   nextLine: string | null;
+  /** The bundled photo shown when `image` is null. */
+  fallback?: number;
+  /** A deeper tint behind the title, for a bright photo. */
+  deep?: boolean;
+  /** A button on the title's line, at the right (the bell). */
+  right?: ReactNode;
 };
 
 // Account (owner, 2026-12-24, P4): the photo runs edge to edge under the status bar and fades
 // slowly into the page; the page title sits on a light tint at the top, the next trip in a pill.
-export function AccountCover({ image, nextLine }: Props) {
+// The signed-out Bookings and Saved tabs share it (owner, 2026-12-25, B1).
+export function AccountCover({
+  title = 'Account',
+  image,
+  nextLine,
+  fallback = FALLBACK,
+  deep = false,
+  right,
+}: Props) {
+  const fade = deep ? color.coverFadeDeep : color.coverFade;
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0 };
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const { width } = useWindowDimensions();
@@ -45,7 +62,7 @@ export function AccountCover({ image, nextLine }: Props) {
       <Image
         source={
           image === null
-            ? FALLBACK
+            ? fallback
             : { uri: thumbnailUrl(image, PixelRatio.getPixelSizeForLayoutSize(width)) ?? image }
         }
         priority="high"
@@ -54,13 +71,29 @@ export function AccountCover({ image, nextLine }: Props) {
         style={StyleSheet.absoluteFill}
       />
       <LinearGradient
-        colors={color.coverFade.colors}
-        locations={color.coverFade.locations}
+        colors={fade.colors}
+        locations={fade.locations}
         style={StyleSheet.absoluteFill}
       />
-      <Text variant="display" tone="onInverse" accessibilityRole="header" maxScale={1.2}>
-        Account
-      </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: space.s5,
+        }}
+      >
+        <Text
+          variant="display"
+          tone="onInverse"
+          accessibilityRole="header"
+          maxScale={1.2}
+          style={{ flexShrink: 1 }}
+        >
+          {title}
+        </Text>
+        {right}
+      </View>
       {nextLine === null ? null : (
         <View
           style={{

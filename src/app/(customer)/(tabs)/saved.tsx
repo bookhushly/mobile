@@ -21,6 +21,9 @@ function SignedOutRoute() {
       onCreateAccount={() => {
         router.push('/sign-up');
       }}
+      onBrowse={(category) => {
+        router.push({ pathname: '/results', params: { category } });
+      }}
     />
   );
 }

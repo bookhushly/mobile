@@ -1,6 +1,10 @@
-import { Heart, Ticket, type LucideIcon } from 'lucide-react-native';
+import { Heart, Mail, QrCode, Ticket } from 'lucide-react-native';
 
-import { Button, EmptyState, Header, Screen, Stack } from '@/shared/ui';
+import type { Category } from '@/features/customer/domain/discover';
+import { BenefitList, type Benefit } from '@/features/customer/ui/BenefitList';
+import { BrowseTiles } from '@/features/customer/ui/BrowseTiles';
+import { CoverPage } from '@/features/customer/ui/CoverPage';
+import { Button, SectionHeader, Stack } from '@/shared/ui';
 
 /** Account has its own signed-out page (SignedOutAccount). */
 export type SignedOutTabName = 'saved' | 'bookings';
@@ -9,37 +13,107 @@ type Props = {
   tab: SignedOutTabName;
   onSignIn: () => void;
   onCreateAccount: () => void;
+  /** The listings of one category, which need no account. */
+  onBrowse: (category: Category) => void;
 };
 
-const COPY: Record<
-  SignedOutTabName,
-  { page: string; icon: LucideIcon; title: string; message: string }
-> = {
-  saved: {
-    page: 'Saved',
-    icon: Heart,
-    title: 'Your saved places live here',
-    message: 'Saved places and events are kept in your account. Sign in to see them.',
-  },
+const HOTEL = require('../../../../assets/images/auth/hotel.webp') as number;
+const APARTMENT = require('../../../../assets/images/auth/apartment.webp') as number;
+const EVENT = require('../../../../assets/images/auth/event.webp') as number;
+const TRIP = require('../../../../assets/images/trips/trip.webp') as number;
+
+type Copy = {
+  page: string;
+  cover: number;
+  photos: readonly [number, number, number];
+  kind: 'booking' | 'saved';
+  photosLabel: string;
+  title: string;
+  message: string;
+  benefitsTitle: string;
+  benefits: readonly Benefit[];
+  browseTitle: string;
+};
+
+const COPY: Record<SignedOutTabName, Copy> = {
   bookings: {
     page: 'Bookings',
-    icon: Ticket,
+    cover: EVENT,
+    photos: [APARTMENT, HOTEL, TRIP],
+    kind: 'booking',
+    photosLabel: 'Three booking cards',
     title: 'Your bookings live here',
-    message: 'Booked on the website? Sign in with the same email and we’ll help you add them.',
+    message: 'Tickets, check-in codes and dates in one place',
+    benefitsTitle: 'What you’ll find here',
+    benefits: [
+      {
+        icon: Ticket,
+        title: 'Your tickets on your phone',
+        line: 'Shown at the gate, even with no signal',
+      },
+      { icon: QrCode, title: 'Your check-in code', line: 'Ready to show when you arrive' },
+      {
+        icon: Mail,
+        title: 'Bookings you made as a guest',
+        line: 'Use the same email and we’ll help you add them',
+      },
+    ],
+    browseTitle: 'Find something to book',
+  },
+  saved: {
+    page: 'Saved',
+    cover: TRIP,
+    photos: [APARTMENT, EVENT, HOTEL],
+    kind: 'saved',
+    photosLabel: 'An apartment, an event and a hotel, each saved',
+    title: 'Keep the places you like',
+    message: 'Save as you browse, then find them all here',
+    benefitsTitle: 'What you can save',
+    benefits: [
+      {
+        icon: Heart,
+        title: 'Stays and events in one list',
+        line: 'Hotels, apartments and events, side by side',
+      },
+      {
+        icon: Ticket,
+        title: 'Ready when you are',
+        line: 'Open a saved place and book it from there',
+      },
+    ],
+    browseTitle: 'Find something to save',
   },
 };
 
-/** What Saved and Bookings show to someone browsing without an account. */
-export function SignedOutTab({ tab, onSignIn, onCreateAccount }: Props) {
-  const { page, icon, title, message } = COPY[tab];
+// Owner, 2026-12-25 (B1 on the design canvas): the signed-out Account's shape. A photo cover, three
+// cards where the content will be, the two buttons, what the tab holds, then a way to browse.
+export function SignedOutTab({ tab, onSignIn, onCreateAccount, onBrowse }: Props) {
+  const c = COPY[tab];
   return (
-    // Every tab opens with its large title, as Explore does (Expedia's Trips and Account).
-    <Screen scroll header={<Header title={page} />}>
-      <EmptyState testID={`signed-out-${tab}`} icon={icon} title={title} message={message} />
-      <Stack gap="s5" testID="signed-out-actions">
-        <Button label="Create account" onPress={onCreateAccount} />
-        <Button variant="secondary" label="Sign in" onPress={onSignIn} />
+    <CoverPage
+      page={c.page}
+      cover={c.cover}
+      photos={c.photos}
+      kind={c.kind}
+      photosLabel={c.photosLabel}
+      title={c.title}
+      message={c.message}
+      testID="signed-out"
+      actions={
+        <>
+          <Button label="Create account" onPress={onCreateAccount} />
+          <Button variant="tonal" label="Sign in" onPress={onSignIn} />
+        </>
+      }
+    >
+      <Stack gap="s5">
+        <SectionHeader label={c.benefitsTitle} />
+        <BenefitList items={c.benefits} />
       </Stack>
-    </Screen>
+      <Stack gap="s5">
+        <SectionHeader label={c.browseTitle} />
+        <BrowseTiles onBrowse={onBrowse} />
+      </Stack>
+    </CoverPage>
   );
 }

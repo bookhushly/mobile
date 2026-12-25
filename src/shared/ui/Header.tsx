@@ -14,7 +14,7 @@ type Props = {
   /**
    * Set by `Screen` on customer pages, which split the header in two (DESIGN_SYSTEM §3, heading
    * roles): `bar` is the row of buttons that stays put, `title` the page title that scrolls with
-   * the content. Leave it unset elsewhere: the header draws both, stacked.
+   * the content. Leave it unset elsewhere: the header draws both, on one line.
    */
   part?: 'bar' | 'title';
   /** With `part="bar"`: show the title small in the bar, once the page title has scrolled away. */
@@ -36,10 +36,16 @@ export function Header({ title, subtitle, left, right, part, compactTitle = fals
   if (part === 'bar') return <Bar right={right} title={compactTitle ? title : ''} />;
   if (part === 'title') return <PageTitle title={title} subtitle={subtitle} />;
   if (title === '') return <Bar right={right} title="" />;
+  // The title stays put here, so its buttons share its line (owner, 2026-12-25): a row of their
+  // own above it wasted the top of the page.
   return (
-    <View style={{ gap: space.s5, paddingTop: space.s5 }}>
-      <Bar right={right} title="" />
-      <PageTitle title={title} subtitle={subtitle} />
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5, paddingTop: space.s5 }}
+    >
+      <View style={{ flex: 1 }}>
+        <PageTitle title={title} subtitle={subtitle} />
+      </View>
+      {right}
     </View>
   );
 }

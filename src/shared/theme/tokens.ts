@@ -46,6 +46,11 @@ export const palette = {
   // clear through the middle, then a slow white fade into the page (no hard edge at the photo's foot).
   coverTint: 'rgba(20,20,20,0.24)',
   coverTintEnd: 'rgba(20,20,20,0.06)',
+  // The signed-out Bookings and Saved covers: a deeper tint, so the white title keeps 3:1 or more on
+  // their brighter photos (measured on the canvas mockups, 2026-12-25).
+  coverDeep: 'rgba(20,20,20,0.52)',
+  coverDeepMid: 'rgba(20,20,20,0.40)',
+  coverDeepEnd: 'rgba(20,20,20,0.08)',
   coverClear: 'rgba(255,255,255,0)',
   coverWhite06: 'rgba(255,255,255,0.06)',
   coverWhite18: 'rgba(255,255,255,0.18)',

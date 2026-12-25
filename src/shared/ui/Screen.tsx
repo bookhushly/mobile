@@ -20,6 +20,7 @@ import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-cont
 import { borderWidth, color, layout, space } from '@/shared/theme';
 
 import { useDensityName } from './DensityProvider';
+import { FocusStatusBar } from './FocusStatusBar';
 import { Header } from './Header';
 import { useInTabs } from './TabScreens';
 import { refreshColors } from './refreshColors';
@@ -204,6 +205,24 @@ export function Screen({
           </View>
         ) : null}
       </KeyboardAvoidingView>
+      {/* A photo page with no floating header: past the photo, the clock gets a white strip and dark
+          icons, or it would be white on white with the page's text running under it. */}
+      {header === undefined && overlayHeader && solid ? (
+        <View
+          testID="screen-status-strip"
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: insets.top,
+            backgroundColor: color.surface,
+          }}
+        >
+          <FocusStatusBar style="dark" />
+        </View>
+      ) : null}
       {header !== undefined && overlayHeader ? (
         <View
           pointerEvents="box-none"
