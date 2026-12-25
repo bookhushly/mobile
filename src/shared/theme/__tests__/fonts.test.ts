@@ -27,6 +27,14 @@ describe('fontFamily', () => {
     expect(typeVariants.button.weight).toBe(600);
     expect(typeVariants.linkLg.weight).toBe(500);
   });
+  it('page titles are 29 on 36 (owner, 2026-12-26: 36 read too large on a phone)', () => {
+    const v = typeVariants.display;
+    expect([v.size, v.lineHeight]).toEqual([29, 36]);
+    // Still the largest heading at the largest text size.
+    expect(v.size * v.maxScale).toBeGreaterThan(
+      typeVariants.titleLg.size * typeVariants.titleLg.maxScale,
+    );
+  });
   it('recipe B: the larger display variants stay sans 600 at -2%', () => {
     for (const name of ['display', 'displayLg', 'hero'] as const) {
       const v = typeVariants[name];

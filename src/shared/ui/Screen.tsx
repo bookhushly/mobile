@@ -51,8 +51,8 @@ type Props = {
 
 // About a photo's height: past it the floating buttons would sit on the page's text.
 const OVERLAY_UNTIL = 240;
-// Where a page title ends before it has been measured: 16 above it plus one 44 pt line.
-const TITLE_FOOT = 60;
+// Where a page title ends before it has been measured: 16 above it plus one 36 pt line.
+const TITLE_FOOT = 52;
 
 export function Screen({
   children,
