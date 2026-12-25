@@ -112,13 +112,15 @@ export const typeVariants = {
     letterSpacing: -0.58,
     maxScale: 1.15,
   },
+  // Page titles (owner, 2026-12-26: 36 read too large on a phone). Scales to 1.3 like the titles
+  // below it, so it stays the largest heading at large text.
   display: {
     font: 'sans',
     weight: 600,
-    size: 36,
-    lineHeight: 44,
-    letterSpacing: -0.72,
-    maxScale: 1.15,
+    size: 29,
+    lineHeight: 36,
+    letterSpacing: -0.58,
+    maxScale: 1.3,
   },
   displayLg: {
     font: 'sans',
