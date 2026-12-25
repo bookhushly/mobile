@@ -15,6 +15,8 @@ type Props = {
   accessibilityLiveRegion?: 'none' | 'polite' | 'assertive';
   /** Overrides the variant's Dynamic Type cap (gate results use 1 so actions never leave the screen). */
   maxScale?: number;
+  /** One word that must stay whole (a tile's label): shrinks to fit its width instead of being cut. */
+  shrinkToFit?: boolean;
   /** Lets the user select and copy the text (codes read out or typed at a desk). */
   selectable?: boolean;
   /** How many lines the text laid out in (a layout that changes when a label wraps). */
@@ -35,6 +37,7 @@ export function Text({
   accessibilityRole,
   accessibilityLiveRegion,
   maxScale,
+  shrinkToFit = false,
   selectable,
   onLines,
   onPress,
@@ -49,6 +52,7 @@ export function Text({
       accessibilityLiveRegion={accessibilityLiveRegion}
       numberOfLines={numberOfLines}
       selectable={selectable}
+      {...(shrinkToFit ? { adjustsFontSizeToFit: true, minimumFontScale: 0.7 } : {})}
       onPress={onPress}
       onTextLayout={
         onLines === undefined

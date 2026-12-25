@@ -73,7 +73,8 @@ export const color = {
       palette.coverWhite96,
       palette.white,
     ] as const,
-    locations: [0, 0.24, 0.38, 0.44, 0.5, 0.6, 0.7, 0.79, 0.87, 0.93, 0.97] as const,
+    // Held past the title: with a tall status bar it ends about a third of the way down.
+    locations: [0, 0.34, 0.42, 0.46, 0.5, 0.6, 0.7, 0.79, 0.87, 0.93, 0.97] as const,
   },
   coverPill: palette.coverPill,
   status: {

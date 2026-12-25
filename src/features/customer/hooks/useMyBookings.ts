@@ -303,6 +303,8 @@ const noRefetch = (): Promise<unknown> => Promise.resolve();
 
 export function useMyBookings(userId: string): {
   bookings: BookingLists | null;
+  /** The Lagos day the lists were sorted for: what counts down to a date uses the same one. */
+  today: IsoDate;
   rows: BookingRows | null;
   /** Showing wallet data because the network load failed. */
   saved: { savedAt: number } | null;
@@ -346,6 +348,7 @@ export function useMyBookings(userId: string): {
 
   return {
     bookings: fresh ?? fromWallet,
+    today,
     rows: rows ?? null,
     saved: saved === null ? null : { savedAt: saved.savedAt },
     loading: signedOut ? false : failed ? w.wallet === undefined : q.isPending,

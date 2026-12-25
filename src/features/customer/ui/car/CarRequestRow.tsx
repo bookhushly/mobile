@@ -78,7 +78,7 @@ export function RequestRow({ id, title, when, status, urgent, photo, icon, onPre
         <Text variant="bodyStrong" numberOfLines={1}>
           {title}
         </Text>
-        <Text variant="bodySm" tone="textSecondary" numberOfLines={1}>
+        <Text variant="bodySm" tone="textSecondary" numberOfLines={2}>
           {when}
         </Text>
       </View>

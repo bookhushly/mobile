@@ -6,6 +6,7 @@ import { statusWord } from '@/features/customer/domain/bookingRowText';
 import { whenLine } from '@/features/customer/domain/journey';
 import { kindWord, type MyBooking } from '@/features/customer/domain/myBookings';
 import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
+import { KIND_ICON } from '@/features/customer/ui/BookingRow';
 import { chipTone } from '@/features/customer/ui/chipTone';
 import type { MainAction } from '@/features/customer/ui/mainAction';
 import { color, elevation, layout, radius, space } from '@/shared/theme';
@@ -15,6 +16,13 @@ const CARD = 344;
 const PHOTO = 200;
 /** How much of the next card shows past the first, so the row reads as one you can swipe. */
 const PEEK = 40;
+
+const photoBox = {
+  height: PHOTO,
+  borderTopLeftRadius: radius.r4,
+  borderTopRightRadius: radius.r4,
+  backgroundColor: color.wash,
+};
 
 type Props = {
   bookings: readonly MyBooking[];
@@ -53,7 +61,8 @@ export function TodayRail({ bookings, actionOf, onOpen, onShowTickets, onShowChe
       windowSize={3}
       snapToInterval={card + space.s5}
       decelerationRate="fast"
-      // The shadow needs room inside the list's clip.
+      // Edge to edge: the page's list keeps its gutter inside its content, so nothing cuts the cards
+      // or their shadows at the margins.
       style={{ marginHorizontal: -gutter }}
       contentContainerStyle={{
         gap: space.s5,
@@ -97,23 +106,20 @@ export function TodayRail({ bookings, actionOf, onOpen, onShowTickets, onShowChe
               }}
               style={({ pressed }) => ({ flexGrow: 1, opacity: pressed ? 0.85 : 1 })}
             >
-              <Image
-                source={
-                  b.imageUrl === null
-                    ? undefined
-                    : { uri: thumbnailUrl(b.imageUrl, photoWidth) ?? b.imageUrl }
-                }
-                transition={0}
-                contentFit="cover"
-                recyclingKey={b.id}
-                accessible={false}
-                style={{
-                  height: PHOTO,
-                  borderTopLeftRadius: radius.r4,
-                  borderTopRightRadius: radius.r4,
-                  backgroundColor: color.wash,
-                }}
-              />
+              {b.imageUrl === null ? (
+                <View style={[photoBox, { alignItems: 'center', justifyContent: 'center' }]}>
+                  <Icon as={KIND_ICON[b.kind]} size="lg" tone="textSecondary" />
+                </View>
+              ) : (
+                <Image
+                  source={{ uri: thumbnailUrl(b.imageUrl, photoWidth) ?? b.imageUrl }}
+                  transition={0}
+                  contentFit="cover"
+                  recyclingKey={b.id}
+                  accessible={false}
+                  style={photoBox}
+                />
+              )}
               <View
                 style={{
                   position: 'absolute',
@@ -130,8 +136,8 @@ export function TodayRail({ bookings, actionOf, onOpen, onShowTickets, onShowChe
                 </Text>
               </View>
               <View style={{ paddingHorizontal: space.s5, paddingTop: space.s5, gap: space.s2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
-                  <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s3 }}>
+                  <Text variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
                     {title}
                   </Text>
                   <StatusPill tone={chipTone(b.tone)} label={status} size="sm" />

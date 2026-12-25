@@ -19,19 +19,24 @@ export function rowText(b: MyBooking, today: IsoDate): { lead: string; line: str
   };
 }
 
+/** By which failed: cars, deliveries, security. */
+const FAILED_LINES: Record<string, string> = {
+  '100': 'Car rentals',
+  '010': 'Deliveries',
+  '001': 'Security',
+  '110': 'Car rentals and deliveries',
+  '101': 'Car rentals and security',
+  '011': 'Deliveries and security',
+  '111': 'Car rentals, deliveries and security',
+};
+
 /** Which kinds of request didn't load, in words; null when all did. */
 export function failedRequestsLine(failed: {
   cars: boolean;
   logistics: boolean;
   security: boolean;
 }): string | null {
-  const names = [
-    failed.cars ? 'car rentals' : null,
-    failed.logistics ? 'deliveries' : null,
-    failed.security ? 'security' : null,
-  ].filter((n): n is string => n !== null);
-  const last = names.pop();
-  if (last === undefined) return null;
-  const all = names.length === 0 ? last : `${names.join(', ')} and ${last}`;
-  return `${all.charAt(0).toUpperCase()}${all.slice(1)}`;
+  // Whole sentences, never joined pieces: other languages order and join them differently.
+  const key = [failed.cars, failed.logistics, failed.security].map((f) => (f ? '1' : '0')).join('');
+  return FAILED_LINES[key] ?? null;
 }

@@ -1,10 +1,10 @@
-import type { ReactElement, ReactNode } from 'react';
-import { View, type RefreshControlProps } from 'react-native';
+import type { ReactElement, ReactNode, Ref } from 'react';
+import { View, type RefreshControlProps, type ScrollView } from 'react-native';
 
 import { AccountCover } from '@/features/customer/ui/AccountCover';
 import { PhotoFan } from '@/features/customer/ui/PhotoFan';
 import { space } from '@/shared/theme';
-import { Screen, Stack, Text } from '@/shared/ui';
+import { Screen, Stack, Text, useAnnounce } from '@/shared/ui';
 
 /** How far the photo cards rise into the cover's foot. */
 const FAN_RISE = 176;
@@ -28,6 +28,9 @@ type Props = {
   /** The sections under the buttons. */
   children?: ReactNode;
   refreshControl?: ReactElement<RefreshControlProps>;
+  scrollRef?: Ref<ScrollView>;
+  /** The page reports a result (nothing loaded): its heading is read out when it appears. */
+  announce?: boolean;
   testID?: string;
 };
 
@@ -35,11 +38,13 @@ type Props = {
 // loaded) opens on a photo cover with three cards where the content will be, says why in a heading
 // and a line, and gives one clear next step.
 export function CoverPage(p: Props) {
+  useAnnounce(p.announce === true ? `${p.title}. ${p.message}` : null, true);
   return (
     <Screen
       scroll
       overlayHeader
       gap="section"
+      {...(p.scrollRef === undefined ? {} : { scrollRef: p.scrollRef })}
       {...(p.refreshControl === undefined ? {} : { refreshControl: p.refreshControl })}
     >
       <AccountCover

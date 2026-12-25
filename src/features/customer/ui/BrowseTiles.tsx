@@ -47,7 +47,7 @@ export function BrowseTiles({ onBrowse }: { onBrowse: (category: Category) => vo
               accessible={false}
               style={{ height: HEIGHT, borderRadius: radius.r4, backgroundColor: color.wash }}
             />
-            <Text variant="bodyStrong" numberOfLines={1} maxScale={1.2}>
+            <Text variant="bodyStrong" numberOfLines={1} maxScale={1.2} shrinkToFit>
               {t.label}
             </Text>
           </View>

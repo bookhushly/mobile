@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { BedDouble, Building2, Ticket, type LucideIcon } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { PixelRatio, Pressable, View } from 'react-native';
 
 import { rowText, statusWord } from '@/features/customer/domain/bookingRowText';
 import { kindWord, type BookingKind, type MyBooking } from '@/features/customer/domain/myBookings';
+import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import { chipTone } from '@/features/customer/ui/chipTone';
 import { ROW_PHOTO } from '@/features/customer/ui/MiniCards';
 import type { IsoDate } from '@/shared/lib/lagosDay';
@@ -13,7 +14,7 @@ import { Icon, StatusPill, Text } from '@/shared/ui';
 export const HIDDEN_LINE = 'Details aren’t available right now';
 
 // Decorative, where there is no photo: the words beside it carry the meaning.
-const KIND_ICON: Record<BookingKind, LucideIcon> = {
+export const KIND_ICON: Record<BookingKind, LucideIcon> = {
   event: Ticket,
   hotel: BedDouble,
   apartment: Building2,
@@ -31,7 +32,11 @@ export function BookingRow({ booking: b, today, onPress }: Props) {
   // "Hotel stay" over "Hotel stay" says nothing twice.
   const top = lead === title ? null : lead;
   const status = statusWord(b);
-  const photo = b.thumbUrl ?? b.imageUrl;
+  // Wider than the box: a 3:2 photo has to fill the square's height too.
+  const photo =
+    thumbnailUrl(b.imageUrl, PixelRatio.getPixelSizeForLayoutSize(ROW_PHOTO) * 1.5) ??
+    b.thumbUrl ??
+    null;
   const spoken = [title, top, line, hidden ? HIDDEN_LINE : null, status]
     .filter((s): s is string => s !== null)
     .join(', ');
@@ -61,7 +66,7 @@ export function BookingRow({ booking: b, today, onPress }: Props) {
       {photo !== null ? (
         <Image
           source={{ uri: photo }}
-          // A wash while it loads. The 256-wide copy when there is one (web PR 262).
+          // A wash while it loads.
           style={box}
           testID={`booking-thumb-${b.id}`}
           contentFit="cover"
@@ -83,7 +88,7 @@ export function BookingRow({ booking: b, today, onPress }: Props) {
         <Text variant="bodyStrong" numberOfLines={1}>
           {title}
         </Text>
-        <Text variant="bodySm" tone="textSecondary" numberOfLines={1}>
+        <Text variant="bodySm" tone="textSecondary" numberOfLines={2}>
           {line}
         </Text>
         {hidden ? (

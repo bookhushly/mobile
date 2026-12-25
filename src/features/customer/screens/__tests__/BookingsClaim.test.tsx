@@ -15,6 +15,9 @@ import { ev, makeQueryClient, TODAY, USER, wrapper } from '../../hooks/__tests__
 
 // The incoming ticket requests have their own test (IncomingShares.test.tsx).
 jest.mock('@/features/customer/ui/IncomingShares', () => ({ IncomingShares: () => null }));
+jest.mock('@/features/customer/hooks/useTicketShares', () => ({
+  useIncomingShares: () => ({ pending: [], loading: false, failed: false }),
+}));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('@/shared/api/instance', () => ({ api: {}, clock: { serverNow: () => Date.now() } }));
 jest.mock('@/features/customer/hooks/useMyBookings', () => ({ useMyBookings: jest.fn() }));
@@ -47,6 +50,7 @@ function bookings(withOne: boolean) {
   const rows = { events: withOne ? [ev()] : [], hotels: [], apartments: [] };
   myMock.mockReturnValue({
     bookings: splitBookings(withOne ? [fromEvent(ev(), TODAY)] : []),
+    today: TODAY,
     rows,
     saved: null,
     loading: false,

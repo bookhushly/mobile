@@ -10,7 +10,7 @@ import {
   WifiOff,
 } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl, View, type ScrollView } from 'react-native';
 
 import { isPast, requestStage, type Stage } from '@/features/customer/domain/carRental/carStatus';
 import { failedRequestsLine } from '@/features/customer/domain/bookingRowText';
@@ -26,6 +26,7 @@ import { useSecurityRequests } from '@/features/customer/hooks/useSecurity';
 import { SecurityRequestRow } from '@/features/customer/ui/security/SecurityRequestRow';
 import { useClaim } from '@/features/customer/hooks/useClaim';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
+import { useIncomingShares } from '@/features/customer/hooks/useTicketShares';
 import { useSentNotice } from '@/features/customer/hooks/sentNotice';
 import { useUnreadCount } from '@/features/customer/hooks/useUnreadCount';
 import { BellButton } from '@/features/customer/ui/BellButton';
@@ -36,7 +37,7 @@ import { CarRequestRow } from '@/features/customer/ui/car/CarRequestRow';
 import { LogisticsRequestRow } from '@/features/customer/ui/logistics/LogisticsRequestRow';
 import { ClaimCard, claimCardKind } from '@/features/customer/ui/ClaimCard';
 import { ClaimSheet } from '@/features/customer/ui/ClaimSheet';
-import { IncomingShares } from '@/features/customer/ui/IncomingShares';
+import { ACCEPTED, IncomingShares } from '@/features/customer/ui/IncomingShares';
 import { mainAction } from '@/features/customer/ui/mainAction';
 import { openWeb } from '@/features/customer/ui/links';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
@@ -45,8 +46,7 @@ import { StateRow } from '@/features/customer/ui/StateRow';
 import { TodayRail } from '@/features/customer/ui/TodayRail';
 import { clock } from '@/shared/api/instance';
 import { HELP_URL } from '@/shared/config/store';
-import { lagosToday } from '@/shared/lib/lagosDay';
-import { space } from '@/shared/theme';
+import { layout, space } from '@/shared/theme';
 import {
   Button,
   EmptyState,
@@ -60,6 +60,7 @@ import {
   SkeletonRows,
   Stack,
   useMotionTier,
+  useWide,
 } from '@/shared/ui';
 
 // Brand photos for the pages with nothing to list, never listings.
@@ -67,6 +68,9 @@ const HOTEL = require('../../../../assets/images/auth/hotel.webp') as number;
 const APARTMENT = require('../../../../assets/images/auth/apartment.webp') as number;
 const EVENT = require('../../../../assets/images/auth/event.webp') as number;
 const TRIP = require('../../../../assets/images/trips/trip.webp') as number;
+
+// Offline, a refetch waits for a connection instead of failing: stop the spinner, keep the button.
+const REFRESH_MAX_MS = 8000;
 
 type Segment = 'upcoming' | 'past';
 
@@ -134,11 +138,20 @@ export function BookingsScreen({
   const [refreshing, setRefreshing] = useState(false);
   // The requests are the top of the list: arriving from a push brings them into view.
   const listRef = useRef<FlatList<Row>>(null);
+  const coverRef = useRef<ScrollView>(null);
   // Reduce Motion (MOTION.md §6): the jump to the top is instant.
   const animated = useMotionTier() !== 'none';
   useEffect(() => {
-    if (highlightShareId !== null) listRef.current?.scrollToOffset({ offset: 0, animated });
+    if (highlightShareId === null) return;
+    listRef.current?.scrollToOffset({ offset: 0, animated });
+    coverRef.current?.scrollTo({ y: 0, animated });
   }, [highlightShareId, animated]);
+  // Accepting a first ticket swaps the empty page for the list, and the request's own result goes
+  // with it: the list says it instead.
+  const [accepted, setAccepted] = useState(false);
+  // One violet button a page: a request waiting for an answer has it.
+  const asked = useIncomingShares(userId).pending.length > 0 || highlightShareId !== null;
+  const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   // Spec E4: the guest bookings card, dismissible for the session; one sheet for the flow.
   const claim = useClaim(userId);
   const [claimDismissed, setClaimDismissed] = useState(false);
@@ -166,8 +179,12 @@ export function BookingsScreen({
 
   const refresh = () => {
     setRefreshing(true);
+    const timer = setTimeout(() => {
+      setRefreshing(false);
+    }, REFRESH_MAX_MS);
     void Promise.all([my.refetch(), cars.refetch(), sends.refetch(), guards.refetch()]).finally(
       () => {
+        clearTimeout(timer);
         setRefreshing(false);
       },
     );
@@ -189,6 +206,7 @@ export function BookingsScreen({
     <ListRow
       title="Your trips"
       subtitle="Plan a trip and see what’s booked for it"
+      numberOfLines={2}
       leading={<Icon as={Map} size="md" />}
       trailing={chevron}
       onPress={onOpenTrips}
@@ -208,7 +226,23 @@ export function BookingsScreen({
     );
   // A friend's request (it loads on its own): shown even while the bookings load or after they fail.
   const incoming = <IncomingShares userId={userId} highlightId={highlightShareId} />;
-  if (lists === null && my.loading) {
+  const incomingOnCover = (
+    <IncomingShares
+      userId={userId}
+      highlightId={highlightShareId}
+      onAccepted={() => {
+        setAccepted(true);
+      }}
+    />
+  );
+  // No bookings so far and requests still loading: the page's shape isn't known yet, so it waits
+  // rather than draw the list and then swap it for the empty page.
+  const undecided =
+    lists !== null &&
+    my.saved === null &&
+    lists.today.length + lists.upcoming.length + lists.past.length === 0 &&
+    (cars.loading || sends.loading || guards.loading);
+  if ((lists === null && my.loading) || undecided) {
     body = (
       <View style={{ gap: space.s5 }}>
         {incoming}
@@ -233,10 +267,19 @@ export function BookingsScreen({
         notice={
           <>
             {sentRow}
-            {incoming}
+            {incomingOnCover}
           </>
         }
-        actions={<Button label="Try again" loading={refreshing} onPress={refresh} />}
+        announce
+        scrollRef={coverRef}
+        actions={
+          <Button
+            variant={asked ? 'tonal' : 'primary'}
+            label="Try again"
+            loading={refreshing}
+            onPress={refresh}
+          />
+        }
       >
         <Stack gap="s2">
           <SectionHeader label="Still not loading?" />
@@ -265,7 +308,7 @@ export function BookingsScreen({
     // and never counts the past (spec §5, C17).
     const saved = my.saved !== null;
     const now = clock.serverNow();
-    const today = lagosToday(now);
+    const today = my.today;
     const failed = failedRequestsLine({
       cars: cars.failed,
       logistics: sends.failed,
@@ -319,6 +362,18 @@ export function BookingsScreen({
     const header = (
       <View style={{ gap: space.s5, paddingBottom: space.s3 }}>
         {sentRow}
+        {accepted ? (
+          <StateRow
+            icon={CircleCheck}
+            success
+            title={ACCEPTED}
+            onDismiss={() => {
+              setAccepted(false);
+            }}
+            announce
+            testID="accepted-notice"
+          />
+        ) : null}
         {my.saved !== null ? (
           <StateRow
             icon={WifiOff}
@@ -401,22 +456,18 @@ export function BookingsScreen({
           title="No bookings yet"
           message="Stays and events you book will show up here"
           testID="bookings-empty"
+          scrollRef={coverRef}
           refreshControl={refreshControl}
           notice={
             <>
               {sentRow}
-              {incoming}
+              {incomingOnCover}
               {/* StubHub's "don't see your orders?": the empty page offers the same path. */}
               {claimCard(false)}
             </>
           }
           actions={
-            <Button
-              // A friend's request opened from a push has the page's violet button.
-              variant={highlightShareId === null ? 'primary' : 'tonal'}
-              label="Browse"
-              onPress={onBrowse}
-            />
+            <Button variant={asked ? 'tonal' : 'primary'} label="Browse" onPress={onBrowse} />
           }
         >
           <Stack gap="s5">
@@ -430,7 +481,9 @@ export function BookingsScreen({
       <FlatList
         ref={listRef}
         data={rows}
-        style={{ flex: 1 }}
+        // The gutter is inside the content, so the Today cards can run to the screen's edges.
+        style={{ flex: 1, marginHorizontal: -gutter }}
+        contentContainerStyle={{ paddingHorizontal: gutter }}
         keyExtractor={(row: Row) => row.key}
         initialNumToRender={10}
         windowSize={7}

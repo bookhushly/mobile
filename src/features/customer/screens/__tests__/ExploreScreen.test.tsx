@@ -178,6 +178,7 @@ beforeEach(() => {
   mockListings.mockImplementation((cat) => byCat[cat]);
   mockMy.mockReturnValue({
     bookings: { today: [], upcoming: [], past: [] },
+    today: TODAY,
     rows: null,
     saved: null,
     loading: false,
@@ -278,6 +279,7 @@ it('offline: one banner instead of three rail errors, the Today banner still sho
         TODAY,
       ),
     ]),
+    today: TODAY,
     rows: { events: [tonight], hotels: [], apartments: [] },
     saved: null,
     loading: false,
@@ -321,6 +323,7 @@ it('shows the Today banner and its action opens the ticket', async () => {
   });
   mockMy.mockReturnValue({
     bookings: splitBookings([fromEvent(tonight, TODAY)]),
+    today: TODAY,
     rows: { events: [tonight], hotels: [], apartments: [] },
     saved: null,
     loading: false,
@@ -498,6 +501,7 @@ it('Today: a stay opens its check-in code', async () => {
   const stay = ho({ id: 'h-today' });
   mockMy.mockReturnValue({
     bookings: splitBookings([fromHotel(stay, TODAY)]),
+    today: TODAY,
     rows: { events: [], hotels: [stay], apartments: [] },
     saved: null,
     loading: false,
@@ -519,6 +523,7 @@ it('pull to refresh refetches every rail, bookings and saved, and clears old not
   const refetchMy = jest.fn(() => Promise.resolve());
   mockMy.mockReturnValue({
     bookings: { today: [], upcoming: [], past: [] },
+    today: TODAY,
     rows: null,
     saved: null,
     loading: false,
@@ -547,7 +552,9 @@ it('See all from a city-only place sends the city', async () => {
   });
   const p = props();
   await render(<ExploreScreen {...p} />);
-  await fireEvent.press(screen.getByRole('button', { name: 'See all, Apartments in Port Harcourt' }));
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'See all, Apartments in Port Harcourt' }),
+  );
   expect(p.onOpenResults).toHaveBeenCalledWith({
     category: 'serviced_apartments',
     city: 'Port Harcourt',
