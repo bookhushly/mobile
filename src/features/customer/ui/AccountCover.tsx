@@ -92,8 +92,8 @@ export function AccountCover({
           tone="onInverse"
           accessibilityRole="header"
           // Under a Back button the tint has no room for a second line: one line, a touch smaller
-          // on a 320 pt phone, and the size held at large text.
-          maxScale={top === undefined ? 1.2 : 1}
+          // on a 320 pt phone.
+          maxScale={1.2}
           {...(top === undefined ? {} : { numberOfLines: 1, shrinkToFit: true })}
           style={{ flexShrink: 1 }}
         >

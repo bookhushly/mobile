@@ -70,11 +70,11 @@ const futureHotel = { check_in_date: '2026-10-20', check_out_date: '2026-10-22' 
 async function tapCancel() {
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel booking' }));
 }
-/** Opens the sheet and waits for the refund, as a person has to. */
+/** Opens the sheet and waits for the refund (an unpaid booking: the check), as a person has to. */
 async function openCancel() {
   await tapCancel();
   await waitFor(() => {
-    expect(screen.queryByText('Working out your refund…')).toBeNull();
+    expect(screen.queryByText(/^(Working out your refund|Checking your booking)…$/)).toBeNull();
   });
 }
 async function confirmCancel() {

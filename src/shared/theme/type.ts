@@ -103,7 +103,7 @@ export const typeVariants = {
     letterSpacing: -0.26,
     maxScale: 1.3,
   },
-  // Form and page headlines: 29 at 500. Size carries the hierarchy, not weight (Nike, IHG).
+  // Avatar initials: 29 at 500. Not a heading; page titles are `display`.
   displaySm: {
     font: 'sans',
     weight: 500,
