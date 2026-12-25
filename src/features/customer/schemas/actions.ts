@@ -106,6 +106,21 @@ export const cancelBody = z
     refundMessage: b.refund_message ?? null,
   }));
 
+/** GET /api/bookings/{kind}/{id}/cancel: what a cancel would give back now, in naira. */
+export type CancelQuote = { paid: number; refund: number; policy: string | null };
+
+export const cancelQuoteBody = z
+  .object({
+    paid_amount: z.number().nonnegative(),
+    refund_amount: z.number().nonnegative(),
+    refund_policy: z.string().nullable(),
+  })
+  .transform((b): CancelQuote => ({
+    paid: b.paid_amount,
+    refund: b.refund_amount,
+    policy: b.refund_policy,
+  }));
+
 // ── POST /api/refunds/request ────────────────────────────────────────────────────────────────────
 
 export const REFUND_REASON_MAX = 500;

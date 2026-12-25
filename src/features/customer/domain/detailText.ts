@@ -1,5 +1,6 @@
 // Pure text for the booking details screen (C12).
 import { clockLabel, type BookingKind } from '@/features/customer/domain/myBookings';
+import { formatNaira } from '@/shared/lib/formatNaira';
 import { daysBetween, shortDate, type IsoDate } from '@/shared/lib/lagosDay';
 
 function plural(n: number, one: string, many: string): string {
@@ -80,4 +81,21 @@ export function paymentWord(
   if (status === 'partially_refunded' && kind === 'apartment') return 'Partly refunded';
   const paid = kind === 'apartment' ? 'paid' : 'completed';
   return status === paid ? 'Paid' : 'Not paid';
+}
+
+/** The Payment row: a refund smaller than the total says how much went back. */
+export function paymentLine(
+  kind: BookingKind,
+  row: {
+    payment_status: string | null;
+    total_amount: number | null;
+    refund_amount?: number | null | undefined;
+  },
+): string {
+  const word = paymentWord(kind, row.payment_status);
+  const back = row.refund_amount ?? 0;
+  const part = back > 0 && row.total_amount !== null && back < row.total_amount;
+  return part && (word === 'Refunded' || word === 'Partly refunded')
+    ? `${formatNaira(back)} refunded`
+    : word;
 }

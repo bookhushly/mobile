@@ -544,6 +544,10 @@ export async function handleApi(
     const row = table.find((r) => r.id === decodeURIComponent(parts[3] ?? ''));
     if (row === undefined) return json({ error: 'not_found' }, 404);
     const wasPaid = row.payment_status === 'completed' || row.payment_status === 'paid';
+    if (method === 'GET') {
+      const paid = wasPaid ? num(row.total_amount) : 0;
+      return json({ paid_amount: paid, refund_amount: paid, kept_amount: 0, refund_policy: null });
+    }
     cancelRow(parts[2] ?? '', row);
     return json({ success: true, refunded: wasPaid });
   }

@@ -12,17 +12,19 @@ export const ROOM_TYPE_COLUMNS =
   'id, hotel_id, name, description, max_occupancy, base_price, size_sqm, amenities, image_urls';
 export const ROOM_RATE_COLUMNS = 'id, room_type_id, beds, price_per_night, is_default, label';
 export const APARTMENT_COLUMNS =
-  'id, name, description, address, city, state, area, landmark, image_urls, amenities, apartment_type, bedrooms, bathrooms, max_guests, square_meters, price_per_night, price_per_week, price_per_month, minimum_stay, furnished, kitchen_equipped, parking_spaces, utilities_included, electricity_included, generator_available, generator_hours, inverter_available, solar_power, water_supply, internet_included, security_features, check_in_time, check_out_time, cancellation_policy, house_rules, caution_deposit, status, avg_rating, review_count';
+  'id, name, description, address, city, state, area, landmark, image_urls, amenities, apartment_type, bedrooms, bathrooms, max_guests, square_meters, price_per_night, price_per_week, price_per_month, minimum_stay, furnished, kitchen_equipped, parking_spaces, utilities_included, electricity_included, generator_available, generator_hours, inverter_available, solar_power, water_supply, internet_included, security_features, check_in_time, check_out_time, cancellation_policy, refund_policy, house_rules, caution_deposit, status, avg_rating, review_count';
 export const PRICING_RULE_COLUMNS = 'id, label, start_date, end_date, price_per_night';
 // Security review S1: only the low-stock threshold out of `category_data` (a JSON path), never
 // the whole object — it also holds `stream_url`, an online event's private link (§9 4b (l)).
 // `vendor_id` (the organiser to follow) is in the anon column grant (web migration
 // 20261215120000), so signed-out reads keep working.
 export const EVENT_COLUMNS =
-  'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_id, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy';
+  'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_id, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy, refund_policy';
 
 // Display-only data is tolerant: a missing or odd value becomes null, never a failed listing.
 const text = z.string().nullable().catch(null);
+// null: the vendor hasn't chosen (a full refund). undefined: not read, so nothing is promised.
+const refundPolicy = z.string().nullish().catch(undefined);
 const flag = z.boolean().nullable().catch(null);
 // `numeric` arrives as a number; a numeric string (or the route's parseFloat) is tolerated.
 export const numeric = z.union([
@@ -156,6 +158,8 @@ export const hotelDetail = z.object({
   amenities,
   checkout_policy: text,
   policies: text,
+  // From `hotels`, read beside the view, which doesn't carry it (listingDetailDb).
+  refund_policy: refundPolicy,
   check_in_time: text,
   check_out_time: text,
   breakfast_offered: text,
@@ -259,6 +263,7 @@ export const apartmentDetail = z.object({
   check_in_time: text,
   check_out_time: text,
   cancellation_policy: text,
+  refund_policy: refundPolicy,
   house_rules: text,
   caution_deposit: num,
   status: text,
@@ -323,5 +328,6 @@ export const eventDetail = z.object({
     }),
   low_stock_threshold: threshold,
   cancellation_policy: text,
+  refund_policy: refundPolicy,
 });
 export type EventDetail = z.infer<typeof eventDetail>;

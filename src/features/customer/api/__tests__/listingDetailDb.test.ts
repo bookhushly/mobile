@@ -92,6 +92,26 @@ describe('listingDetailDb.hotel', () => {
     expect(r.ok && r.value?.rates.map((t) => t.price_per_night)).toEqual([38000]);
   });
 
+  it('reads the refund policy from hotels; a failed read says nothing and never fails the page', async () => {
+    const base = {
+      hotels_with_pricing: { data: { id: 'h1' } },
+      hotel_room_types: { data: [] },
+      hotel_room_rates: { data: [] },
+    };
+    const good = await fake({ ...base, hotels: { data: { refund_policy: 'strict' } } }).db.hotel(
+      'h1',
+    );
+    expect(good.ok && good.value?.hotel.refund_policy).toBe('strict');
+    const none = await fake({ ...base, hotels: { data: { refund_policy: null } } }).db.hotel('h1');
+    expect(none.ok && none.value?.hotel.refund_policy).toBeNull();
+    const bad = await fake({
+      ...base,
+      hotels: { data: null, error: { code: 'x' }, status: 503 },
+    }).db.hotel('h1');
+    expect(bad.ok && bad.value?.hotel.refund_policy).toBeUndefined();
+    expect(bad.ok).toBe(true);
+  });
+
   it('a hidden or missing hotel is null', async () => {
     const { db } = fake({ hotels_with_pricing: { data: null }, hotel_room_types: { data: [] } });
     expect(await db.hotel('h1')).toEqual({ ok: true, value: null });

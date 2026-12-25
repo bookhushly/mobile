@@ -6,6 +6,8 @@ export type Refusal =
   | 'eventPassed'
   | 'checkInPassed'
   | 'bookingChanged'
+  /** Less is due than the person was shown: nothing was cancelled. */
+  | 'refundChanged'
   | 'forbidden'
   | 'notFound'
   | 'alreadyRequested'
@@ -48,6 +50,7 @@ const BY_CODE: ReadonlyMap<string, Refusal> = new Map<string, Refusal>([
   ['event_passed', 'eventPassed'],
   ['check_in_passed', 'checkInPassed'],
   ['booking_changed', 'bookingChanged'],
+  ['refund_changed', 'refundChanged'],
   ['forbidden', 'forbidden'],
   ['not_found', 'notFound'],
   ['already_reviewed', 'alreadyReviewed'],

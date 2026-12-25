@@ -82,7 +82,8 @@ export function useCancelBooking(
   id: string,
 ): {
   state: ActionState<CancelDone>;
-  cancel: () => Promise<ActionResult<CancelDone> | null>;
+  /** `expectedRefund`: the amount the person was shown, null when the server gave none. */
+  cancel: (expectedRefund?: number | null) => Promise<ActionResult<CancelDone> | null>;
   /** After `uncertain`: re-read the booking again ("Check again"). Never re-posts. */
   recheck: () => Promise<ActionResult<CancelDone> | null>;
   reset: () => void;
@@ -114,24 +115,28 @@ export function useCancelBooking(
     () => run({ kind: 'checking' }, () => settle({ kind: 'uncertain' })),
     [run, settle],
   );
-  const cancel = useCallback(() => {
-    // An earlier cancel's answer was lost (even from a closed sheet): re-read, never re-post.
-    if (unsettled.get(userId, kind, id) !== null) return recheck();
-    return run({ kind: 'sending' }, async (show) => {
-      unsettled.set(userId, kind, id, {
-        action: 'cancel',
-        sentAt: Date.now(),
-        email: null,
-        answered: false,
+  const cancel = useCallback(
+    (expectedRefund: number | null = null) => {
+      // An earlier cancel's answer was lost (even from a closed sheet): re-read, never re-post.
+      if (unsettled.get(userId, kind, id) !== null) return recheck();
+      return run({ kind: 'sending' }, async (show) => {
+        unsettled.set(userId, kind, id, {
+          action: 'cancel',
+          sentAt: Date.now(),
+          email: null,
+          answered: false,
+        });
+        const r = await cancelBooking(api, kind, id, expectedRefund);
+        const u = unsettled.get(userId, kind, id);
+        if (u !== null && serverFailed(r))
+          unsettled.set(userId, kind, id, { ...u, answered: true });
+        const o: ActionOutcome<CancelDone> = cancelOutcome(r);
+        if (o.kind === 'uncertain') show({ kind: 'checking' });
+        return settle(o);
       });
-      const r = await cancelBooking(api, kind, id);
-      const u = unsettled.get(userId, kind, id);
-      if (u !== null && serverFailed(r)) unsettled.set(userId, kind, id, { ...u, answered: true });
-      const o: ActionOutcome<CancelDone> = cancelOutcome(r);
-      if (o.kind === 'uncertain') show({ kind: 'checking' });
-      return settle(o);
-    });
-  }, [run, settle, recheck, userId, kind, id]);
+    },
+    [run, settle, recheck, userId, kind, id],
+  );
   return { state, cancel, recheck, reset };
 }
 

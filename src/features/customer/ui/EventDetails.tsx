@@ -2,7 +2,7 @@ import { Ticket, Video } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { eventWhen, packagesLine, paymentWord } from '@/features/customer/domain/detailText';
+import { eventWhen, packagesLine, paymentLine } from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { canShowTickets } from '@/features/customer/domain/tickets';
 import { useEventJoinLink } from '@/features/customer/hooks/useEventJoinLink';
@@ -140,7 +140,7 @@ export function EventDetails({
           received === null
             ? {
                 label: 'Payment',
-                value: paymentWord('event', row.payment_status),
+                value: paymentLine('event', row),
                 amount: row.total_amount,
               }
             : null,

@@ -14,13 +14,16 @@ function cancelSheet(state: ActionState<CancelDone>, paid: boolean) {
   return (
     <CancelSheet
       visible
+      kind="event"
       title="Afrobeats night"
       when="Tue 20 Oct · 7:00 pm"
       money="refundIfReversible"
       paid={paid}
+      quote={{ kind: 'none' }}
       state={state}
       unsettled={false}
       onCancel={noop}
+      onRetryQuote={noop}
       onRecheck={noop}
       onClose={noop}
     />

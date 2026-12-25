@@ -26,6 +26,7 @@ import { ap, ev, ho, makeQueryClient, USER, wrapper } from './customerTestUtils'
 jest.mock('@/shared/api/instance', () => ({ api: {}, clock: { serverNow: () => Date.now() } }));
 jest.mock('@/features/customer/api/bookingActionsApi', () => ({
   cancelBooking: jest.fn(),
+  fetchCancelQuote: jest.fn(() => Promise.resolve({ ok: true, value: null })),
   requestRefund: jest.fn(),
   transferTickets: jest.fn(),
 }));
@@ -104,7 +105,7 @@ describe('useCancelBooking', () => {
     await act(async () => {
       await result.current.cancel();
     });
-    expect(cancelMock).toHaveBeenCalledWith({}, 'hotel', 'h1');
+    expect(cancelMock).toHaveBeenCalledWith({}, 'hotel', 'h1', null);
     expect(result.current.state).toEqual({
       kind: 'done',
       value: { refunded: true, refundMessage: null },

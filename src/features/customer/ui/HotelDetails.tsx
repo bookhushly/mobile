@@ -2,7 +2,7 @@ import { QrCode } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 
 import { checkInCodeButton } from '@/features/customer/domain/checkInCode';
-import { dayAt, guestsLine, joinAddress, paymentWord } from '@/features/customer/domain/detailText';
+import { dayAt, guestsLine, joinAddress, paymentLine } from '@/features/customer/domain/detailText';
 import { fromHotel } from '@/features/customer/domain/myBookings';
 import type { HotelBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
@@ -86,7 +86,7 @@ export function HotelDetails({
           { label: 'Guests', value: guestsLine(row.adults, row.children) ?? '' },
           {
             label: 'Payment',
-            value: paymentWord('hotel', row.payment_status),
+            value: paymentLine('hotel', row),
             amount: row.total_amount,
           },
         ]}

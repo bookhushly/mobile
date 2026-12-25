@@ -7,6 +7,7 @@ import {
   mapsUrl,
   nightsLabel,
   packagesLine,
+  paymentLine,
   paymentWord,
 } from '@/features/customer/domain/detailText';
 
@@ -62,6 +63,19 @@ describe('joinAddress — no repeated place', () => {
       '12 Bourdillon Road, Ikoyi, Lagos',
     );
     expect(joinAddress(['3 Marina', 'lagos ', 'Lagos'])).toBe('3 Marina, lagos');
+  });
+});
+
+describe('paymentLine', () => {
+  const row = { payment_status: 'refunded', total_amount: 300000 };
+  it('names a part refund’s amount; a full or unknown one is just Refunded', () => {
+    expect(paymentLine('hotel', { ...row, refund_amount: 150000 })).toBe('₦150,000 refunded');
+    expect(paymentLine('hotel', { ...row, refund_amount: 300000 })).toBe('Refunded');
+    expect(paymentLine('hotel', row)).toBe('Refunded');
+    expect(
+      paymentLine('apartment', { ...row, payment_status: 'partially_refunded', refund_amount: 5 }),
+    ).toBe('₦5 refunded');
+    expect(paymentLine('hotel', { ...row, payment_status: 'completed' })).toBe('Paid');
   });
 });
 

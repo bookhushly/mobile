@@ -87,13 +87,16 @@ describe('column lists', () => {
     ['event', EVENT_BOOKING_COLUMNS],
     ['hotel', HOTEL_BOOKING_COLUMNS],
     ['apartment', APARTMENT_BOOKING_COLUMNS],
-  ])('%s columns read no contact or password fields, and only the total as money', (_k, cols) => {
-    expect(cols).toContain(', total_amount,');
-    const rest = cols.replace(', total_amount,', ',');
-    for (const banned of ['email', 'phone', 'total', 'amount', 'price', 'password']) {
-      expect(rest).not.toContain(banned);
-    }
-  });
+  ])(
+    '%s columns read no contact or password fields, and only the total and the refund as money',
+    (_k, cols) => {
+      expect(cols).toContain(', total_amount,');
+      const rest = cols.replace(', total_amount, refund_amount,', ',');
+      for (const banned of ['email', 'phone', 'total', 'amount', 'price', 'password']) {
+        expect(rest).not.toContain(banned);
+      }
+    },
+  );
 
   it('total_amount: a number, a numeric string, or null; unreadable is null', () => {
     const total = (v: unknown) => {

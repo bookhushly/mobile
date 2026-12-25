@@ -5,7 +5,7 @@ import {
   guestsCount,
   joinAddress,
   nightsLabel,
-  paymentWord,
+  paymentLine,
 } from '@/features/customer/domain/detailText';
 import { fromApartment } from '@/features/customer/domain/myBookings';
 import type { ApartmentBookingRow } from '@/features/customer/schemas/bookings';
@@ -67,7 +67,7 @@ export function ApartmentDetails({ row, userId, pay, today, onBack, onRefresh, m
           { label: 'Guests', value: guestsCount(row.number_of_guests) ?? '' },
           {
             label: 'Payment',
-            value: paymentWord('apartment', row.payment_status),
+            value: paymentLine('apartment', row),
             amount: row.total_amount,
           },
         ]}

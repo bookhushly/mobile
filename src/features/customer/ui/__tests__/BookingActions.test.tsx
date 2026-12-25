@@ -1,6 +1,10 @@
-import { act, fireEvent, renderHook, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 
-import { cancelBooking, requestRefund } from '@/features/customer/api/bookingActionsApi';
+import {
+  cancelBooking,
+  fetchCancelQuote,
+  requestRefund,
+} from '@/features/customer/api/bookingActionsApi';
 import { unsettled } from '@/features/customer/hooks/unsettled';
 import { REVIEW_WAIT_MS } from '@/features/customer/ui/BookingActions';
 import type { ApiError } from '@/shared/lib/errors';
@@ -18,6 +22,7 @@ jest.mock('@/shared/api/instance', () => ({
 }));
 jest.mock('@/features/customer/api/bookingActionsApi', () => ({
   cancelBooking: jest.fn(),
+  fetchCancelQuote: jest.fn(() => Promise.resolve({ ok: true, value: null })),
   requestRefund: jest.fn(),
   transferTickets: jest.fn(),
 }));
@@ -39,6 +44,7 @@ jest.mock('@/shared/supabase/client', () => ({
 
 const cancelMock = jest.mocked(cancelBooking);
 const refundMock = jest.mocked(requestRefund);
+const quoteMock = jest.mocked(fetchCancelQuote);
 const db = jest.requireMock<{ customerDb: DbMock }>(
   '@/features/customer/api/customerDb',
 ).customerDb;
@@ -54,12 +60,21 @@ beforeEach(async () => {
   for (const k of Object.keys(mockKv.dump())) await mockKv.delete(k);
   jest.clearAllMocks();
   unsettled.clearAll();
+  // The web release before refund policies: no quote, every cancel is a full refund.
+  quoteMock.mockResolvedValue(ok(null));
 });
 
 const futureHotel = { check_in_date: '2026-10-20', check_out_date: '2026-10-22' };
 
-async function openCancel() {
+async function tapCancel() {
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel booking' }));
+}
+/** Opens the sheet and waits for the refund, as a person has to. */
+async function openCancel() {
+  await tapCancel();
+  await waitFor(() => {
+    expect(screen.queryByText('Working out your refund…')).toBeNull();
+  });
 }
 async function confirmCancel() {
   await fireEvent.press(
@@ -223,6 +238,108 @@ describe('Cancel sheet', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
     expect(db.event).toHaveBeenCalledWith(USER, 'e1');
     expect(cancelMock).not.toHaveBeenCalled();
+    await r.unmount();
+  });
+});
+
+describe('Cancel sheet: the refund the server works out', () => {
+  const hotel = { kind: 'hotel', row: ho(futureHotel) } as const;
+  const half = ok({ paid: 300000, refund: 150000, policy: 'flexible' });
+  const cancelButton = () =>
+    within(screen.getByTestId('cancel-sheet')).queryByRole('button', { name: 'Cancel booking' });
+
+  it('shows the exact amount and why, sends that amount, and says it again when done', async () => {
+    quoteMock.mockResolvedValue(half);
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null }));
+    const r = await showActions(hotel);
+    await openCancel();
+    expect(
+      await screen.findByText('You’ll get back ₦150,000 of the ₦300,000 you paid.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Full refund if you cancel at least 24 hours before check-in. After that, 50% back.',
+      ),
+    ).toBeTruthy();
+    await confirmCancel();
+    expect(cancelMock).toHaveBeenCalledWith({}, 'hotel', hotel.row.id, 150000);
+    expect(
+      await screen.findByText(
+        'Your refund of ₦150,000 has been started. It goes back to your payment method.',
+      ),
+    ).toBeTruthy();
+    await r.unmount();
+  });
+
+  it('nothing back: says so before and after, and never sends them to support', async () => {
+    quoteMock.mockResolvedValue(ok({ paid: 300000, refund: 0, policy: 'non_refundable' }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null }));
+    const r = await showActions(hotel);
+    await openCancel();
+    expect(await screen.findByText('You won’t get a refund.')).toBeTruthy();
+    await confirmCancel();
+    expect(
+      await screen.findByText('There’s no refund under this booking’s cancellation policy.'),
+    ).toBeTruthy();
+    await r.unmount();
+  });
+
+  it('while the amount is being worked out, nothing can be cancelled', async () => {
+    quoteMock.mockReturnValue(new Promise(() => undefined));
+    const r = await showActions(hotel);
+    await tapCancel();
+    expect(screen.getByText('Working out your refund…')).toBeTruthy();
+    expect(cancelButton()).toBeDisabled();
+    await r.unmount();
+  });
+
+  it('couldn’t check: neutral words, Try again asks again, no cancel without an amount', async () => {
+    quoteMock.mockResolvedValueOnce(timeout).mockResolvedValue(half);
+    const r = await showActions(hotel);
+    await openCancel();
+    expect(await screen.findByText(/We couldn’t work out your refund/)).toBeTruthy();
+    expect(cancelButton()).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
+    expect(cancelMock).not.toHaveBeenCalled();
+    await r.unmount();
+  });
+
+  it('the refund changed meanwhile: nothing cancelled, the new amount, and a fresh choice', async () => {
+    quoteMock
+      .mockResolvedValueOnce(ok({ paid: 300000, refund: 300000, policy: 'flexible' }))
+      .mockResolvedValue(half);
+    cancelMock.mockResolvedValue(err({ kind: 'conflict', code: 'refund_changed' }));
+    const r = await showActions(hotel);
+    await openCancel();
+    expect(await screen.findByText('You’ll get back the full ₦300,000.')).toBeTruthy();
+    await confirmCancel();
+    expect(await screen.findByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
+    expect(screen.getByText(/nothing was cancelled/)).toBeTruthy();
+    await confirmCancel();
+    expect(cancelMock).toHaveBeenLastCalledWith({}, 'hotel', hotel.row.id, 150000);
+    await r.unmount();
+  });
+
+  it('a booking that can’t be cancelled says so before the try', async () => {
+    quoteMock.mockResolvedValue(err({ kind: 'conflict', code: 'check_in_passed' }));
+    const r = await showActions(hotel);
+    await openCancel();
+    expect(
+      await screen.findByText('Check-in has passed, so this booking can’t be cancelled.'),
+    ).toBeTruthy();
+    expect(cancelButton()).toBeNull();
+    await r.unmount();
+  });
+
+  it('an unpaid booking asks for no amount', async () => {
+    const r = await showActions({
+      kind: 'event',
+      row: ev({ status: 'pending', payment_status: 'pending' }),
+    });
+    await openCancel();
+    expect(quoteMock).not.toHaveBeenCalled();
+    expect(cancelButton()).toBeEnabled();
     await r.unmount();
   });
 });

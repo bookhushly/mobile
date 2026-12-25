@@ -14,6 +14,7 @@ import {
   useTransferTickets,
   type TransferDone,
 } from '@/features/customer/hooks/useBookingActions';
+import { useCancelQuote } from '@/features/customer/hooks/useCancelQuote';
 import type { ProfileRow } from '@/features/customer/schemas/profile';
 import { HAS_SHARED_TICKETS, SHARES_PENDING_LOCK } from '@/features/customer/ui/actionText';
 import { actionFacts, type ActionTarget } from '@/features/customer/ui/actionTarget';
@@ -141,6 +142,14 @@ export function BookingActions({
         : a,
     );
   };
+  // Asked while the sheet is open and the booking still stands: a cancel that landed, or whose
+  // answer was lost, has nothing left to ask.
+  const quote = useCancelQuote(
+    userId,
+    kind,
+    row.id,
+    open === 'cancel' && f.paid && unsettledCancel === null && cancel.state.kind !== 'done',
+  );
   const profile = qc.getQueryData<ProfileRow | null>(customerKeys.profile(userId));
   const ownEmails = [email, profile?.email ?? ''].filter((e) => e !== '');
 
@@ -160,15 +169,21 @@ export function BookingActions({
       />
       <CancelSheet
         visible={open === 'cancel'}
+        kind={kind}
         title={f.title}
         when={f.when}
         money={f.money}
         paid={f.paid}
+        quote={quote.state}
         state={cancel.state}
         unsettled={unsettledCancel !== null}
         onCancel={() => {
-          void cancel.cancel();
+          const shown = quote.state.kind === 'ready' ? quote.state.quote.refund : null;
+          void cancel.cancel(shown).then((o) => {
+            if (o?.kind === 'refused' && o.reason === 'refundChanged') quote.refetch();
+          });
         }}
+        onRetryQuote={quote.refetch}
         onRecheck={() => {
           void cancel.recheck();
         }}

@@ -51,11 +51,11 @@ describe('detail column constants', () => {
     );
     expect(ROOM_RATE_COLUMNS).toBe('id, room_type_id, beds, price_per_night, is_default, label');
     expect(APARTMENT_COLUMNS).toBe(
-      'id, name, description, address, city, state, area, landmark, image_urls, amenities, apartment_type, bedrooms, bathrooms, max_guests, square_meters, price_per_night, price_per_week, price_per_month, minimum_stay, furnished, kitchen_equipped, parking_spaces, utilities_included, electricity_included, generator_available, generator_hours, inverter_available, solar_power, water_supply, internet_included, security_features, check_in_time, check_out_time, cancellation_policy, house_rules, caution_deposit, status, avg_rating, review_count',
+      'id, name, description, address, city, state, area, landmark, image_urls, amenities, apartment_type, bedrooms, bathrooms, max_guests, square_meters, price_per_night, price_per_week, price_per_month, minimum_stay, furnished, kitchen_equipped, parking_spaces, utilities_included, electricity_included, generator_available, generator_hours, inverter_available, solar_power, water_supply, internet_included, security_features, check_in_time, check_out_time, cancellation_policy, refund_policy, house_rules, caution_deposit, status, avg_rating, review_count',
     );
     expect(PRICING_RULE_COLUMNS).toBe('id, label, start_date, end_date, price_per_night');
     expect(EVENT_COLUMNS).toBe(
-      'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_id, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy',
+      'id, title, description, price, price_unit, location, media_urls, active, availability, vendor_id, vendor_name, event_date, event_time, event_end_date, total_tickets, remaining_tickets, ticket_packages, low_stock_threshold:category_data->>low_stock_threshold, cancellation_policy, refund_policy',
     );
   });
 });
