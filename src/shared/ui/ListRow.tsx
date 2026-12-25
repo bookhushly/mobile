@@ -135,9 +135,9 @@ type SectionProps = { label: string; count?: number; expanded?: boolean; onToggl
 export function SectionHeader({ label, count, expanded, onToggle }: SectionProps) {
   const d = useDensity();
   const text = count === undefined ? label : `${label} (${String(count)})`;
-  // Customers: the section title role, 20/600 (DESIGN_SYSTEM §3, heading roles, 2026-12-24), a
-  // clear step under the 36 pt page title. Staff: a compact label, so dense desk and gate lists
-  // keep their rows on screen.
+  // Customers: the section title role, 23/600 (DESIGN_SYSTEM §3, heading roles; raised from 20 by
+  // the owner on 2026-12-25: 20 read small, and the same size as an inner page's title). Staff: a
+  // compact label, so dense desk and gate lists keep their rows on screen.
   const customer = useDensityName() === 'customer';
   if (onToggle === undefined)
     return (
@@ -150,7 +150,7 @@ export function SectionHeader({ label, count, expanded, onToggle }: SectionProps
         }}
       >
         <Text
-          variant={customer ? 'headline' : 'label'}
+          variant={customer ? 'title' : 'label'}
           tone={customer ? 'textPrimary' : 'textSecondary'}
           accessibilityRole="header"
         >

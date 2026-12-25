@@ -42,6 +42,23 @@ export const color = {
     tint: { bg: palette.violet50, fg: palette.violet700, deep: palette.violet100 },
   },
   scrim: [palette.scrimClear, palette.scrimMid, palette.scrimEnd] as const,
+  /** The Account cover's fade (DESIGN_SYSTEM §4, the third gradient exception): colours and stops. */
+  coverFade: {
+    colors: [
+      palette.coverTint,
+      palette.coverTintEnd,
+      palette.coverClear,
+      palette.coverWhite06,
+      palette.coverWhite18,
+      palette.coverWhite38,
+      palette.coverWhite62,
+      palette.coverWhite84,
+      palette.coverWhite96,
+      palette.white,
+    ] as const,
+    locations: [0, 0.28, 0.4, 0.5, 0.6, 0.7, 0.79, 0.87, 0.93, 0.97] as const,
+  },
+  coverPill: palette.coverPill,
   status: {
     neutral: { bg: palette.wash, fg: palette.neutral, solid: palette.neutral },
     success: { bg: palette.successWash, fg: palette.successInk, solid: palette.success },

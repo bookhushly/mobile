@@ -38,7 +38,7 @@ export function GuestFields({
 }: Props) {
   return (
     <Stack gap="s5" testID="guest-fields">
-      <Text variant="headline" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         Your details
       </Text>
       {showName ? (

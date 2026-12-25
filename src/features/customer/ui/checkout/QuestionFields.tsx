@@ -21,7 +21,7 @@ export function QuestionFields({ questions, answers, missing, onAnswer, inputRef
   if (questions.length === 0) return null;
   return (
     <Stack gap="s5" testID="questions">
-      <Text variant="headline" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         Questions from the organiser
       </Text>
       {questions.map((q) => {

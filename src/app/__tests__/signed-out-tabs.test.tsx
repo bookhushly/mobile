@@ -5,7 +5,10 @@ import AccountRoute from '../(customer)/(tabs)/account';
 import BookingsRoute from '../(customer)/(tabs)/bookings';
 import SavedRoute from '../(customer)/(tabs)/saved';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), navigate: jest.fn() },
+  useIsFocused: () => true,
+}));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('@/features/auth/hooks/useAuth', () => ({
   useAuth: (pick: (s: { state: { status: 'signedOut' } }) => unknown) =>
@@ -50,7 +53,7 @@ beforeEach(() => {
 it.each([
   ['saved', SavedRoute, 'Your saved places live here'],
   ['bookings', BookingsRoute, 'Your bookings live here'],
-  ['account', AccountRoute, 'Your account lives here'],
+  ['account', AccountRoute, 'Welcome to Bookhushly'],
 ])('%s signed out shows the sign-in tab and mounts no account hooks', async (_n, Route, title) => {
   await render(<Route />);
   expect(screen.getByText(title)).toBeTruthy();

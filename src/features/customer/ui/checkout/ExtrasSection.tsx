@@ -83,7 +83,7 @@ export function ExtrasSection({
       : 'Airport transfer';
   return (
     <Stack gap="s5" testID="extras">
-      <Text variant="headline" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         Extras
       </Text>
       {extras.breakfast.map((b) => (

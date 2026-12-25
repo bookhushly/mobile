@@ -243,7 +243,7 @@ export function SecurityRequestScreen({ userId, id, onBack, onSeeQuotes, onAskAg
         )}
         {tracking ? (
           <View style={{ gap: space.s3 }}>
-            <Text variant="headline" accessibilityRole="header">
+            <Text variant="title" accessibilityRole="header">
               {stage === 'problem' || stage === 'refunded'
                 ? 'Need help?'
                 : stage === 'done' || r.vendorCompletedAt !== null

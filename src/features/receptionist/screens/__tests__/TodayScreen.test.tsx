@@ -92,7 +92,7 @@ it('shows the hotel, the day, the four counts, and opens each list', async () =>
   await fireEvent.press(screen.getByRole('button', { name: /^Ada Obi, No room yet/ }));
   expect(nav.onOpenBooking).toHaveBeenCalledWith('a');
   expect(screen.getByRole('header', { name: 'Arriving today (2)' })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /See all/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
 });
 
 it('Check in a guest opens the check-in sheet without a code', async () => {
@@ -115,7 +115,7 @@ it('lists the first 8 arrivals and offers See all for the rest', async () => {
   guestsReady(Array.from({ length: 10 }, (_, i) => booking(`g${String(i)}`)));
   await renderToday();
   expect(screen.getAllByRole('button', { name: /^Guest g\d/ })).toHaveLength(8);
-  await fireEvent.press(screen.getByRole('link', { name: 'See all 10 arriving' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'See all, Arriving today' }));
   expect(nav.onOpenGuests).toHaveBeenCalledWith('arriving');
 });
 

@@ -42,6 +42,19 @@ export const palette = {
   scrimClear: 'rgba(0,0,0,0)',
   scrimMid: 'rgba(0,0,0,0.55)',
   scrimEnd: 'rgba(0,0,0,0.8)',
+  // Account cover (owner, 2026-12-24/25, P4): a light ink tint behind the white title at the top,
+  // clear through the middle, then a slow white fade into the page (no hard edge at the photo's foot).
+  coverTint: 'rgba(20,20,20,0.24)',
+  coverTintEnd: 'rgba(20,20,20,0.06)',
+  coverClear: 'rgba(255,255,255,0)',
+  coverWhite06: 'rgba(255,255,255,0.06)',
+  coverWhite18: 'rgba(255,255,255,0.18)',
+  coverWhite38: 'rgba(255,255,255,0.38)',
+  coverWhite62: 'rgba(255,255,255,0.62)',
+  coverWhite84: 'rgba(255,255,255,0.84)',
+  coverWhite96: 'rgba(255,255,255,0.96)',
+  // The "Next stay" pill over the cover: white text at 12:1 or more on any photo.
+  coverPill: 'rgba(20,20,20,0.72)',
 } as const;
 
 // 8 pt grid (2026-12-22, owner): every step is a multiple of 8, with 4 as the one half-step for

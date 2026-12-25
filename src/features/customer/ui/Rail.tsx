@@ -6,7 +6,7 @@ import { loadFailedLine } from '@/features/customer/ui/discoverLabels';
 import { ListingCard, RAIL_CARD_WIDTH } from '@/features/customer/ui/ListingCard';
 import type { ApiError } from '@/shared/lib/errors';
 import { density, skeletonLine, space } from '@/shared/theme';
-import { Banner, Icon, Skeleton, Text, TextLink } from '@/shared/ui';
+import { Banner, Icon, SeeAll, Skeleton, Text } from '@/shared/ui';
 
 /** A rail shows the first few; See all opens the full list. */
 export const RAIL_MAX = 10;
@@ -127,7 +127,7 @@ export function Rail({
           </View>
         )}
         {empty || onSeeAll === undefined ? null : (
-          <TextLink label="See all" accessibilityLabel={`See all, ${title}`} onPress={onSeeAll} />
+          <SeeAll section={title} onPress={onSeeAll} />
         )}
       </View>
       {note !== undefined ? (
