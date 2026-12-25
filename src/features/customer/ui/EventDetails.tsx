@@ -2,16 +2,18 @@ import { Ticket, Video } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { eventWhen, packagesLine, paymentLine } from '@/features/customer/domain/detailText';
+import { eventDates, packagesLine } from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { canShowTickets } from '@/features/customer/domain/tickets';
 import { useEventJoinLink } from '@/features/customer/hooks/useEventJoinLink';
 import type { EventBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
 import { sentByLine } from '@/features/customer/ui/actionText';
-import { DetailRows } from '@/features/customer/ui/DetailRows';
-import { openExternal, openMaps } from '@/features/customer/ui/links';
+import { PaidSection } from '@/features/customer/ui/BookingSections';
+import { openExternal } from '@/features/customer/ui/links';
+import { MomentCard } from '@/features/customer/ui/MomentCard';
 import { TicketShareSection } from '@/features/customer/ui/TicketShareSection';
+import { useMomentCard } from '@/features/customer/ui/useMomentCard';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
 import { Banner, Button, Skeleton, Stack, Text, TextLink, useDensity } from '@/shared/ui';
@@ -29,12 +31,15 @@ type Props = {
   onRefresh: () => Promise<unknown>;
   /** The Manage booking section (spec E9). */
   manage?: ReactNode;
+  onHelp: () => void;
+  /** "Write a review" on the card. */
+  onReview: () => void;
   onShowTickets: (bookingId: string) => void;
   /** Set when a friend sent me these tickets: who from; no payment, no sending on. */
   received?: { fromName: string } | null;
 };
 
-// C12 event: date and time, venue (→ Maps), packages, payment, tickets, Show tickets.
+// C12 event: the card (date and time, Directions), tickets, packages and payment, Show tickets.
 export function EventDetails({
   row,
   userId,
@@ -44,6 +49,8 @@ export function EventDetails({
   onBack,
   onRefresh,
   manage,
+  onHelp,
+  onReview,
   onShowTickets,
   received = null,
 }: Props) {
@@ -51,6 +58,17 @@ export function EventDetails({
   const b = fromEvent(row, today);
   const tickets = canShowTickets(row);
   const place = b.place;
+  const card = useMomentCard({
+    userId,
+    booking: b,
+    target: received === null ? { kind: 'event', row } : null,
+    today,
+    // An online event has nowhere to go to.
+    directions: row.listing?.is_online === 'true' ? null : place,
+    pay,
+    onHelp,
+    onReview,
+  });
   // Web PR 272: my own paid online event; the server decides who gets the link. Nothing is said
   // when it gives none; a failed read says so (never "no link").
   const join = useEventJoinLink(userId, row, received !== null, today);
@@ -114,6 +132,8 @@ export function EventDetails({
       onBack={onBack}
       onRefresh={onRefresh}
       manage={manage}
+      address={place}
+      refunded={row.payment_status === 'refunded'}
       notice={
         tickets === 'issuing' ? (
           <Banner tone="neutral" message="Your tickets are being issued — pull to refresh" />
@@ -121,30 +141,15 @@ export function EventDetails({
       }
       footer={footer}
     >
-      {received === null ? null : <Text variant="bodyStrong">{sentByLine(received.fromName)}</Text>}
-      <DetailRows
-        rows={[
-          { label: 'Date', value: eventWhen(b.start, b.end, b.time) },
-          place === null
-            ? null
-            : {
-                label: 'Venue',
-                value: place,
-                onPress: () => {
-                  openMaps(place);
-                },
-              },
+      <MomentCard
+        // Tickets from a friend: who sent them matters more than "you're all set".
+        moment={
           received === null
-            ? { label: 'Packages', value: packagesLine(row.ticket_details) ?? '' }
-            : null,
-          received === null
-            ? {
-                label: 'Payment',
-                value: paymentLine('event', row),
-                amount: row.total_amount,
-              }
-            : null,
-        ]}
+            ? card.moment
+            : { heading: card.moment.heading, sub: sentByLine(received.fromName) }
+        }
+        when={eventDates(b)}
+        actions={card.actions}
       />
       {tickets === 'show' ? (
         <TicketShareSection
@@ -154,6 +159,9 @@ export function EventDetails({
           today={today}
           received={received !== null}
         />
+      ) : null}
+      {received === null ? (
+        <PaidSection kind="event" row={row} bought={packagesLine(row.ticket_details)} />
       ) : null}
     </BookingFrame>
   );

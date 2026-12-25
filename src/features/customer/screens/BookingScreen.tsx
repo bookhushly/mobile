@@ -1,5 +1,5 @@
 import { SearchX } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { BookingKind } from '@/features/customer/domain/myBookings';
 import { useTransferredAway } from '@/features/customer/hooks/sentNotice';
@@ -7,10 +7,10 @@ import { useBooking } from '@/features/customer/hooks/useBooking';
 import { NoticeScreen } from '@/features/customer/screens/NoticeScreen';
 import { ApartmentDetails } from '@/features/customer/ui/ApartmentDetails';
 import type { ActionTarget } from '@/features/customer/ui/actionTarget';
-import { BookingActions } from '@/features/customer/ui/BookingActions';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
 import { EventDetails } from '@/features/customer/ui/EventDetails';
 import { HotelDetails } from '@/features/customer/ui/HotelDetails';
+import { ManageSection } from '@/features/customer/ui/ManageSection';
 import { NeedHelpRow } from '@/features/customer/ui/NeedHelpRow';
 import { SavedDetails } from '@/features/customer/ui/SavedDetails';
 import type { IsoDate } from '@/shared/lib/lagosDay';
@@ -89,16 +89,17 @@ function settle<R>(
 
 type One = Handlers & { userId: string; email: string; id: string; openReview: boolean };
 
-// Manage booking, then the quiet "Need help?" row; a received event has only the help row.
+// "If your plans change", then "Need help?"; a received event has only the help section.
 function manage(
   p: One,
   target: ActionTarget | null,
   b: { today: IsoDate; fresh: boolean },
+  reviewTaps: number,
 ): ReactNode {
   return (
     <>
       {target === null ? null : (
-        <BookingActions
+        <ManageSection
           userId={p.userId}
           email={p.email}
           target={target}
@@ -106,6 +107,7 @@ function manage(
           // Not on the list's older copy: it may say the booking can't be reviewed yet.
           reviewRequest={p.openReview ? (b.fresh ? 'ready' : 'waiting') : undefined}
           onTransferred={p.onTransferred}
+          reviewTaps={reviewTaps}
         />
       )}
       <NeedHelpRow onPress={p.onHelp} />
@@ -113,9 +115,21 @@ function manage(
   );
 }
 
+// The card's "Write a review" and the form it opens sit at opposite ends of the page.
+function useReviewTaps(): [number, () => void] {
+  const [taps, setTaps] = useState(0);
+  return [
+    taps,
+    () => {
+      setTaps((n) => n + 1);
+    },
+  ];
+}
+
 function EventBooking(p: One) {
   const { userId, id, ...h } = p;
   const b = useBooking(userId, 'event', id);
+  const [reviewTaps, tapReview] = useReviewTaps();
   // Final review minor 1 / fix 9: once this user has just sent the tickets away, the booking
   // reads as not found; that is the transfer working, never "isn't on your account".
   const away = useTransferredAway(userId, id);
@@ -131,7 +145,9 @@ function EventBooking(p: One) {
       onRefresh={b.refetch}
       onShowTickets={h.onShowTickets}
       received={b.received ?? null}
-      manage={manage(p, b.received ? null : { kind: 'event', row }, b)}
+      manage={manage(p, b.received ? null : { kind: 'event', row }, b, reviewTaps)}
+      onHelp={h.onHelp}
+      onReview={tapReview}
     />
   ));
 }
@@ -139,6 +155,7 @@ function EventBooking(p: One) {
 function HotelBooking(p: One) {
   const { userId, id, ...h } = p;
   const b = useBooking(userId, 'hotel', id);
+  const [reviewTaps, tapReview] = useReviewTaps();
   return settle(b, userId, h, (row) => (
     <HotelDetails
       row={row}
@@ -148,7 +165,9 @@ function HotelBooking(p: One) {
       onBack={h.onBack}
       onRefresh={b.refetch}
       onShowCheckInCode={h.onShowCheckInCode}
-      manage={manage(p, { kind: 'hotel', row }, b)}
+      manage={manage(p, { kind: 'hotel', row }, b, reviewTaps)}
+      onHelp={h.onHelp}
+      onReview={tapReview}
     />
   ));
 }
@@ -156,6 +175,7 @@ function HotelBooking(p: One) {
 function ApartmentBooking(p: One) {
   const { userId, id, ...h } = p;
   const b = useBooking(userId, 'apartment', id);
+  const [reviewTaps, tapReview] = useReviewTaps();
   return settle(b, userId, h, (row) => (
     <ApartmentDetails
       row={row}
@@ -164,7 +184,9 @@ function ApartmentBooking(p: One) {
       today={b.today}
       onBack={h.onBack}
       onRefresh={b.refetch}
-      manage={manage(p, { kind: 'apartment', row }, b)}
+      manage={manage(p, { kind: 'apartment', row }, b, reviewTaps)}
+      onHelp={h.onHelp}
+      onReview={tapReview}
     />
   ));
 }

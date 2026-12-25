@@ -55,6 +55,33 @@ export function eventWhen(start: IsoDate, end: IsoDate, time: string | null): st
   return dayAt(start, time);
 }
 
+/** The two dates of a stay, as the page's top card shows them. */
+export function stayDates(
+  s: { start: IsoDate; end: IsoDate },
+  from: string | null,
+  by: string | null,
+): { label: string; value: string }[] {
+  return [
+    { label: 'Check-in', value: dayAt(s.start, from, 'from') },
+    { label: 'Check-out', value: dayAt(s.end, by, 'by') },
+  ];
+}
+
+/** An event's date, or its first and last day when it runs over several. */
+export function eventDates(e: {
+  start: IsoDate;
+  end: IsoDate;
+  time: string | null;
+}): { label: string; value: string }[] {
+  const first = dayAt(e.start, e.time);
+  return daysBetween(e.start, e.end) > 0
+    ? [
+        { label: 'Starts', value: first },
+        { label: 'Ends', value: shortDate(e.end) },
+      ]
+    : [{ label: 'Date', value: first }];
+}
+
 /** "12 Marina Rd, Lagos, Lagos State" from the parts that exist; null when none do. */
 export function joinAddress(parts: readonly (string | null | undefined)[]): string | null {
   // A part already in the line (as one of its comma-separated pieces) is left out, so a street

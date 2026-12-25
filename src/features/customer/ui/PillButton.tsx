@@ -4,13 +4,21 @@ import { color, radius, space } from '@/shared/theme';
 import { Icon, Inline, PressableScale, Text } from '@/shared/ui';
 
 const HEIGHT = 40;
+const WIDE_HEIGHT = 48;
 /** The pill is 40 tall; the slop makes the target 48 (DESIGN_SYSTEM: targets ≥ 48). */
 const SLOP = (48 - HEIGHT) / 2;
 
-type Props = { label: string; onPress: () => void; disabled?: boolean; icon?: LucideIcon };
+type Props = {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  icon?: LucideIcon;
+  /** Shares its row equally with its neighbour, 48 tall: a card's own actions. */
+  wide?: boolean;
+};
 
 /** The small filled grey action inside a row, the size of "See all". */
-export function PillButton({ label, onPress, disabled = false, icon }: Props) {
+export function PillButton({ label, onPress, disabled = false, icon, wide = false }: Props) {
   return (
     <PressableScale
       accessibilityRole="button"
@@ -18,19 +26,24 @@ export function PillButton({ label, onPress, disabled = false, icon }: Props) {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={SLOP}
+      hitSlop={wide ? 0 : SLOP}
       style={({ pressed }) => ({
-        alignSelf: 'flex-start',
-        minHeight: HEIGHT,
+        ...(wide ? { flex: 1 } : { alignSelf: 'flex-start' as const }),
+        minHeight: wide ? WIDE_HEIGHT : HEIGHT,
         justifyContent: 'center',
         paddingHorizontal: space.s5,
         borderRadius: radius.rFull,
         backgroundColor: pressed ? color.border : color.wash,
       })}
     >
-      <Inline gap="s3">
+      <Inline gap="s3" justify={wide ? 'center' : undefined}>
         {icon === undefined ? null : <Icon as={icon} size="sm" />}
-        <Text variant="label" tone={disabled ? 'textMuted' : 'textPrimary'} maxScale={1.3}>
+        <Text
+          variant="label"
+          tone={disabled ? 'textMuted' : 'textPrimary'}
+          maxScale={1.3}
+          style={{ flexShrink: 1 }}
+        >
           {label}
         </Text>
       </Inline>

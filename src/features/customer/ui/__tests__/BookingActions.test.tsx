@@ -1,4 +1,12 @@
-import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
 import {
@@ -7,14 +15,21 @@ import {
   requestRefund,
 } from '@/features/customer/api/bookingActionsApi';
 import { unsettled } from '@/features/customer/hooks/unsettled';
-import { REVIEW_WAIT_MS } from '@/features/customer/ui/BookingActions';
+import { BookingActions, REVIEW_WAIT_MS } from '@/features/customer/ui/BookingActions';
 import type { ApiError } from '@/shared/lib/errors';
 import type { memoryKv } from '@/shared/lib/kv';
 import { err, ok } from '@/shared/lib/result';
 import { useCountSheet } from '@/shared/ui';
 import { SHEET_GONE_MS } from '@/shared/ui/openSheets';
 
-import { ap, ev, ho, USER } from '../../hooks/__tests__/customerTestUtils';
+import {
+  ap,
+  ev,
+  ho,
+  makeQueryClient,
+  USER,
+  wrapper,
+} from '../../hooks/__tests__/customerTestUtils';
 import { pastEvent, rowNames, showActions, type DbMock } from './actionsKit';
 
 jest.mock('@/shared/api/instance', () => ({
@@ -70,11 +85,11 @@ const futureHotel = { check_in_date: '2026-10-20', check_out_date: '2026-10-22' 
 async function tapCancel() {
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel booking' }));
 }
-/** Opens the sheet and waits for the refund, as a person has to. */
+/** Opens the sheet and waits for the refund (an unpaid booking: the check), as a person has to. */
 async function openCancel() {
   await tapCancel();
   await waitFor(() => {
-    expect(screen.queryByText('Working out your refund…')).toBeNull();
+    expect(screen.queryByText(/^(Working out your refund|Checking your booking)…$/)).toBeNull();
   });
 }
 async function confirmCancel() {
@@ -614,5 +629,42 @@ describe('opened from a review request', () => {
     expect(await screen.findByRole('button', { name: 'Cancel booking' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
     await r.unmount();
+  });
+});
+
+describe('with the page’s top card (Booking details A)', () => {
+  it('shows what a cancel gives back above the actions', async () => {
+    await render(
+      <BookingActions
+        userId={USER}
+        email="me@example.com"
+        target={{ kind: 'hotel', row: ho(futureHotel) }}
+        today="2026-10-13"
+        onTransferred={jest.fn()}
+        refundNote={{ title: 'Full refund until Mon 19 Oct, 2:00 pm', after: null }}
+      />,
+      { wrapper: wrapper(makeQueryClient()) },
+    );
+    expect(screen.getByRole('header', { name: 'If your plans change' })).toBeTruthy();
+    expect(screen.getByText('Full refund until Mon 19 Oct, 2:00 pm')).toBeTruthy();
+  });
+
+  it('a review asked for in the card has no second row; its tap opens the form', async () => {
+    const view = (taps: number) => (
+      <BookingActions
+        userId={USER}
+        email="me@example.com"
+        target={{ kind: 'event', row: pastEvent() }}
+        today="2026-10-13"
+        onTransferred={jest.fn()}
+        reviewInCard
+        reviewTaps={taps}
+      />
+    );
+    const r = await render(view(0), { wrapper: wrapper(makeQueryClient()) });
+    expect(screen.queryByTestId('manage-booking')).toBeNull();
+    expect(screen.queryByTestId('review-sheet')).toBeNull();
+    await r.rerender(view(1));
+    expect(screen.getByTestId('review-sheet')).toBeTruthy();
   });
 });

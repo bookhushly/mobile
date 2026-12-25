@@ -1,4 +1,6 @@
 import type { BookingKind } from '@/features/customer/domain/myBookings';
+import { formatNaira } from '@/shared/lib/formatNaira';
+import { lagosClock12, lagosToday, shortDate } from '@/shared/lib/lagosDay';
 
 // The refund policies the server enforces, in words. The codes and the wording follow the web's
 // lib/bookings/refund-policy.js: change both together. The amounts are always the server's.
@@ -40,4 +42,48 @@ export function refundPolicyText(
   const start = kind === 'event' ? 'the event starts' : 'check-in';
   const after = AFTER.get(code) ?? 'After that, 50% back.';
   return `Full refund if you cancel at least ${until} before ${start}. ${after}${deposit}`;
+}
+
+/** What a cancel would give back now, as the server's quote says it. */
+type Quote = {
+  paid: number;
+  refund: number;
+  policy: string | null;
+  /** The last moment for a full refund; null when there is none, undefined when not sent. */
+  fullRefundUntil?: string | null | undefined;
+};
+export type RefundNote = { title: string; after: string | null };
+
+const AFTER_SHORT: ReadonlyMap<string, string> = new Map([
+  ['flexible', 'After that, 50% back'],
+  ['moderate', 'After that, 50% back'],
+  ['strict', 'After that, 50% back, and nothing in the last 48 hours'],
+  ['first_night_24h', 'After that, one night is charged'],
+  ['first_night_48h', 'After that, one night is charged'],
+]);
+
+/**
+ * "If your plans change" on a booking: the server's own deadline as a day and a time, or what comes
+ * back now once it has gone. Null when nothing was paid, or nothing can be said for certain.
+ */
+export function refundNote(q: Quote, kind: BookingKind, nowMs: number): RefundNote | null {
+  if (q.paid <= 0) return null;
+  if (q.refund < q.paid)
+    return {
+      title:
+        q.refund > 0
+          ? `You’d get ${formatNaira(q.refund)} back if you cancel now`
+          : 'No refund if you cancel',
+      after: null,
+    };
+  const after = AFTER_SHORT.get(q.policy ?? '') ?? null;
+  const until = Date.parse(q.fullRefundUntil ?? '');
+  if (Number.isFinite(until) && until >= nowMs)
+    return {
+      title: `Full refund until ${shortDate(lagosToday(until))}, ${lagosClock12(q.fullRefundUntil ?? '')}`,
+      after,
+    };
+  // Its first sentence is the deadline in words ("Full refund if you cancel before check-in").
+  const words = refundPolicyText(q.policy, kind)?.split('. ')[0]?.replace(/\.$/, '') ?? null;
+  return words === null ? null : { title: words, after };
 }

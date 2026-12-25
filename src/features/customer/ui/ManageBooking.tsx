@@ -10,6 +10,8 @@ import {
 import { Pressable, View } from 'react-native';
 
 import type { BookingAction } from '@/features/customer/domain/bookingActions';
+import type { RefundNote } from '@/features/customer/domain/refundPolicy';
+import { FactRow } from '@/features/customer/ui/FactRow';
 import { borderWidth, color, space, type ColorRole } from '@/shared/theme';
 import { Icon, SectionHeader, Text, useDensity } from '@/shared/ui';
 
@@ -22,6 +24,8 @@ type Props = {
   onOpen: (action: BookingAction) => void;
   /** Why changes are gone (tickets sent to friends): a static line where they were. */
   lockNote?: string | null;
+  /** What a cancel gives back, as far as the server has said (never guessed). */
+  refundNote?: RefundNote | null;
 };
 
 const ROW: Record<BookingAction, { label: string; icon: LucideIcon; tone: ColorRole }> = {
@@ -43,33 +47,41 @@ export function ManageBooking({
   reviewed,
   onOpen,
   lockNote = null,
+  refundNote = null,
 }: Props) {
   const d = useDensity();
   if (actions.length === 0 && lockNote === null) return null;
+  const plans = lockNote !== null || actions.some((a) => a !== 'review');
   const line = {
     minHeight: d.rowMin,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: space.s5,
     paddingVertical: space.s3,
-    borderBottomWidth: borderWidth.hairline,
-    borderBottomColor: color.border,
   };
+  // A line between rows, none after the last.
+  const rule = (i: number) =>
+    i < actions.length - 1
+      ? { borderBottomWidth: borderWidth.hairline, borderBottomColor: color.border }
+      : null;
   return (
     <View testID="manage-booking">
-      <SectionHeader label="Manage booking" />
+      <SectionHeader label={plans ? 'If your plans change' : 'Your review'} />
+      {refundNote !== null && actions.includes('cancel') ? (
+        <FactRow icon={Undo2} title={refundNote.title} sub={refundNote.after} ruled />
+      ) : null}
       {lockNote === null ? null : (
         <Text variant="body" tone="textSecondary" testID="manage-locked">
           {lockNote}
         </Text>
       )}
-      {actions.map((a) => {
+      {actions.map((a, i) => {
         const done =
           (a === 'refund' && refundRequested) || (a === 'review' && reviewed) ? DONE[a] : null;
         if (done !== null && done !== undefined)
           return (
-            <View key={a} accessible accessibilityLabel={done} style={line}>
-              <Icon as={CircleCheck} size="sm" tone="successFg" />
+            <View key={a} accessible accessibilityLabel={done} style={[line, rule(i)]}>
+              <Icon as={CircleCheck} size="md" tone="successFg" />
               <Text variant="body" tone="textSecondary" style={{ flex: 1 }}>
                 {done}
               </Text>
@@ -84,9 +96,13 @@ export function ManageBooking({
             onPress={() => {
               onOpen(a);
             }}
-            style={({ pressed }) => [line, { backgroundColor: pressed ? color.wash : undefined }]}
+            style={({ pressed }) => [
+              line,
+              rule(i),
+              { backgroundColor: pressed ? color.wash : undefined },
+            ]}
           >
-            <Icon as={r.icon} size="sm" tone={r.tone} />
+            <Icon as={r.icon} size="md" tone={r.tone} />
             <Text variant="bodyStrong" tone={r.tone} style={{ flex: 1 }}>
               {r.label}
             </Text>

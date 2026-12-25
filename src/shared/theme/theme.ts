@@ -67,6 +67,11 @@ export const color = {
     colors: COVER_FADE,
     locations: [0, 0.52, 0.57, 0.6, 0.63, 0.69, 0.76, 0.83, 0.89, 0.94, 0.97] as const,
   },
+  /** A booking's photo (2026-12-26): only the white foot, no tint, as no words sit on the photo. */
+  photoFoot: {
+    colors: COVER_FADE.slice(3) as unknown as readonly [string, string, ...string[]],
+    locations: [0.5, 0.6, 0.7, 0.79, 0.87, 0.92, 0.96, 1] as const,
+  },
   coverPill: palette.coverPill,
   status: {
     neutral: { bg: palette.wash, fg: palette.neutral, solid: palette.neutral },

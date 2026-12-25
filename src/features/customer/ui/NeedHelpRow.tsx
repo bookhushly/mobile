@@ -1,21 +1,25 @@
-import { ChevronRight, MessageCircle } from 'lucide-react-native';
+import { MessageCircle } from 'lucide-react-native';
+import { View } from 'react-native';
 
+import { FactRow } from '@/features/customer/ui/FactRow';
 import { CHAT_WITH_NORA, NEED_HELP } from '@/features/customer/ui/noraWords';
-import { Icon, ListRow } from '@/shared/ui';
+import { SectionHeader } from '@/shared/ui';
 
 type Props = { onPress: () => void; testID?: string };
 
-// A quiet row at the end of a booking's details: opens the Nora chat. Nothing is pre-filled and
-// the booking reference isn't sent (the assistant can't see bookings).
+// The last section of a booking: opens the Nora chat. Nothing is pre-filled and the booking
+// reference isn't sent (the assistant can't see bookings, so the row never says it can).
 export function NeedHelpRow({ onPress, testID = 'booking-need-help' }: Props) {
   return (
-    <ListRow
-      title={NEED_HELP}
-      subtitle={CHAT_WITH_NORA}
-      leading={<Icon as={MessageCircle} size="md" />}
-      onPress={onPress}
-      trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
-      testID={testID}
-    />
+    <View>
+      <SectionHeader label={NEED_HELP} />
+      <FactRow
+        icon={MessageCircle}
+        title={CHAT_WITH_NORA}
+        sub="Quick answers, or a person who can help"
+        onPress={onPress}
+        testID={testID}
+      />
+    </View>
   );
 }

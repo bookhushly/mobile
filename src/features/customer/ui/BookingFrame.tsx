@@ -1,30 +1,22 @@
-import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RefreshControl, View } from 'react-native';
 
 import { holdEndsAt } from '@/features/customer/domain/checkout/paymentFlow';
+import { statusLine } from '@/features/customer/domain/bookingMoment';
 import { kindWord, type BookingKind, type MyBooking } from '@/features/customer/domain/myBookings';
 import { useServerNow } from '@/features/customer/hooks/useServerNow';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
 import { HIDDEN_LINE } from '@/features/customer/ui/BookingRow';
-import { chipTone } from '@/features/customer/ui/chipTone';
+import { BookingCover, COVER_OVERLAP } from '@/features/customer/ui/BookingCover';
+import { BookingStatus } from '@/features/customer/ui/BookingStatus';
 import { openWeb, WEB_DASHBOARD } from '@/features/customer/ui/links';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
-import { color, layout, space } from '@/shared/theme';
-import {
-  Banner,
-  Header,
-  IconButton,
-  refreshColors,
-  Screen,
-  StatusPill,
-  Text,
-  useWide,
-} from '@/shared/ui';
-
-const PHOTO_RATIO = 2;
+import { clock } from '@/shared/api/instance';
+import { lagosToday } from '@/shared/lib/lagosDay';
+import { space } from '@/shared/theme';
+import { Banner, Header, IconButton, refreshColors, Screen, Text } from '@/shared/ui';
 
 /** P21: where the pending banner's actions go (supplied by the route). */
 export type PayHandlers = {
@@ -45,6 +37,10 @@ type Props = {
   saved?: boolean;
   onBack: () => void;
   onRefresh?: () => Promise<unknown>;
+  /** Under the name: the address or venue. */
+  address?: string | null;
+  /** The money went back (said beside "Cancelled"). */
+  refunded?: boolean;
   /** Banners under the title (saved data, tickets being issued). */
   notice?: ReactNode;
   /** The primary action, pinned in the thumb zone. */
@@ -54,8 +50,9 @@ type Props = {
   children?: ReactNode;
 };
 
-// C12 shell shared by every kind: back, title (or the kind word, C4), status, the pending-payment
-// banner (C5), the body rows, and the Manage booking section (spec E9).
+// C12 shell shared by every kind (owner, 2026-12-26, Booking details A): the photo with Back and the
+// status on it, the name (or the kind word, C4) and address, the pending-payment banner (C5), then
+// the page's own card and sections.
 export function BookingFrame({
   booking: b,
   userId = '',
@@ -63,13 +60,18 @@ export function BookingFrame({
   saved = false,
   onBack,
   onRefresh,
+  address = null,
+  refunded = false,
   notice,
   footer,
   manage,
   children,
 }: Props) {
   const [refreshing, setRefreshing] = useState(false);
-  const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
+  const today = lagosToday(clock.serverNow());
+  const image = b?.imageUrl ?? null;
+  const place = b?.title === null ? HIDDEN_LINE : address;
+  const back = <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />;
   const refresh =
     onRefresh === undefined
       ? undefined
@@ -88,40 +90,32 @@ export function BookingFrame({
         )
       }
       header={
-        <Header
-          title=""
-          left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />}
-        />
+        // Over the photo the button floats; without one it keeps the usual bar.
+        image === null ? (
+          <Header title="" left={back} />
+        ) : (
+          <View style={{ flexDirection: 'row' }}>{back}</View>
+        )
       }
       footer={footer}
+      overlayHeader={image !== null}
     >
-      {b !== undefined && b.imageUrl !== null ? (
-        // Expedia's trip pages lead with the place: the listing's photo, edge to edge.
-        <Image
-          testID="booking-photo"
-          source={{ uri: b.imageUrl }}
-          style={{
-            alignSelf: 'stretch',
-            marginHorizontal: -gutter,
-            aspectRatio: PHOTO_RATIO,
-            backgroundColor: color.wash,
-          }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          accessible={false}
-        />
-      ) : null}
+      {image === null ? null : <BookingCover image={image} />}
       {b !== undefined ? (
-        <View style={{ gap: space.s3 }}>
-          <Text variant="display" accessibilityRole="header">
-            {b.title ?? kindWord(b.kind)}
-          </Text>
-          {b.title === null ? (
-            <Text variant="body" tone="textSecondary">
-              {HIDDEN_LINE}
+        <View
+          style={{ gap: space.s5, marginTop: image === null ? 0 : -(COVER_OVERLAP + space.s5) }}
+        >
+          <BookingStatus status={statusLine(b, today, refunded)} />
+          <View>
+            <Text variant="titleLg" accessibilityRole="header">
+              {b.title ?? kindWord(b.kind)}
             </Text>
-          ) : null}
-          <StatusPill tone={chipTone(b.tone)} label={b.status} />
+            {place === null ? null : (
+              <Text variant="bodySm" tone="textSecondary">
+                {place}
+              </Text>
+            )}
+          </View>
         </View>
       ) : null}
       {b?.pending === true ? (

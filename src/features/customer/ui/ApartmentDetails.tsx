@@ -1,18 +1,13 @@
 import type { ReactNode } from 'react';
 
-import {
-  dayAt,
-  guestsCount,
-  joinAddress,
-  nightsLabel,
-  paymentLine,
-} from '@/features/customer/domain/detailText';
+import { joinAddress, stayDates } from '@/features/customer/domain/detailText';
 import { fromApartment } from '@/features/customer/domain/myBookings';
 import type { ApartmentBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
-import { DetailRows } from '@/features/customer/ui/DetailRows';
-import { openMaps } from '@/features/customer/ui/links';
-import { daysBetween, stayRange, type IsoDate } from '@/shared/lib/lagosDay';
+import { PaidSection, WhoSection } from '@/features/customer/ui/BookingSections';
+import { MomentCard } from '@/features/customer/ui/MomentCard';
+import { useMomentCard } from '@/features/customer/ui/useMomentCard';
+import type { IsoDate } from '@/shared/lib/lagosDay';
 
 type Props = {
   /** The signed-in customer (the pending-payment banner, P21). */
@@ -25,15 +20,37 @@ type Props = {
   onRefresh: () => Promise<unknown>;
   /** The Manage booking section (spec E9). */
   manage?: ReactNode;
+  onHelp: () => void;
+  /** "Write a review" on the card. */
+  onReview: () => void;
 };
 
-// C12 apartment: area, address (→ Maps), dates and nights, check-in/out times, guests, payment.
-export function ApartmentDetails({ row, userId, pay, today, onBack, onRefresh, manage }: Props) {
+// C12 apartment: the card (dates with the apartment's times, Directions), who, payment.
+export function ApartmentDetails({
+  row,
+  userId,
+  pay,
+  today,
+  onBack,
+  onRefresh,
+  manage,
+  onHelp,
+  onReview,
+}: Props) {
   const b = fromApartment(row, today);
   const a = row.apartment;
   const address = joinAddress([a?.address, a?.area, a?.city]);
-  const nights = row.number_of_nights ?? daysBetween(row.check_in_date, row.check_out_date);
-  const dates = stayRange(row.check_in_date, row.check_out_date);
+  const card = useMomentCard({
+    userId,
+    booking: b,
+    target: { kind: 'apartment', row },
+    today,
+    checkOutTime: a?.check_out_time ?? null,
+    directions: address,
+    pay,
+    onHelp,
+    onReview,
+  });
   return (
     <BookingFrame
       booking={b}
@@ -42,36 +59,16 @@ export function ApartmentDetails({ row, userId, pay, today, onBack, onRefresh, m
       onBack={onBack}
       onRefresh={onRefresh}
       manage={manage}
+      address={address}
+      refunded={row.payment_status === 'refunded' || row.payment_status === 'partially_refunded'}
     >
-      <DetailRows
-        rows={[
-          { label: 'Area', value: b.place ?? '' },
-          address === null
-            ? null
-            : {
-                label: 'Address',
-                value: address,
-                onPress: () => {
-                  openMaps(address);
-                },
-              },
-          { label: 'Dates', value: nights > 0 ? `${dates} · ${nightsLabel(nights)}` : dates },
-          {
-            label: 'Check-in',
-            value: dayAt(row.check_in_date, a?.check_in_time ?? null, 'from'),
-            beside: {
-              label: 'Check-out',
-              value: dayAt(row.check_out_date, a?.check_out_time ?? null, 'by'),
-            },
-          },
-          { label: 'Guests', value: guestsCount(row.number_of_guests) ?? '' },
-          {
-            label: 'Payment',
-            value: paymentLine('apartment', row),
-            amount: row.total_amount,
-          },
-        ]}
+      <MomentCard
+        moment={card.moment}
+        when={stayDates(b, a?.check_in_time ?? null, a?.check_out_time ?? null)}
+        actions={card.actions}
       />
+      <WhoSection userId={userId} profile={card.profile} total={row.number_of_guests} />
+      <PaidSection kind="apartment" row={row} />
     </BookingFrame>
   );
 }

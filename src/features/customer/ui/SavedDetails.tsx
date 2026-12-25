@@ -1,10 +1,12 @@
 import { QrCode, Ticket } from 'lucide-react-native';
 
-import { dayAt, eventWhen } from '@/features/customer/domain/detailText';
+import { bookingMoment, firstNameOf } from '@/features/customer/domain/bookingMoment';
+import { eventDates, stayDates } from '@/features/customer/domain/detailText';
+import { useProfile } from '@/features/customer/hooks/useProfile';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
 import { BookingFrame } from '@/features/customer/ui/BookingFrame';
-import { DetailRows } from '@/features/customer/ui/DetailRows';
-import { openMaps } from '@/features/customer/ui/links';
+import { cardActions } from '@/features/customer/ui/cardActions';
+import { MomentCard } from '@/features/customer/ui/MomentCard';
 import { savedAtLabel } from '@/features/customer/ui/savedAt';
 import { TicketList } from '@/features/customer/ui/TicketList';
 import { clock } from '@/shared/api/instance';
@@ -33,6 +35,8 @@ export function SavedDetails({
   onShowCheckInCode,
 }: Props) {
   const place = e.place;
+  const today = lagosToday(clock.serverNow());
+  const { profile } = useProfile(userId);
   const tickets = e.tickets ?? [];
   const code = e.checkInCode ?? null;
   const saved =
@@ -65,33 +69,19 @@ export function SavedDetails({
       booking={e}
       userId={userId}
       saved
+      address={place}
       onBack={onBack}
       onRefresh={onRefresh}
       notice={<Banner tone="neutral" message={saved} />}
       footer={footer}
     >
-      <DetailRows
-        rows={[
-          ...(e.kind === 'event'
-            ? [{ label: 'Date', value: eventWhen(e.start, e.end, e.time) }]
-            : [
-                { label: 'Check-in', value: dayAt(e.start, e.time, 'from') },
-                { label: 'Check-out', value: dayAt(e.end, null) },
-              ]),
-          place === null
-            ? null
-            : {
-                label: e.kind === 'event' ? 'Venue' : 'Area',
-                value: place,
-                onPress: () => {
-                  openMaps(place);
-                },
-              },
-        ]}
+      <MomentCard
+        moment={bookingMoment(e, { today, firstName: firstNameOf(profile?.name) })}
+        when={e.kind === 'event' ? eventDates(e) : stayDates(e, e.time, null)}
+        // Only what works offline: Maps opens on its own.
+        actions={cardActions('before', e.kind, { directions: place })}
       />
-      {e.kind === 'event' ? (
-        <TicketList tickets={tickets} today={lagosToday(clock.serverNow())} />
-      ) : null}
+      {e.kind === 'event' ? <TicketList tickets={tickets} today={today} /> : null}
     </BookingFrame>
   );
 }
