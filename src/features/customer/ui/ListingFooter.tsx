@@ -26,6 +26,9 @@ type Props = {
 
 export const WEB_NOTE = 'You may need to sign in on the website.';
 
+// "12:00 pm" never splits when the line wraps.
+const keepTimeTogether = (when: string) => when.replace(/ (?=[ap]m$)/, '\u00a0');
+
 // Spec §3, D11, final UX review U1: one row, the price summary on the left and the action on the
 // right (the button takes the row only when there is no summary). A hand-off label never promises
 // booking in the app (P2: in-app checkout drops the link icon). No urgency copy.
@@ -71,14 +74,16 @@ export function ListingFooter({
             testID="footer-summary"
           >
             {hasWhen && !stacked ? (
-              <Text variant="bodySm" tone="textSecondary" numberOfLines={1}>
-                {when}
+              // No line limit: a multi-day date beside the button lost its time ("9:00…",
+              // 2026-12-25), and a small phone or large text needs three lines or more.
+              <Text variant="bodySm" tone="textSecondary">
+                {keepTimeTogether(when)}
               </Text>
             ) : null}
             <PriceTag price={price} lead={!stacked} testID="footer-price" />
             {hasWhen && stacked ? (
-              <Text variant="bodySm" tone="textSecondary" numberOfLines={1}>
-                {price !== null ? `· ${when}` : when}
+              <Text variant="bodySm" tone="textSecondary">
+                {keepTimeTogether(price !== null ? `· ${when}` : when)}
               </Text>
             ) : null}
           </View>
