@@ -25,7 +25,7 @@ type Props = {
  * The page header (owner, 2026-12-24, heading roles option 1 with layout E). An inner page, one
  * with a Back or Close button, carries its title on that button's line, `headline` 20/600: centred
  * when it fits, beside the button when it is long, so the content starts 60 pt higher than with a
- * title under the button. A top-level page (no left button) leads with a `display` 36/600 page title, which
+ * title under the button. A top-level page (no left button) leads with a `display` 29/600 page title, which
  * scrolls away and leaves a small copy in the bar. Staff pages always use the inline shape.
  */
 export function Header({ title, subtitle, left, right, part, compactTitle = false }: Props) {

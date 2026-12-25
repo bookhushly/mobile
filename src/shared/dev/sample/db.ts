@@ -26,6 +26,8 @@ const hotelOfRoomType = (roomTypeId: unknown) =>
 // In memory, per app run: writes (saves, bookings, read marks) last until the app reloads.
 export const tables: Record<string, Row[]> = {
   listings: [...EVENTS, ...PAST_EVENTS].map((e) => ({
+    // The real table always returns this column; the ticket form can't load without it.
+    custom_questions: null,
     ...e,
     category: 'events',
     visibility: 'public',
