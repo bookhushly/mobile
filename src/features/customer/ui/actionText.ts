@@ -15,7 +15,7 @@ const SIGNED_OUT = 'Your session has ended. Sign in again to continue.';
 
 export const MONEY_LINE: Record<MoneyLine, string> = {
   nothingCharged: 'You haven’t paid, so nothing is charged.',
-  hotelFullRefund: 'A full refund will be sent to your payment method.',
+  hotelFullRefund: 'You’ll get a full refund.',
   refundIfReversible: 'We’ll refund you if the payment can be reversed.',
 };
 
@@ -49,8 +49,14 @@ export function cancelRefundLine(
   if (r.refunded) {
     // What was sent, which can be more than was shown (an event moved to another day meanwhile).
     const sent = r.refundAmount ?? quote?.refund ?? 0;
-    const amount = sent > 0 ? ` of ${formatNaira(sent)}` : '';
-    return `Your refund${amount} has been started. It goes back to your payment method.`;
+    // Crypto can't go back to the payer, so the server credits their wallet, already done by now.
+    if (r.refundTo === 'wallet') {
+      return `${sent > 0 ? formatNaira(sent) : 'Your refund'} has been added to your Bookhushly wallet.`;
+    }
+    const started = `Your refund${sent > 0 ? ` of ${formatNaira(sent)}` : ''} has been started.`;
+    return r.refundTo === 'paymentMethod'
+      ? `${started} It goes back to your payment method.`
+      : started;
   }
   if (quote === null ? !paid : quote.paid <= 0) return null;
   return quote !== null && quote.refund <= 0

@@ -1,5 +1,6 @@
 import {
   cancelNotice,
+  cancelRefundLine,
   cancelShareNotice,
   refundNotice,
   shareNotice,
@@ -60,4 +61,32 @@ it('a send while the sharing switch is off says so, not "isn’t on your account
   expect(shareNotice({ kind: 'refused', reason: 'notFound' }).message).toBe(
     'This ticket isn’t on your account.',
   );
+});
+
+describe('cancelRefundLine: says where the money went, and only when the server said', () => {
+  const quote = { paid: 52500, refund: 52500, policy: null };
+  it.each([
+    [
+      'paymentMethod',
+      'Your refund of ₦52,500 has been started. It goes back to your payment method.',
+    ],
+    ['wallet', '₦52,500 has been added to your Bookhushly wallet.'],
+    [null, 'Your refund of ₦52,500 has been started.'],
+  ] as const)('%s', (refundTo, line) => {
+    expect(cancelRefundLine({ refunded: true, refundTo, refundAmount: 52500 }, true, quote)).toBe(
+      line,
+    );
+  });
+
+  it('a wallet refund with no amount still reads as a sentence', () => {
+    expect(cancelRefundLine({ refunded: true, refundTo: 'wallet', refundAmount: null }, true)).toBe(
+      'Your refund has been added to your Bookhushly wallet.',
+    );
+  });
+
+  it('a refund that failed never names a place', () => {
+    expect(
+      cancelRefundLine({ refunded: false, refundTo: null, refundAmount: 0 }, true, quote),
+    ).toBe('No refund was sent automatically. Contact us on bookhushly.com if you were charged.');
+  });
 });

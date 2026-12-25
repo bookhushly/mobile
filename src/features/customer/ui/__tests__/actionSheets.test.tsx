@@ -36,7 +36,7 @@ describe('CancelSheet', () => {
     await screen.rerender(cancelSheet({ kind: 'sending' }, true));
     const done: ActionState<CancelDone> = {
       kind: 'done',
-      value: { refunded: false, refundMessage: null, refundAmount: null },
+      value: { refunded: false, refundTo: null, refundAmount: null },
     };
     await screen.rerender(cancelSheet(done, true));
     // The details refetch: payment_status is now 'refunded', so the live prop says unpaid.
