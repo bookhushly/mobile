@@ -608,7 +608,7 @@ describe('event', () => {
       'started',
       // K4: the start (event_time) passed an hour ago, today.
       { event_date: '2026-10-13T00:00:00', event_time: '2026-10-13T10:00:00+00:00' },
-      'This event has started',
+      'Event started',
       'This event has started.',
     ],
     ['not on sale', { active: false }, 'Not on sale', 'Tickets aren’t on sale right now.'],
