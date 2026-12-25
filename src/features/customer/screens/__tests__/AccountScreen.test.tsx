@@ -128,18 +128,18 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('shows the header, each detail, help links and the version', async () => {
+it('shows who it is, how to reach them, and which account signs out', async () => {
   withProfile(full);
   await open({ modeSwitcher: <Text>Mode switcher here</Text> });
   expect(screen.getByText('AL', { includeHiddenElements: true })).toBeTruthy();
   // The page title sits on the cover; the name sits under it.
   expect(screen.getByRole('header', { name: 'Account' })).toBeTruthy();
   expect(screen.getAllByText('Ada Lovelace').length).toBeGreaterThan(0);
-  expect(screen.getByText('Lagos · ada@example.com')).toBeTruthy();
+  expect(screen.getByText('0803 123 4567 · Lagos')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Sign out, ada@example.com' })).toBeTruthy();
   expect(screen.getByText('Mode switcher here')).toBeTruthy();
-  expect(screen.getByText('0803 123 4567')).toBeTruthy();
-  expect(screen.getByText('Lagos')).toBeTruthy();
-  expect(screen.getByText('12 Marina Road')).toBeTruthy();
+  // The rest is in Edit profile, not listed again here.
+  expect(screen.queryByText('12 Marina Road')).toBeNull();
   expect(screen.getByText('Version 1.2.3')).toBeTruthy();
 
   expect(openBrowserAsync).not.toHaveBeenCalled();
@@ -166,12 +166,16 @@ it('says so when the details could not load', async () => {
   withProfile(null, { error: true, refetch });
   await open();
   expect(screen.getByText('Couldn’t load your details')).toBeTruthy();
+  // Not read is not missing: nothing is asked for.
+  expect(screen.queryByText('Add your phone number')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
 });
 
 it('sign out calls back; deleting lives one level down, under Privacy and data', async () => {
   withProfile(full);
   const h = await open();
-  await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+  await fireEvent.press(screen.getByTestId('account-sign-out'));
   expect(h.onSignOut).toHaveBeenCalled();
   expect(screen.queryByText('Delete account')).toBeNull();
   await fireEvent.press(screen.getByTestId('account-privacy'));
@@ -194,19 +198,16 @@ it('the picture opens a sheet of people; the pick is shown and kept', async () =
 it('Help: Chat with Nora opens the chat', async () => {
   withProfile(full);
   const h = await open();
-  expect(screen.getByRole('header', { name: 'Help' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Help and legal' })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('account-chat-with-nora'));
   expect(h.onChatWithNora).toHaveBeenCalledTimes(1);
 });
 
-it('shows the details without editing them; Edit profile opens the one form', async () => {
+it('a missing phone is asked for once; Edit opens the one form', async () => {
   withProfile(empty);
   const h = await open();
-  // No Edit or Add per row: the rows only show.
-  expect(screen.queryByText('Edit')).toBeNull();
-  expect(screen.queryByText('Add')).toBeNull();
-  expect(screen.getAllByText('Not provided')).toHaveLength(3);
-  expect(screen.queryByRole('button', { name: /^Phone/ })).toBeNull();
+  expect(screen.getByText('Add your phone number')).toBeTruthy();
+  expect(screen.queryByText('Not provided')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Edit profile' }));
   expect(h.onEditProfile).toHaveBeenCalledTimes(1);
 });
@@ -261,4 +262,13 @@ it('Saved: a photo opens the listing, the heart unsaves, See all opens the tab',
   expect(toggle).toHaveBeenCalledWith(savedItem);
   await fireEvent.press(screen.getByRole('button', { name: /^See all \d+, Saved$/ }));
   expect(h.onSeeSaved).toHaveBeenCalledTimes(1);
+});
+
+it('phone and state stack when they don’t fit on one line', async () => {
+  withProfile(full);
+  await open();
+  await fireEvent(screen.getByText('0803 123 4567 · Lagos'), 'textLayout', {
+    nativeEvent: { lines: [{}, {}] },
+  });
+  expect(screen.getByText('0803 123 4567\nLagos')).toBeTruthy();
 });
