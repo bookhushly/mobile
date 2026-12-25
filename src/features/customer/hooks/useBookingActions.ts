@@ -105,7 +105,10 @@ export function useCancelBooking(
       // Only a lost answer stays unsettled; any server answer (or a 429 / 401, which never ran
       // the cancel) settles it.
       if (o.kind !== 'uncertain') unsettled.clear(userId, kind, id);
-      if (o.kind === 'done') refreshBooking(qc, userId, kind, id);
+      // `refundChanged`: this copy of the booking may be old (a payment that landed since).
+      if (o.kind === 'done' || (o.kind === 'refused' && o.reason === 'refundChanged')) {
+        refreshBooking(qc, userId, kind, id);
+      }
       return o;
     },
     [qc, userId, kind, id],

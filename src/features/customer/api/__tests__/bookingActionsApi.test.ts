@@ -28,19 +28,19 @@ describe('cancelBooking', () => {
     });
     expect(await cancelBooking(ev.client, 'event', 'b1')).toEqual({
       ok: true,
-      value: { refunded: true, refundMessage: null },
+      value: { refunded: true, refundMessage: null, refundAmount: null },
     });
     const ho = fakeRequester({
       body: { success: true, refund_initiated: true, refund_message: 'Refund has been queued' },
     });
     expect(await cancelBooking(ho.client, 'hotel', 'b1')).toEqual({
       ok: true,
-      value: { refunded: true, refundMessage: 'Refund has been queued' },
+      value: { refunded: true, refundMessage: 'Refund has been queued', refundAmount: null },
     });
     const none = fakeRequester({ body: { success: true, refund_initiated: false } });
     expect(await cancelBooking(none.client, 'hotel', 'b1')).toEqual({
       ok: true,
-      value: { refunded: false, refundMessage: null },
+      value: { refunded: false, refundMessage: null, refundAmount: null },
     });
   });
 });

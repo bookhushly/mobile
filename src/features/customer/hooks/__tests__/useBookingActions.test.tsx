@@ -96,7 +96,7 @@ const opts = () => ({ wrapper: wrapper(qc) });
 
 describe('useCancelBooking', () => {
   it('done: shows the server’s refund answer and refreshes the booking and the list', async () => {
-    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null, refundAmount: null }));
     const spy = jest.spyOn(qc, 'invalidateQueries');
     const { result, unmount } = await renderHook(
       () => useCancelBooking(USER, 'hotel', 'h1'),
@@ -108,7 +108,7 @@ describe('useCancelBooking', () => {
     expect(cancelMock).toHaveBeenCalledWith({}, 'hotel', 'h1', null);
     expect(result.current.state).toEqual({
       kind: 'done',
-      value: { refunded: true, refundMessage: null },
+      value: { refunded: true, refundMessage: null, refundAmount: null },
     });
     expect(spy).toHaveBeenCalledWith({ queryKey: customerKeys.bookings(USER) });
     expect(spy).toHaveBeenCalledWith({ queryKey: customerKeys.booking(USER, 'hotel', 'h1') });
@@ -212,7 +212,7 @@ describe('useCancelBooking', () => {
     expect(second).toBeNull();
     expect(result.current.state).toEqual({ kind: 'sending' });
     await act(async () => {
-      answer.resolve(ok({ refunded: false, refundMessage: null }));
+      answer.resolve(ok({ refunded: false, refundMessage: null, refundAmount: null }));
       await first;
     });
     expect(cancelMock).toHaveBeenCalledTimes(1);
@@ -354,7 +354,7 @@ describe('the latch settles once the answer can no longer land (final review I2,
   it('cancel: a 5xx answer and the booking unchanged → not cancelled, and a new POST is allowed', async () => {
     cancelMock
       .mockResolvedValueOnce(err({ kind: 'unavailable', status: 500, code: 'cancel_failed' }))
-      .mockResolvedValueOnce(ok({ refunded: false, refundMessage: null }));
+      .mockResolvedValueOnce(ok({ refunded: false, refundMessage: null, refundAmount: null }));
     db.hotel.mockResolvedValue(ok(ho({ booking_status: 'confirmed' })));
     const { result, unmount } = await renderHook(
       () => useCancelBooking(USER, 'hotel', 'h1'),
@@ -371,7 +371,7 @@ describe('the latch settles once the answer can no longer land (final review I2,
     expect(cancelMock).toHaveBeenCalledTimes(2);
     expect(result.current.state).toEqual({
       kind: 'done',
-      value: { refunded: false, refundMessage: null },
+      value: { refunded: false, refundMessage: null, refundAmount: null },
     });
     await unmount();
   });

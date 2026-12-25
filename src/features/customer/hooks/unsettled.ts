@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 import type { BookingKind } from '@/features/customer/domain/myBookings';
 import { registerAlwaysWipe } from '@/shared/lib/signOutGuard';
 
@@ -34,6 +36,16 @@ export function mayStillLand(u: Unsettled, nowMs: number): boolean {
 }
 
 const pending = new Map<string, Unsettled>();
+const listeners = new Set<() => void>();
+function changed(): void {
+  for (const l of listeners) l();
+}
+function subscribe(l: () => void): () => void {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
 const keyOf = (userId: string, kind: BookingKind, id: string) => `${userId}|${kind}|${id}`;
 
 export const unsettled = {
@@ -43,14 +55,25 @@ export const unsettled = {
   /** Set before the POST goes out, so an unmount mid-flight still leaves the latch. */
   set(userId: string, kind: BookingKind, id: string, u: Unsettled): void {
     pending.set(keyOf(userId, kind, id), u);
+    changed();
   },
   clear(userId: string, kind: BookingKind, id: string): void {
     pending.delete(keyOf(userId, kind, id));
+    changed();
   },
   clearAll(): void {
     pending.clear();
+    changed();
   },
 };
+
+/**
+ * The latch as a screen shows it. Never call `unsettled.get` while rendering: React Compiler caches
+ * the first answer, and the screen would keep it after the latch is set or cleared.
+ */
+export function useUnsettled(userId: string, kind: BookingKind, id: string): Unsettled | null {
+  return useSyncExternalStore(subscribe, () => unsettled.get(userId, kind, id));
+}
 
 // Memory only, but it holds an email address: gone on every sign-out.
 registerAlwaysWipe(() => {

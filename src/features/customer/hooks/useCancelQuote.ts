@@ -8,15 +8,20 @@ import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import type { CancelQuote } from '@/features/customer/schemas/actions';
 import { api } from '@/shared/api/instance';
 
-type Refused = Extract<ActionResult<never>, { kind: 'refused' }>;
+type Answered = Extract<
+  ActionResult<never>,
+  { kind: 'refused' } | { kind: 'signedOut' } | { kind: 'rateLimited' }
+>;
 
 export type QuoteState =
-  /** Unpaid (nothing to work out), or a server that refunds everything and has no quote. */
+  /** Not asked: cancelled, or a lost answer is being checked. It says nothing about money. */
+  | { kind: 'off' }
+  /** The server answered that it has no quotes: the release that refunds every cancel in full. */
   | { kind: 'none' }
   | { kind: 'loading' }
   | { kind: 'ready'; quote: CancelQuote }
-  /** The booking can't be cancelled at all, said before the person tries. */
-  | Refused
+  /** The booking can't be cancelled at all, the session ended, or too many tries. */
+  | Answered
   /** Couldn't check: never shown as a refusal, and no cancel without the amount. */
   | { kind: 'failed' };
 
@@ -40,7 +45,9 @@ export function useCancelQuote(
   const refetch = () => {
     void q.refetch();
   };
-  if (!enabled) return { state: { kind: 'none' }, refetch };
+  if (!enabled) return { state: { kind: 'off' }, refetch };
+  // Offline the request waits, and an amount from an earlier opening may still be here: not current.
+  if (q.fetchStatus === 'paused') return { state: { kind: 'failed' }, refetch };
   if (q.isFetching) return { state: { kind: 'loading' }, refetch };
   const r = q.data;
   if (r === undefined) return { state: { kind: 'failed' }, refetch };
@@ -51,5 +58,11 @@ export function useCancelQuote(
     };
   }
   const o = cancelOutcome<never>(r);
-  return { state: o.kind === 'refused' ? o : { kind: 'failed' }, refetch };
+  return {
+    state:
+      o.kind === 'refused' || o.kind === 'signedOut' || o.kind === 'rateLimited'
+        ? o
+        : { kind: 'failed' },
+    refetch,
+  };
 }

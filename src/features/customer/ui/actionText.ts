@@ -19,8 +19,15 @@ export const MONEY_LINE: Record<MoneyLine, string> = {
   refundIfReversible: 'We’ll refund you if the payment can be reversed.',
 };
 
-/** The money line once the server has said what is due. */
-export function quoteLine(q: CancelQuote): string {
+/** A free ticket: no policy kept anything. */
+export const NOTHING_PAID = 'You didn’t pay for this booking, so there’s nothing to refund.';
+
+/** The money line once the server has said what is due; `money` is what this copy of it says. */
+export function quoteLine(q: CancelQuote, money: MoneyLine | null): string | null {
+  if (q.paid <= 0) {
+    if (money === null) return null;
+    return money === 'nothingCharged' ? MONEY_LINE.nothingCharged : NOTHING_PAID;
+  }
   if (q.refund <= 0) return 'You won’t get a refund.';
   return q.refund < q.paid
     ? `You’ll get back ${formatNaira(q.refund)} of the ${formatNaira(q.paid)} you paid.`
@@ -29,6 +36,8 @@ export function quoteLine(q: CancelQuote): string {
 
 export const QUOTE_FAILED =
   'We couldn’t work out your refund. Check your connection and try again.';
+export const QUOTE_FAILED_UNPAID =
+  'We couldn’t check your booking. Check your connection and try again.';
 
 /** The cancel result's refund line: only when the POST answered (a re-read knows nothing). */
 export function cancelRefundLine(
@@ -36,13 +45,16 @@ export function cancelRefundLine(
   paid: boolean,
   quote: CancelQuote | null = null,
 ): string | null {
-  if (r === null || !paid) return null;
-  if (quote !== null && quote.refund <= 0) {
-    return 'There’s no refund under this booking’s cancellation policy.';
+  if (r === null) return null;
+  if (r.refunded) {
+    // What was sent, which can be more than was shown (an event moved to another day meanwhile).
+    const sent = r.refundAmount ?? quote?.refund ?? 0;
+    const amount = sent > 0 ? ` of ${formatNaira(sent)}` : '';
+    return `Your refund${amount} has been started. It goes back to your payment method.`;
   }
-  const amount = quote === null ? '' : ` of ${formatNaira(quote.refund)}`;
-  return r.refunded
-    ? `Your refund${amount} has been started. It goes back to your payment method.`
+  if (quote === null ? !paid : quote.paid <= 0) return null;
+  return quote !== null && quote.refund <= 0
+    ? 'There’s no refund under this booking’s cancellation policy.'
     : 'No refund was sent automatically. Contact us on bookhushly.com if you were charged.';
 }
 

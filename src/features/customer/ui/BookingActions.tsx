@@ -6,7 +6,7 @@ import { sharesLock, type BookingAction } from '@/features/customer/domain/booki
 import type { ActionResult } from '@/features/customer/hooks/actionState';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
-import { unsettled } from '@/features/customer/hooks/unsettled';
+import { useUnsettled } from '@/features/customer/hooks/unsettled';
 import {
   useCancelBooking,
   usePostReview,
@@ -129,7 +129,7 @@ export function BookingActions({
     fallback.current = setTimeout(leave, LEAVE_FALLBACK_MS);
   }
 
-  const latch = unsettled.get(userId, kind, row.id);
+  const latch = useUnsettled(userId, kind, row.id);
   const unsettledCancel = latch?.action === 'cancel' ? latch : null;
   const unsettledTransfer = latch?.action === 'transfer' ? latch : null;
   // Ruling (a): while a lost cancel or transfer is unsettled, Cancel, Transfer and Refund all open
@@ -143,12 +143,16 @@ export function BookingActions({
     );
   };
   // Asked while the sheet is open and the booking still stands: a cancel that landed, or whose
-  // answer was lost, has nothing left to ask.
+  // answer was lost, has nothing left to ask. It stays on while a cancel is sent (which sets the
+  // latch), so the amount isn't asked for again. Unpaid bookings ask too: the payment may have
+  // landed since this copy was read.
   const quote = useCancelQuote(
     userId,
     kind,
     row.id,
-    open === 'cancel' && f.paid && unsettledCancel === null && cancel.state.kind !== 'done',
+    open === 'cancel' &&
+      (unsettledCancel === null || cancel.state.kind === 'sending') &&
+      cancel.state.kind !== 'done',
   );
   const profile = qc.getQueryData<ProfileRow | null>(customerKeys.profile(userId));
   const ownEmails = [email, profile?.email ?? ''].filter((e) => e !== '');
@@ -178,7 +182,10 @@ export function BookingActions({
         state={cancel.state}
         unsettled={unsettledCancel !== null}
         onCancel={() => {
-          const shown = quote.state.kind === 'ready' ? quote.state.quote.refund : null;
+          // Only an amount of paid money is agreed to: if a payment lands after "you haven't paid",
+          // the server must refuse and show it, not take 0 as a yes.
+          const q = quote.state.kind === 'ready' ? quote.state.quote : null;
+          const shown = q !== null && q.paid > 0 ? q.refund : null;
           void cancel.cancel(shown).then((o) => {
             if (o?.kind === 'refused' && o.reason === 'refundChanged') quote.refetch();
           });

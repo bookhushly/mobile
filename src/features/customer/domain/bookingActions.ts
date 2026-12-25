@@ -179,8 +179,12 @@ export function bookingActions(
   return [];
 }
 
-/** What cancelling does to the money: the server refunds only `completed` / `paid` bookings. */
-export function cancelMoneyLine(row: AnyRow, kind: BookingKind): MoneyLine {
+/**
+ * What cancelling does to the money: the server refunds only `completed` / `paid` bookings. Null once
+ * it has been refunded: "you haven't paid" would be false.
+ */
+export function cancelMoneyLine(row: AnyRow, kind: BookingKind): MoneyLine | null {
+  if (row.payment_status === 'refunded' || row.payment_status === 'partially_refunded') return null;
   const paid = row.payment_status === 'completed' || row.payment_status === 'paid';
   if (!paid) return 'nothingCharged';
   return kind === 'hotel' ? 'hotelFullRefund' : 'refundIfReversible';

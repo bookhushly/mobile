@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 import { isIsoDate } from '@/shared/lib/lagosDay';
 
-// Explicit columns only: no contact details or `users.*` (C2, R19). The one money column is the
-// booking's own `total_amount`, shown on its details screen; it is never saved to the wallet.
+// Explicit columns only: no contact details or `users.*` (C2, R19). The only money columns are
+// the booking's own `total_amount` and `refund_amount`, shown on its details screen; neither is ever
+// saved to the wallet.
 export const EVENT_BOOKING_COLUMNS =
   'id, status, payment_status, total_amount, refund_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket, is_online:category_data->>is_online ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
 export const HOTEL_BOOKING_COLUMNS =

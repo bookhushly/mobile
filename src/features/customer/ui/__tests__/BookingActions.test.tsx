@@ -1,4 +1,5 @@
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import {
   cancelBooking,
@@ -166,7 +167,9 @@ describe('Cancel sheet', () => {
   });
 
   it('done: the server’s refund answer in words', async () => {
-    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: 'raw provider text' }));
+    cancelMock.mockResolvedValue(
+      ok({ refunded: true, refundMessage: 'raw provider text', refundAmount: null }),
+    );
     const r = await showActions({ kind: 'hotel', row: ho(futureHotel) });
     await openCancel();
     await confirmCancel();
@@ -250,7 +253,7 @@ describe('Cancel sheet: the refund the server works out', () => {
 
   it('shows the exact amount and why, sends that amount, and says it again when done', async () => {
     quoteMock.mockResolvedValue(half);
-    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null, refundAmount: null }));
     const r = await showActions(hotel);
     await openCancel();
     expect(
@@ -273,7 +276,7 @@ describe('Cancel sheet: the refund the server works out', () => {
 
   it('nothing back: says so before and after, and never sends them to support', async () => {
     quoteMock.mockResolvedValue(ok({ paid: 300000, refund: 0, policy: 'non_refundable' }));
-    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null, refundAmount: null }));
     const r = await showActions(hotel);
     await openCancel();
     expect(await screen.findByText('You won’t get a refund.')).toBeTruthy();
@@ -332,14 +335,173 @@ describe('Cancel sheet: the refund the server works out', () => {
     await r.unmount();
   });
 
-  it('an unpaid booking asks for no amount', async () => {
+  it('the amount stays on screen while the cancel is sent, and is asked for once', async () => {
+    quoteMock.mockResolvedValue(half);
+    cancelMock.mockReturnValue(new Promise(() => undefined));
+    const r = await showActions(hotel);
+    await openCancel();
+    await screen.findByText(/₦150,000 of the ₦300,000/);
+    await confirmCancel();
+    expect(cancelMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
+    expect(screen.queryByText(/full refund will be sent/)).toBeNull();
+    expect(quoteMock).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it('a lost answer, closed and reopened: Check again, with no quote and no refund promised', async () => {
+    quoteMock.mockResolvedValue(half);
+    cancelMock.mockResolvedValue(timeout);
+    db.hotel.mockResolvedValue(ok(hotel.row));
+    const r = await showActions(hotel);
+    await openCancel();
+    await screen.findByText(/₦150,000 of the ₦300,000/);
+    await confirmCancel();
+    await screen.findByText(/couldn’t confirm whether/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await tapCancel();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    expect(within(screen.getByTestId('cancel-sheet')).queryByText(/refund/i)).toBeNull();
+    expect(quoteMock).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it('opened on a lost cancel that never landed: the amount is asked for before Cancel returns', async () => {
+    unsettled.set(USER, 'hotel', hotel.row.id, {
+      action: 'cancel',
+      sentAt: 0,
+      email: null,
+      answered: true,
+    });
+    quoteMock.mockResolvedValue(half);
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null, refundAmount: null }));
+    db.hotel.mockResolvedValue(ok(hotel.row));
+    const r = await showActions(hotel);
+    await tapCancel();
+    expect(quoteMock).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
+    expect(screen.getByText(/Couldn’t cancel your booking/)).toBeTruthy();
+    await confirmCancel();
+    expect(cancelMock).toHaveBeenCalledWith({}, 'hotel', hotel.row.id, 150000);
+    await r.unmount();
+  });
+
+  it('the refund changed but the new amount won’t load: says that, and Try again', async () => {
+    quoteMock.mockResolvedValueOnce(half).mockResolvedValue(timeout);
+    cancelMock.mockResolvedValue(err({ kind: 'conflict', code: 'refund_changed' }));
+    const r = await showActions(hotel);
+    await openCancel();
+    await screen.findByText(/₦150,000 of the ₦300,000/);
+    await confirmCancel();
+    expect(await screen.findByText(/We couldn’t work out your refund/)).toBeTruthy();
+    expect(screen.queryByText(/Check the amount/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(cancelButton()).toBeNull();
+    await r.unmount();
+  });
+
+  it('the refund changed and it can’t be cancelled any more: gives that reason', async () => {
+    quoteMock
+      .mockResolvedValueOnce(half)
+      .mockResolvedValue(err({ kind: 'conflict', code: 'check_in_passed' }));
+    cancelMock.mockResolvedValue(err({ kind: 'conflict', code: 'refund_changed' }));
+    const r = await showActions(hotel);
+    await openCancel();
+    await screen.findByText(/₦150,000 of the ₦300,000/);
+    await confirmCancel();
+    expect(await screen.findByText(/Check-in has passed/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to booking' })).toBeTruthy();
+    await r.unmount();
+  });
+
+  it('a free booking: nothing to refund, never "under the cancellation policy"', async () => {
+    quoteMock.mockResolvedValue(ok({ paid: 0, refund: 0, policy: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null, refundAmount: null }));
+    const r = await showActions({ kind: 'event', row: ev() });
+    await openCancel();
+    expect(
+      await screen.findByText('You didn’t pay for this booking, so there’s nothing to refund.'),
+    ).toBeTruthy();
+    await confirmCancel();
+    expect(await screen.findByText('Booking cancelled')).toBeTruthy();
+    expect(within(screen.getByTestId('cancel-sheet')).queryByText(/refund/i)).toBeNull();
+    await r.unmount();
+  });
+
+  it.each([
+    ['an ended session', { kind: 'auth' }, /Your session has ended/, 'Back to booking'],
+    ['too many tries', { kind: 'rateLimited', retryAfterSec: 20 }, /Too many tries/, 'Try again'],
+  ] as const)('%s reads as itself, not as a bad connection', async (_n, error, words, button) => {
+    quoteMock.mockResolvedValue(err(error as ApiError));
+    const r = await showActions(hotel);
+    await openCancel();
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+    expect(screen.getByRole('button', { name: button })).toBeTruthy();
+    expect(cancelButton()).toBeNull();
+    await r.unmount();
+  });
+
+  it('VoiceOver hears the amount when it arrives', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    quoteMock.mockResolvedValue(half);
+    const r = await showActions(hotel);
+    await openCancel();
+    await screen.findByText(/₦150,000 of the ₦300,000/);
+    expect(say).toHaveBeenCalledWith('You’ll get back ₦150,000 of the ₦300,000 you paid.');
+    await r.unmount();
+  });
+
+  it('an unpaid booking: nothing charged, and 0 is never sent as agreed', async () => {
+    quoteMock.mockResolvedValue(ok({ paid: 0, refund: 0, policy: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null, refundAmount: 0 }));
+    const row = ev({ status: 'pending', payment_status: 'pending' });
+    const r = await showActions({ kind: 'event', row });
+    await openCancel();
+    expect(await screen.findByText('You haven’t paid, so nothing is charged.')).toBeTruthy();
+    await confirmCancel();
+    expect(cancelMock).toHaveBeenCalledWith({}, 'event', row.id, null);
+    await r.unmount();
+  });
+
+  it('paid since this copy was read: shows the amount before anything is sent', async () => {
+    quoteMock.mockResolvedValue(half);
     const r = await showActions({
-      kind: 'event',
-      row: ev({ status: 'pending', payment_status: 'pending' }),
+      kind: 'hotel',
+      row: ho({ ...futureHotel, payment_status: 'pending' }),
     });
     await openCancel();
-    expect(quoteMock).not.toHaveBeenCalled();
-    expect(cancelButton()).toBeEnabled();
+    expect(await screen.findByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
+    expect(screen.queryByText(/You haven’t paid/)).toBeNull();
+    await r.unmount();
+  });
+
+  it('a lost cancel whose booking now reads refunded never says "you haven’t paid"', async () => {
+    unsettled.set(USER, 'hotel', hotel.row.id, {
+      action: 'cancel',
+      sentAt: 0,
+      email: null,
+      answered: false,
+    });
+    const r = await showActions({
+      kind: 'hotel',
+      row: ho({ ...futureHotel, payment_status: 'refunded' }),
+    });
+    await tapCancel();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    expect(screen.queryByText(/You haven’t paid/)).toBeNull();
+    await r.unmount();
+  });
+
+  it('the result names what was sent back, not what was shown', async () => {
+    quoteMock.mockResolvedValue(ok({ paid: 300000, refund: 0, policy: 'non_refundable' }));
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null, refundAmount: 300000 }));
+    const r = await showActions(hotel);
+    await openCancel();
+    await screen.findByText('You won’t get a refund.');
+    await confirmCancel();
+    expect(await screen.findByText(/Your refund of ₦300,000 has been started/)).toBeTruthy();
     await r.unmount();
   });
 });

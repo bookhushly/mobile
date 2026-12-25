@@ -14,21 +14,22 @@ import {
   cancelRefundLine,
   MONEY_LINE,
   QUOTE_FAILED,
+  QUOTE_FAILED_UNPAID,
   quoteLine,
   type Notice,
 } from '@/features/customer/ui/actionText';
 import { BookingSummary } from '@/features/customer/ui/BookingSummary';
 import { RateLimitWait } from '@/features/customer/ui/RateLimitWait';
-import { Banner, Button, Inline, Sheet, Spinner, Stack, Text } from '@/shared/ui';
+import { Banner, Button, Inline, Sheet, Spinner, Stack, Text, useAnnounce } from '@/shared/ui';
 
 type Props = {
   visible: boolean;
   kind: BookingKind;
   title: string;
   when: string;
-  money: MoneyLine;
+  money: MoneyLine | null;
   paid: boolean;
-  /** What the server says comes back, for a paid booking. */
+  /** What the server says comes back. */
   quote: QuoteState;
   state: ActionState<CancelDone>;
   /** An earlier cancel's answer was lost: the sheet opens on "Check again". */
@@ -40,41 +41,44 @@ type Props = {
 };
 
 // Spec E5 (Airbnb / Tripadvisor): what is cancelled and the honest money line, "This can't be
-// undone", then a destructive Cancel booking and Keep booking. The server decides. A paid booking
-// shows the exact refund first, and can't be cancelled until it is known.
+// undone", then a destructive Cancel booking and Keep booking. The server decides. The exact refund
+// comes first, and nothing can be cancelled until it is known.
 export function CancelSheet(p: Props) {
   const { state } = p;
   // Final review I1: the refetch after a cancel flips payment to refunded, so the refund line
   // uses whether it was paid when the cancel was sent.
   const [paidAtSend, setPaidAtSend] = useState(p.paid);
+  // The amount the person agreed to: on screen while the cancel is sent, and in the result.
   const [quoteAtSend, setQuoteAtSend] = useState<CancelQuote | null>(null);
   const [seen, setSeen] = useState(state.kind);
   if (seen !== state.kind) {
     setSeen(state.kind);
-    if (state.kind === 'sending') {
-      setPaidAtSend(p.paid);
-      setQuoteAtSend(p.quote.kind === 'ready' ? p.quote.quote : null);
-    }
+    if (state.kind === 'sending') setPaidAtSend(p.paid);
   }
   const busy = state.kind === 'sending' || state.kind === 'checking';
   const unsure = state.kind === 'uncertain' || (state.kind === 'idle' && p.unsettled);
+  const quote: QuoteState =
+    state.kind === 'sending' && quoteAtSend !== null
+      ? { kind: 'ready', quote: quoteAtSend }
+      : p.quote;
+  // Less is due than was shown: nothing was cancelled, so the person can decide again.
+  const refundChanged = state.kind === 'refused' && state.reason === 'refundChanged';
+  const settled =
+    state.kind === 'signedOut' || (state.kind === 'refused' && !refundChanged) ? state : null;
+  const noAmount = quoteNotice(quote, p.paid);
   const notice: Notice | null = unsure
     ? { tone: 'neutral', message: CANCEL_UNSURE }
-    : state.kind === 'refused' ||
-        state.kind === 'rateLimited' ||
-        state.kind === 'signedOut' ||
-        state.kind === 'notDone'
-      ? cancelNotice(state)
-      : p.quote.kind === 'refused'
-        ? cancelNotice(p.quote)
-        : p.quote.kind === 'failed'
-          ? { tone: 'neutral', message: QUOTE_FAILED }
-          : null;
-  // Less is due than was shown: nothing was cancelled, so the person can decide again.
-  const closed =
-    state.kind === 'signedOut' ||
-    (state.kind === 'refused' && state.reason !== 'refundChanged') ||
-    (p.quote.kind === 'refused' && state.kind !== 'sending');
+    : settled !== null
+      ? cancelNotice(settled)
+      : // No amount to look at: say why, before anything about the last try.
+        (noAmount ??
+        (state.kind === 'refused' || state.kind === 'rateLimited' || state.kind === 'notDone'
+          ? cancelNotice(state)
+          : null));
+  const closed = settled !== null || quote.kind === 'refused' || quote.kind === 'signedOut';
+  const wait = state.kind === 'rateLimited' ? state : quote.kind === 'rateLimited' ? quote : null;
+  // Only with the amount on screen, or a server that refunds in full.
+  const mayCancel = quote.kind === 'ready' || quote.kind === 'none';
 
   let body: ReactNode;
   let footer: ReactNode;
@@ -91,7 +95,7 @@ export function CancelSheet(p: Props) {
     body = (
       <Stack gap="s5">
         <BookingSummary title={p.title} when={p.when}>
-          <Money quote={p.quote} money={p.money} kind={p.kind} />
+          <Money quote={quote} paid={p.paid} money={p.money} kind={p.kind} />
         </BookingSummary>
         <Text variant="bodyStrong">This can’t be undone.</Text>
         {state.kind === 'checking' ? (
@@ -105,9 +109,7 @@ export function CancelSheet(p: Props) {
         {notice !== null ? (
           <Banner tone={notice.tone} message={notice.message} testID="cancel-notice" />
         ) : null}
-        {state.kind === 'rateLimited' ? (
-          <RateLimitWait retryAfterSec={state.retryAfterSec} />
-        ) : null}
+        {wait !== null ? <RateLimitWait retryAfterSec={wait.retryAfterSec} /> : null}
       </Stack>
     );
     if (unsure || state.kind === 'checking') {
@@ -119,15 +121,18 @@ export function CancelSheet(p: Props) {
     } else {
       footer = (
         <Stack gap="s3">
-          {p.quote.kind === 'failed' ? (
+          {quote.kind === 'failed' || quote.kind === 'rateLimited' ? (
             <Button label="Try again" onPress={p.onRetryQuote} />
           ) : (
             <Button
               variant="destructive"
               label="Cancel booking"
               loading={state.kind === 'sending'}
-              disabled={p.quote.kind === 'loading'}
-              onPress={p.onCancel}
+              disabled={!mayCancel}
+              onPress={() => {
+                setQuoteAtSend(quote.kind === 'ready' ? quote.quote : null);
+                p.onCancel();
+              }}
             />
           )}
           <Button variant="secondary" label="Keep booking" disabled={busy} onPress={p.onClose} />
@@ -151,27 +156,60 @@ export function CancelSheet(p: Props) {
   );
 }
 
-function Money({ quote, money, kind }: { quote: QuoteState; money: MoneyLine; kind: BookingKind }) {
-  switch (quote.kind) {
+/** Why there is no amount to show; null while there is one, or none is needed. */
+function quoteNotice(q: QuoteState, paid: boolean): Notice | null {
+  switch (q.kind) {
+    case 'refused':
+    case 'signedOut':
+    case 'rateLimited':
+      return cancelNotice(q);
+    case 'failed':
+      return { tone: 'neutral', message: paid ? QUOTE_FAILED : QUOTE_FAILED_UNPAID };
+    case 'off':
     case 'none':
-      return <Text variant="bodyStrong">{MONEY_LINE[money]}</Text>;
+    case 'loading':
+    case 'ready':
+      return null;
+  }
+}
+
+function Money({
+  quote,
+  paid,
+  money,
+  kind,
+}: {
+  quote: QuoteState;
+  paid: boolean;
+  money: MoneyLine | null;
+  kind: BookingKind;
+}) {
+  const line = quote.kind === 'ready' ? quoteLine(quote.quote, money) : null;
+  useAnnounce(line);
+  switch (quote.kind) {
+    case 'off':
+      // A lost answer is being checked: by now the money may have gone back, so nothing is said.
+      return null;
+    case 'none':
+      return money === null ? null : <Text variant="bodyStrong">{MONEY_LINE[money]}</Text>;
     case 'loading':
       return (
         <Inline gap="s2">
           <Spinner tone="textSecondary" />
           <Text variant="bodySm" tone="textSecondary" accessibilityLiveRegion="polite">
-            Working out your refund…
+            {paid ? 'Working out your refund…' : 'Checking your booking…'}
           </Text>
         </Inline>
       );
     case 'ready': {
+      if (line === null) return null;
       // The policy only explains money that is kept.
       const policy =
         quote.quote.refund < quote.quote.paid ? refundPolicyText(quote.quote.policy, kind) : null;
       return (
         <Stack gap="s2">
           <Text variant="bodyStrong" accessibilityLiveRegion="polite">
-            {quoteLine(quote.quote)}
+            {line}
           </Text>
           {policy !== null ? (
             <Text variant="bodySm" tone="textSecondary">
@@ -182,6 +220,8 @@ function Money({ quote, money, kind }: { quote: QuoteState; money: MoneyLine; ki
       );
     }
     case 'refused':
+    case 'signedOut':
+    case 'rateLimited':
     case 'failed':
       return null;
   }

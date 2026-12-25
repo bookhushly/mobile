@@ -829,7 +829,7 @@ describe('usePayment', () => {
   it('cancelNow runs check-status, cancels and drops the entry, and says cancelled (G1)', async () => {
     withPlatform('ios');
     checkMock.mockResolvedValue(noPayment);
-    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null, refundAmount: null }));
     const { result, invalidate } = await setup();
     let r: string | undefined;
     await act(async () => {
