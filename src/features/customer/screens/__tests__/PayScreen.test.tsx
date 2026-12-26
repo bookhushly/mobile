@@ -15,6 +15,14 @@ import { PayScreen } from '@/features/customer/screens/PayScreen';
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
 jest.mock('@/features/customer/hooks/usePayment', () => ({ usePayment: jest.fn() }));
 jest.mock('@/features/customer/hooks/useBooking', () => ({ useBooking: jest.fn() }));
+jest.mock('@/features/customer/hooks/useProfile', () => ({
+  useProfile: () => ({ profile: { name: 'Ada Okafor' } }),
+}));
+const mockListing: { data: unknown } = { data: undefined };
+jest.mock('@/features/customer/hooks/useListing', () => ({ useListing: () => mockListing }));
+jest.mock('@/features/customer/hooks/useServerNow', () => ({
+  useServerMinute: () => Date.parse('2026-10-21T09:00:00Z'),
+}));
 jest.mock('@/features/customer/hooks/useCheckoutData', () => ({ useServiceCharge: jest.fn() }));
 const mockDrop = jest.fn((_u: string, _k: string, _id: string) => Promise.resolve());
 jest.mock('@/features/customer/offline/checkoutStore', () => ({
@@ -41,7 +49,10 @@ type Removal = { preventDefault: jest.Mock };
 const mockListeners = new Map<string, (e: Removal) => void>();
 jest.mock('expo-router', () => ({
   useNavigation: () => mockNavigation,
+  useIsFocused: () => true,
 }));
+// As in SelectScreen.test: the native bar can hang the next test after fake timers.
+jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 const mockNavigation = {
   addListener: (name: string, cb: (e: Removal) => void) => {
     mockListeners.set(name, cb);
@@ -194,6 +205,7 @@ const handlers = {
   onCrossSell: jest.fn(),
   onTrip: jest.fn(),
   onDone: jest.fn(),
+  onHelp: jest.fn(),
 };
 
 async function renderPay(
@@ -225,6 +237,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockListeners.clear();
   mockFlags.payments = true;
+  mockListing.data = undefined;
   setCharge({
     data: { charge_type: 'percentage', charge_value: 2.5, enabled: true, label: null },
   });
@@ -241,7 +254,7 @@ it('review shows the server total and a Pay label that includes the service char
   expect(screen.getByText('₦102,500')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Pay ₦102,500' })).toBeTruthy();
   expect(screen.getByText(/Paystack’s secure page/)).toBeTruthy();
-  expect(screen.getByText('ada.lovelace@example.com')).toBeTruthy();
+  expect(screen.getByText('Confirmation goes to ada.lovelace@example.com')).toBeTruthy();
   // The booking row's title and total go to the hook (entry written when none is cached).
   expect(mockPayment).toHaveBeenCalledWith('u1', 'hotel', ID, {
     createdAt: CREATED,
@@ -258,7 +271,9 @@ it('review shows the server total and a Pay label that includes the service char
 it('total-only layout without cached pricing', async () => {
   setCharge({ data: null });
   await renderPay('hotel');
-  expect(screen.getByText('Booking total')).toBeTruthy();
+  // Nothing to break down: the ticket carries the one amount.
+  expect(screen.queryByTestId('price-details')).toBeNull();
+  expect(screen.getByText('₦100,000')).toBeTruthy();
   expect(screen.queryByText('Room')).toBeNull();
   expect(screen.queryByText(/Service charge/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Pay ₦100,000' })).toBeTruthy();
@@ -289,7 +304,7 @@ it('hold ended swaps Pay for Start again', async () => {
   setPayment({ step: 'holdEnded' });
   await renderPay('hotel');
   expect(screen.queryByTestId('pay-button')).toBeNull();
-  expect(screen.getByText('This hold has ended. Start again to book these dates.')).toBeTruthy();
+  expect(screen.getByText('We’re no longer holding these dates, Ada')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Start again' }));
   expect(handlers.onStartAgain).toHaveBeenCalledWith({
     kind: 'hotel',
@@ -314,7 +329,7 @@ it('checking blocks back and has nothing to press', async () => {
     verify: false,
   });
   await renderPay('hotel');
-  expect(screen.getByText('Checking your payment')).toBeTruthy();
+  expect(screen.getByText('We’re checking your payment, Ada')).toBeTruthy();
   expect(screen.getByText('This can take a few minutes')).toBeTruthy();
   expect(screen.queryAllByRole('button')).toHaveLength(0);
   expect(back.handler?.()).toBe(true);
@@ -326,28 +341,26 @@ it('checking blocks back and has nothing to press', async () => {
 it('failed (Paystack’s final word) says you weren’t charged; Try again goes back to Review (V1)', async () => {
   setPayment({ step: 'failed', reference: 'r1' });
   await renderPay('hotel');
-  expect(screen.getByText('Payment didn’t go through. You weren’t charged.')).toBeTruthy();
+  expect(
+    screen.getByText('You weren’t charged. You can try again or use another card.'),
+  ).toBeTruthy();
   expect(mockCue).toHaveBeenCalledWith('error');
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(pay.retry).toHaveBeenCalledTimes(1);
   expect(pay.pay).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByRole('button', { name: 'Go to Bookings' }));
+  await fireEvent.press(screen.getByText('Go to Bookings'));
   expect(handlers.onBookings).toHaveBeenCalledTimes(1);
 });
 
 it('an unconfirmed payment says it may take minutes; Check again or Go to Bookings (A1b)', async () => {
   setPayment({ step: 'unconfirmed', reference: 'r1', paymentStartedAt: 0 });
   await renderPay('hotel');
-  expect(screen.getByText('We couldn’t confirm this payment yet.')).toBeTruthy();
-  expect(
-    screen.getByText(
-      'If you paid by bank transfer or USSD it can take a few minutes. Check Bookings before paying again.',
-    ),
-  ).toBeTruthy();
+  expect(screen.getByText('We can’t confirm your payment yet, Ada')).toBeTruthy();
+  expect(screen.getByText('A bank transfer or USSD can take a few minutes')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
-  await fireEvent.press(screen.getByRole('button', { name: 'Go to Bookings' }));
+  await fireEvent.press(screen.getByText('Go to Bookings'));
   expect(handlers.onBookings).toHaveBeenCalledTimes(1);
   expect(mockCue).not.toHaveBeenCalled();
 });
@@ -356,17 +369,17 @@ it('still checking offers Check again', async () => {
   setPayment({ step: 'stillChecking', reference: 'r1', paymentStartedAt: 0 });
   await renderPay('hotel');
   expect(
-    screen.getByText('We’re still checking. If you paid, it’ll show in Bookings shortly.'),
+    screen.getByText('If you paid, it’ll show in Bookings. Please don’t pay again yet.'),
   ).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('button', { name: 'Go to Bookings' })).toBeTruthy();
+  expect(screen.getByText('Go to Bookings')).toBeTruthy();
 });
 
 it('a payment open elsewhere offers Check again', async () => {
   setPayment({ step: 'pendingElsewhere' });
   await renderPay('hotel');
-  expect(screen.getByText('A payment for this booking is still open.')).toBeTruthy();
+  expect(screen.getByText('A payment for this booking is still open')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
 });
@@ -462,10 +475,10 @@ it('done shows View booking for a hotel, to the guest email', async () => {
 it('a cancelled booking shows it was cancelled, with Go to Bookings and no Pay (A2b)', async () => {
   setRow(hotelBookingRow.parse({ ...HOTEL_ROW, booking_status: 'cancelled' }));
   await renderPay('hotel');
-  expect(screen.getByText('This booking was cancelled.')).toBeTruthy();
+  expect(screen.getByText('This booking was cancelled')).toBeTruthy();
   // G2: a payment that landed after the cancel is refunded.
   expect(
-    screen.getByText('If money left your account, it’ll be refunded — check Bookings.'),
+    screen.getByText('If money left your account, it’ll be refunded. Check Bookings.'),
   ).toBeTruthy();
   expect(screen.queryByTestId('pay-button')).toBeNull();
   expect(mockPayment).toHaveBeenCalledWith(
@@ -474,7 +487,7 @@ it('a cancelled booking shows it was cancelled, with Go to Bookings and no Pay (
     ID,
     expect.objectContaining({ rowState: 'cancelled' }),
   );
-  await fireEvent.press(screen.getByRole('button', { name: 'Go to Bookings' }));
+  await fireEvent.press(screen.getByText('Go to Bookings'));
   expect(handlers.onBookings).toHaveBeenCalledTimes(1);
 });
 
@@ -489,11 +502,7 @@ it('a row that already reads paid is Done, and the entry is dropped (A2b)', asyn
 it('a payment Paystack still reports as clearing warns above Pay (V4)', async () => {
   setPayment({ step: 'review' }, { providerPending: true });
   await renderPay('hotel');
-  expect(
-    screen.getByText(
-      'A bank transfer or USSD payment for this booking is still processing — paying again could charge you twice.',
-    ),
-  ).toBeTruthy();
+  expect(screen.getByText('Paying again now could charge you twice')).toBeTruthy();
   setPayment({ step: 'review' }, { providerPending: false });
   await renderPay('hotel');
   expect(screen.queryByTestId('pay-provider-pending')).toBeNull();
@@ -530,7 +539,7 @@ it('Cancel booking spins while it checks and cancels, then leaves for Bookings s
     },
   );
   await renderPay('hotel');
-  await fireEvent.press(screen.getByRole('button', { name: 'Cancel booking' }));
+  await fireEvent.press(screen.getByText('Cancel this booking'));
   expect(pay.cancelNow).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId('pay-cancel')).toBeDisabled();
   expect(screen.getByTestId('pay-button')).toBeDisabled();
@@ -558,7 +567,7 @@ it.each<[ReviewCancel, string]>([
 ])('Cancel booking that ends %s stays on Review and says why (G1)', async (result, words) => {
   setPayment({ step: 'review' }, { cancelNow: jest.fn(() => Promise.resolve(result)) });
   await renderPay('hotel');
-  await fireEvent.press(screen.getByRole('button', { name: 'Cancel booking' }));
+  await fireEvent.press(screen.getByText('Cancel this booking'));
   expect(await screen.findByTestId('pay-cancel-error')).toHaveTextContent(words);
   expect(handlers.onBookings).not.toHaveBeenCalled();
   expect(handlers.onBack).not.toHaveBeenCalled();
@@ -574,7 +583,12 @@ it('a 503 start error reads try-again words, and Try again re-runs Pay', async (
     action: 'tryAgain',
   });
   await renderPay('hotel');
-  expect(screen.getByText('Couldn’t start payment. Try again')).toBeTruthy();
+  expect(screen.getByText('Your payment didn’t start, Ada')).toBeTruthy();
+  expect(
+    screen.getByText('You weren’t charged just now, and your booking is still here.'),
+  ).toBeTruthy();
+  // Never read as a refusal, and the ticket stays on the page.
+  expect(screen.getByTestId('pay-ticket')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
 });
@@ -608,7 +622,7 @@ it('record_failed offers Check again, which re-runs Pay through check-status (W1
 it('already paid has no retry button beside its words (W1)', async () => {
   setPayment({ step: 'startError', words: 'This booking is already paid.', action: 'paid' });
   await renderPay('hotel');
-  expect(screen.getByText('This booking is already paid.')).toBeTruthy();
+  expect(screen.getByText('This booking is already paid')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
 });
@@ -718,13 +732,43 @@ it('payments switched on show Pay, not the hand-off', async () => {
   expect(screen.queryByText('Finish paying on bookhushly.com')).toBeNull();
 });
 
-it('Not now replaces Cancel booking when leaving would not cancel', async () => {
+it('nothing offers to cancel when leaving would not; Back is the way out', async () => {
   setPayment({ step: 'review' }, { willCancelOnLeave: false });
   await renderPay('hotel');
-  expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+  expect(screen.queryByTestId('pay-cancel')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(handlers.onBack).toHaveBeenCalledTimes(1);
   expect(pay.leave).not.toHaveBeenCalled();
+});
+
+it('an event reads as its ticket: which tickets, what each cost, and what comes back', async () => {
+  setRow(EVENT_ROW);
+  setCharge({ data: null });
+  mockListing.data = {
+    refund_policy: 'flexible',
+    event_date: '2026-10-30T00:00:00',
+    event_end_date: null,
+    event_time: '18:00:00',
+  };
+  await renderPay('event');
+  expect(screen.getByText('Nearly yours, Ada')).toBeTruthy();
+  expect(screen.getByText('2 VIP tickets')).toBeTruthy();
+  expect(screen.getByText('₦10,000 each')).toBeTruthy();
+  expect(screen.getByText('Tickets go to signed.in@example.com')).toBeTruthy();
+  expect(screen.getByText('Full refund until Thu 29 Oct, 6:00 pm')).toBeTruthy();
+  expect(screen.queryByTestId('price-details')).toBeNull();
+});
+
+it('a payment still clearing says so in place of the plain wait, and Nora is a tap away', async () => {
+  setPayment(
+    { step: 'stillChecking', reference: 'r1', paymentStartedAt: 0 },
+    { providerPending: true },
+  );
+  await renderPay('hotel');
+  expect(screen.getByText('Your payment is still going through, Ada')).toBeTruthy();
+  expect(screen.getByText('Paying again now could charge you twice.')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('pay-help'));
+  expect(handlers.onHelp).toHaveBeenCalledTimes(1);
 });
 
 it('Pay waits while the service charge loads', async () => {
