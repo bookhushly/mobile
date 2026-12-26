@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { BedDouble, Building2, Ticket, type LucideIcon } from 'lucide-react-native';
+import { BedDouble, Building2, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   FlatList,
@@ -14,30 +14,28 @@ import type { ListingKind } from '@/features/customer/domain/discover';
 import { color, layout, radius, space } from '@/shared/theme';
 import { Icon, Text, useWide } from '@/shared/ui';
 
-// Owner's picks (2026-11-15, second round, Mobbin): hotels and apartments after Airbnb's listing
+// Owner's pick (2026-11-15, second round, Mobbin): hotels and apartments after Airbnb's listing
 // (the photo to the screen's top edge, a "1 / 20" counter that moves as you swipe, the page's sheet
-// riding up over its foot); events after Luma (the poster as a rounded square card on a dark hero).
-const RATIO: Record<ListingKind, number> = { hotel: 5 / 4, apartment: 5 / 4, event: 1 };
+// riding up over its foot). An event's posters have their own pager (EventPosters).
+const RATIO = 5 / 4;
+type StayKind = Exclude<ListingKind, 'event'>;
 
 // With more than one photo, each takes 90 % of the width and the next one shows at the edge, so
 // it's plain there is more to swipe (owner, 2026-12-03). One photo keeps the full width.
 const PEEK_SHARE = 0.9;
 const PEEK_GAP = space.s3;
 
-const KIND_ICON: Record<ListingKind, LucideIcon> = {
+const KIND_ICON: Record<StayKind, LucideIcon> = {
   hotel: BedDouble,
   apartment: Building2,
-  event: Ticket,
 };
 
 type Props = {
-  kind: ListingKind;
+  kind: StayKind;
   title: string;
   /** https only (D14), already filtered. */
   images: readonly string[];
   onOpen: (index: number) => void;
-  /** Luma: a rounded card inside the page's gutters instead of edge to edge. */
-  framed?: boolean;
   /** Space kept clear at the photo's foot (the sheet that rides over it), above the counter. */
   footInset?: number;
 };
@@ -79,18 +77,17 @@ export function Counter({
 // kind's icon, never a stock image. No resize endpoint yet (BACKEND_STATUS §9): originals, at most
 // ~3 at a time, ~4 once photos peek at 90 % (`initialNumToRender` 1, or 2 when the next one peeks;
 // `windowSize` 3; perf review P4, re-checked 2026-12-03: profile on a low-end Android).
-export function Gallery({ kind, title, images, onOpen, framed = false, footInset = 0 }: Props) {
+export function Gallery({ kind, title, images, onOpen, footInset = 0 }: Props) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   // Edge to edge (Expedia, Airbnb): the photo runs past the page gutters to the screen's sides.
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
-  const ratio = RATIO[kind];
   const many = images.length > 1;
-  // Framed with several photos: each photo is its own rounded card, so the gap shows the hero.
-  const rounded = { borderRadius: radius.r4, borderCurve: 'continuous' as const };
-  const frame = framed
-    ? { alignSelf: 'stretch' as const, aspectRatio: ratio, ...(many ? null : rounded) }
-    : { alignSelf: 'stretch' as const, marginHorizontal: -gutter, aspectRatio: ratio };
+  const frame = {
+    alignSelf: 'stretch' as const,
+    marginHorizontal: -gutter,
+    aspectRatio: RATIO,
+  };
   const onLayout = (e: LayoutChangeEvent) => {
     setWidth(e.nativeEvent.layout.width);
   };
@@ -162,10 +159,7 @@ export function Gallery({ kind, title, images, onOpen, framed = false, footInset
             >
               <Image
                 source={{ uri: item }}
-                style={[
-                  { width: itemWidth, height: width / ratio, backgroundColor: color.wash },
-                  framed && many ? rounded : null,
-                ]}
+                style={[{ width: itemWidth, height: width / RATIO, backgroundColor: color.wash }]}
                 contentFit="cover"
                 cachePolicy="memory-disk"
                 recyclingKey={item}

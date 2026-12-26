@@ -26,6 +26,10 @@ jest.mock('@/features/customer/hooks/useListing', () => ({
   useIsTestListing: () => mockIsTest.value,
 }));
 jest.mock('@/features/customer/hooks/useSaved', () => ({ useSaved: jest.fn() }));
+const mockProfile: { name: string | null } = { name: 'Ada Okafor' };
+jest.mock('@/features/customer/hooks/useProfile', () => ({
+  useProfile: () => ({ profile: mockProfile }),
+}));
 jest.mock('@/features/customer/hooks/useReviews', () => ({ useReviews: jest.fn() }));
 // The map is iOS-only and geocodes on the device; these tests take the address-row fallback.
 jest.mock('@/features/customer/hooks/useGeocode', () => ({
@@ -576,18 +580,19 @@ describe('event', () => {
   it('shows date, venue, organizer, tickets with early bird and the price range', async () => {
     show(event());
     await render(<ListingScreen kind="event" {...props} />);
-    expect(screen.getByText('Sat 17 Oct · 7:00 pm')).toBeTruthy();
-    expect(screen.getByText('Eko Hotel, Lagos')).toBeTruthy();
+    expect(screen.getByTestId('event-soon')).toHaveTextContent('In 4 days, Ada');
+    expect(screen.getByText('Sat 17 Oct, 7:00 pm')).toBeTruthy();
+    expect(screen.getByText('Eko Hotel')).toBeTruthy();
+    expect(screen.getByText('Lagos')).toBeTruthy();
     expect(screen.getByText('Eko Live')).toBeTruthy();
     expect(screen.getByText('Early bird until Fri 16 Oct')).toBeTruthy();
     // D12 wording, the web's thresholds (50 by default; ≤ 15 is almost sold out).
     expect(within(screen.getByTestId('ticket-VIP')).getByText('Almost sold out')).toBeTruthy();
     expect(within(screen.getByTestId('ticket-Regular')).getByText('Few tickets left')).toBeTruthy();
-    // K4: tiers at different prices read as a range.
-    expect(screen.getByLabelText('7,000 naira to 25,000 naira')).toBeTruthy();
-    expect(
-      within(screen.getByTestId('footer-summary')).getByText('· Sat 17 Oct · 7:00 pm'),
-    ).toBeTruthy();
+    // K4: tiers at different prices lead with the lowest.
+    const bar = within(screen.getByTestId('footer-summary'));
+    expect(bar.getByText('Tickets from')).toBeTruthy();
+    expect(bar.getByLabelText('7,000 naira')).toBeTruthy();
     await fireEvent.press(screen.getByText('Get tickets on bookhushly.com'));
     await fireEvent.press(screen.getByText('Continue'));
     expect(openBrowserAsync).toHaveBeenCalledWith(`https://bookhushly.com/services/${ID}`);
@@ -597,21 +602,62 @@ describe('event', () => {
     expect(allText()).not.toContain(PHONE);
   });
 
+  it('a guest is told how soon it is, without a name', async () => {
+    mockProfile.name = null;
+    show(event());
+    await render(<ListingScreen kind="event" {...props} userId="" />);
+    mockProfile.name = 'Ada Okafor';
+    expect(screen.getByTestId('event-soon')).toHaveTextContent('In 4 days');
+  });
+
+  it('opens Maps, saves and shares from the page', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    show(event());
+    await render(<ListingScreen kind="event" {...props} />);
+    await fireEvent.press(screen.getByLabelText('Directions to Eko Hotel, opens Maps'));
+    expect(decodeURIComponent(open.mock.calls[0]?.[0] ?? '')).toContain('Eko Hotel, Lagos');
+    await fireEvent.press(screen.getByTestId('listing-heart'));
+    expect(SAVED.toggle).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('listing-share'));
+    expect(share).toHaveBeenCalled();
+  });
+
+  it('gives the refund deadline of the organiser’s policy, and nothing for a free event', async () => {
+    show(event({ refund_policy: 'flexible' }));
+    const { rerender } = await render(<ListingScreen kind="event" {...props} />);
+    expect(screen.getByText('Full refund until Fri 16 Oct, 7:00 pm')).toBeTruthy();
+    expect(screen.getByText('After that, 50% back')).toBeTruthy();
+    show(event({ refund_policy: 'flexible', ticket_packages: [{ ...PKG, price: 0 }] }));
+    await rerender(<ListingScreen kind="event" {...props} />);
+    expect(screen.queryByTestId('event-refund')).toBeNull();
+  });
+
+  it('shows every poster whole and says which one', async () => {
+    show(event({ media_urls: ['https://cdn.test/1.jpg', 'https://cdn.test/2.jpg'] }));
+    await render(<ListingScreen kind="event" {...props} />);
+    expect(
+      screen.getByTestId('gallery-counter', { includeHiddenElements: true }),
+    ).toHaveTextContent('1 of 2');
+    await fireEvent.press(screen.getByLabelText('Photo 2 of 2, Afrobeats night'));
+    expect(screen.getByTestId('viewer-counter')).toHaveTextContent('2/2');
+  });
+
   it.each([
     [
       'sold out',
       { ticket_packages: [{ ...PKG, remaining: 0 }] },
       'Sold out',
-      'Sold out. Every ticket type is gone.',
+      'Every ticket type is gone.',
     ],
     [
       'started',
       // K4: the start (event_time) passed an hour ago, today.
       { event_date: '2026-10-13T00:00:00', event_time: '2026-10-13T10:00:00+00:00' },
       'Event started',
-      'This event has started.',
+      'This event has started',
     ],
-    ['not on sale', { active: false }, 'Not on sale', 'Tickets aren’t on sale right now.'],
+    ['not on sale', { active: false }, 'Not on sale', 'Tickets aren’t on sale right now'],
   ])('never offers tickets when %s', async (_, over, button, banner) => {
     show(event(over));
     await render(<ListingScreen kind="event" {...props} />);
@@ -642,7 +688,7 @@ describe('states', () => {
     expect(screen.queryByTestId('tickets')).toBeNull();
     expect(screen.getByLabelText('12,000 naira')).toBeTruthy();
     // Not "sold out" from the implicit tier's 0.
-    expect(screen.queryByTestId('stock-banner')).toBeNull();
+    expect(screen.queryByTestId('stock-state')).toBeNull();
     expect(screen.getByText('Get tickets on bookhushly.com')).toBeTruthy();
   });
 

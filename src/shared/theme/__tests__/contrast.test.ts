@@ -36,6 +36,9 @@ describe('contrast', () => {
     [color.linkText, color.selectedWash],
     [color.linkText, color.canvas],
     [color.onInverse, color.inverse],
+    // The event pages: the tint over a pure white photo, the worst case.
+    [color.onInverse, '#645D76'],
+    [color.event.accent, '#645D76'],
   ];
   it.each(textPairs)('text %s on %s meets AA', (fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);

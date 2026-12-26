@@ -9,8 +9,7 @@ export const palette = {
   inkMuted: '#6B6B6B',
   inkSoft: '#474747',
   ink: '#141414',
-  // On the dark event hero (Luma): raised tiles, and secondary text (9.8:1 on ink).
-  inkRaised: '#2B2B2B',
+  // Secondary text on ink (9.8:1).
   onInkMuted: '#BDBDBD',
   violet50: '#F4F1FF',
   violet100: '#EBE5FF',
@@ -54,6 +53,11 @@ export const palette = {
   coverWhite62: 'rgba(255,255,255,0.62)',
   coverWhite84: 'rgba(255,255,255,0.84)',
   coverWhite96: 'rgba(255,255,255,0.96)',
+  // The event pages (owner, 2026-12-26): the event's own photo, blurred, under a deep violet tint,
+  // with one gold line. At 66 % the tint keeps gold text at 4.5:1 or more on any photo.
+  eventNight: '#1F1147',
+  eventTint: 'rgba(20,10,48,0.66)',
+  eventGold: '#FDE68A',
   // The "Next stay" pill over the cover: white text at 12:1 or more on any photo.
   coverPill: 'rgba(20,20,20,0.72)',
 } as const;

@@ -54,7 +54,7 @@ type Quote = {
 };
 export type RefundNote = { title: string; after: string | null };
 
-const AFTER_SHORT: ReadonlyMap<string, string> = new Map([
+export const AFTER_SHORT: ReadonlyMap<string, string> = new Map([
   ['flexible', 'After that, 50% back'],
   ['moderate', 'After that, 50% back'],
   ['strict', 'After that, 50% back, and nothing in the last 48 hours'],

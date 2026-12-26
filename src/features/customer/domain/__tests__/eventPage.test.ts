@@ -1,0 +1,96 @@
+import {
+  eventRefund,
+  eventSoon,
+  fitWhole,
+  isOnlinePlace,
+  specialDay,
+  venueParts,
+} from '@/features/customer/domain/eventPage';
+
+const NYE = {
+  event_date: '2026-12-31T00:00:00',
+  event_end_date: null,
+  event_time: '2026-12-31T18:00:00+00:00', // 7:00 pm in Lagos
+};
+const at = (iso: string) => Date.parse(iso);
+const NOW = at('2026-12-26T12:00:00+01:00');
+
+describe('eventSoon', () => {
+  it.each([
+    ['2026-12-26T12:00:00+01:00', 'In 5 days, Ada'],
+    ['2026-12-30T23:59:00+01:00', 'Tomorrow, Ada'],
+    ['2026-12-31T00:30:00+01:00', 'Today, Ada'],
+  ])('at %s says %s', (now, said) => {
+    expect(eventSoon(NYE, at(now), 'Ada')).toBe(said);
+  });
+  it('has no name for a guest, and nothing to say once it is over', () => {
+    expect(eventSoon(NYE, NOW, null)).toBe('In 5 days');
+    expect(eventSoon(NYE, at('2027-01-01T09:00:00+01:00'), 'Ada')).toBeNull();
+    expect(eventSoon({ ...NYE, event_date: 'soon' }, NOW, 'Ada')).toBeNull();
+  });
+  it('is on now between its first and last day', () => {
+    const run = { ...NYE, event_end_date: '2027-01-02T00:00:00' };
+    expect(eventSoon(run, at('2027-01-01T09:00:00+01:00'), null)).toBe('On now');
+  });
+});
+
+it('names a day everyone knows, for a one-day event only', () => {
+  expect(specialDay(NYE)).toBe('New Year’s Eve');
+  expect(specialDay({ ...NYE, event_date: '2026-12-30T00:00:00' })).toBeNull();
+  expect(specialDay({ ...NYE, event_end_date: '2027-01-02T00:00:00' })).toBeNull();
+});
+
+it('splits a venue into the place and its area', () => {
+  expect(venueParts('Terra Kulture, Victoria Island, Lagos')).toEqual({
+    name: 'Terra Kulture',
+    area: 'Victoria Island, Lagos',
+  });
+  expect(venueParts('Eko Hotel')).toEqual({ name: 'Eko Hotel', area: null });
+  expect(venueParts(' , ')).toBeNull();
+  expect(isOnlinePlace('Online (Zoom)')).toBe(true);
+  expect(isOnlinePlace('Onikan Stadium')).toBe(false);
+});
+
+describe('eventRefund', () => {
+  it('gives the deadline in Lagos time, to the minute the server uses', () => {
+    const note = {
+      title: 'Full refund until Wed 30 Dec, 7:00 pm',
+      after: 'After that, 50% back',
+    };
+    expect(eventRefund('flexible', NYE, NOW)).toEqual(note);
+    expect(eventRefund('flexible', NYE, at('2026-12-30T19:00:00+01:00'))).toEqual(note);
+    expect(eventRefund('flexible', NYE, at('2026-12-30T19:00:01+01:00'))?.title).toBe(
+      '50% back if you cancel',
+    );
+  });
+  it('never offers a full refund whose deadline has gone', () => {
+    expect(eventRefund('moderate', NYE, at('2026-12-26T19:00:01+01:00'))?.title).toBe(
+      '50% back if you cancel',
+    );
+    expect(eventRefund('strict', NYE, NOW)).toEqual({
+      title: '50% back if you cancel',
+      after: 'Nothing in the last 48 hours',
+    });
+    expect(eventRefund('strict', NYE, at('2026-12-29T19:00:01+01:00'))?.title).toBe(
+      'No refund if you cancel now',
+    );
+  });
+  it('says what the default and no-refund events do', () => {
+    expect(eventRefund(null, NYE, NOW)?.title).toBe('Full refund until the day of the event');
+    expect(eventRefund('non_refundable', NYE, NOW)?.title).toBe('No refunds');
+  });
+  it('promises nothing it can’t check', () => {
+    expect(eventRefund(undefined, NYE, NOW)).toBeNull();
+    expect(eventRefund('a_new_policy', NYE, NOW)).toBeNull();
+    expect(eventRefund('flexible', NYE, at('2026-12-31T19:00:00+01:00'))).toBeNull();
+    // No readable date: the rule in words, without a deadline.
+    expect(eventRefund('flexible', { ...NYE, event_date: null }, NOW)?.after).toContain('24 hours');
+  });
+});
+
+it('shows a photo whole, whatever its shape', () => {
+  const box = { width: 408, height: 410 };
+  expect(fitWhole(4 / 5, box)).toEqual({ width: 328, height: 410 });
+  expect(fitWhole(1, box)).toEqual({ width: 408, height: 408 });
+  expect(fitWhole(2, box)).toEqual({ width: 408, height: 204 });
+});
