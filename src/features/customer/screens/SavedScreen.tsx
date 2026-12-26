@@ -1,190 +1,254 @@
-import { Heart } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 
 import type { SavedItem } from '@/features/customer/api/savedDb';
-import type { ListingKind } from '@/features/customer/domain/discover';
-import { firstHttpsImage, type ListingCardModel } from '@/features/customer/domain/listingCard';
-import { CARD_IMAGE_WIDTH, thumbnailUrl } from '@/features/customer/domain/thumbnail';
+import type { Category, ListingKind } from '@/features/customer/domain/discover';
+import { minuteOf } from '@/features/customer/domain/listingCard';
+import { savedPage, type SavedCard } from '@/features/customer/domain/savedPage';
+import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
+import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useSaved } from '@/features/customer/hooks/useSaved';
+import { useSavedFacts } from '@/features/customer/hooks/useSavedFacts';
 import { useSavedNotices } from '@/features/customer/hooks/useSavedNotices';
-import { ListingCard } from '@/features/customer/ui/ListingCard';
+import { AccountCover, COVER_HEIGHT, COVER_RISE } from '@/features/customer/ui/AccountCover';
+import { BrowseTiles } from '@/features/customer/ui/BrowseTiles';
+import { CoverPage } from '@/features/customer/ui/CoverPage';
+import { PillButton } from '@/features/customer/ui/PillButton';
 import { SavedBanner, savedBannerShown } from '@/features/customer/ui/SavedBanner';
+import { SavedLeadCard } from '@/features/customer/ui/SavedLeadCard';
+import { SavedRow } from '@/features/customer/ui/SavedRow';
+import { SavedStayCard } from '@/features/customer/ui/SavedStayCard';
+import { clock } from '@/shared/api/instance';
+import { lagosToday } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
 import {
-  EmptyState,
-  ErrorState,
-  Header,
+  Button,
   refreshColors,
   Screen,
-  SegmentedControl,
+  SectionHeader,
   SkeletonRows,
+  Stack,
   Text,
 } from '@/shared/ui';
 
-type Segment = 'all' | 'stays' | 'events';
+const COVER = require('../../../../assets/images/trips/trip-cover.webp') as number;
+const APARTMENT = require('../../../../assets/images/auth/apartment.webp') as number;
+const EVENT = require('../../../../assets/images/auth/event.webp') as number;
+const HOTEL = require('../../../../assets/images/auth/hotel.webp') as number;
+/** The lead card rises this far into the cover's foot. */
+const CARD_RISE = COVER_RISE + space.s5;
+/** A list shows this many, then this many more at a tap (someone can save 500). */
+const STEP = 10;
 
 type Props = {
   userId: string;
   onOpenListing: (kind: ListingKind, id: string) => void;
   /** The empty state's one action: back to Explore. */
   onBrowse: () => void;
+  onBrowseCategory: (category: Category) => void;
   /** A stale session on a heart: the route signs out so the customer can sign in again. */
   onSignInAgain: () => void;
 };
 
-const keyOf = (kind: string, id: string) => `${kind}:${id}`;
-const inSegment = (s: Segment, i: SavedItem) =>
-  s === 'all' || (s === 'events' ? i.kind === 'event' : i.kind !== 'event');
-const SEGMENT_EMPTY: Record<Segment, string> = {
-  all: '',
-  stays: 'No saved stays yet.',
-  events: 'No saved events yet.',
-};
+function SavedList({
+  title,
+  cards,
+  onOpen,
+  onToggle,
+}: {
+  title: string;
+  cards: readonly SavedCard[];
+  onOpen: (i: SavedItem) => void;
+  onToggle: (i: SavedItem) => void;
+}) {
+  const [count, setCount] = useState(STEP);
+  if (cards.length === 0) return null;
+  const shown = cards.slice(0, count);
+  return (
+    <View>
+      <SectionHeader label={title} />
+      {shown.map((c, i) => (
+        <SavedRow
+          key={c.item.id}
+          card={c}
+          last={i === shown.length - 1}
+          onOpen={() => {
+            onOpen(c.item);
+          }}
+          onToggle={() => {
+            onToggle(c.item);
+          }}
+        />
+      ))}
+      {cards.length > count ? (
+        <PillButton
+          label="Show more"
+          onPress={() => {
+            setCount(count + STEP);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
 
-// A saved row holds only the snapshot written with the save (D9): title, image, place. No price
-// or rating, which would be stale; the detail screen reads them fresh.
-// The card loads a 640-wide copy built the web's way (web PR 262); `image` stays the original.
-const cardOfSaved = (i: SavedItem): ListingCardModel => {
-  const image = firstHttpsImage(i.image === null ? null : [i.image]);
-  return {
-    kind: i.kind,
-    id: i.listingId,
-    title: i.title !== null && i.title.trim() !== '' ? i.title.trim() : null,
-    area: i.location,
-    image,
-    cardImage: thumbnailUrl(image, CARD_IMAGE_WIDTH),
-    rating: null,
-    price: null,
-    when: null,
-  };
-};
-
-// Spec §3 Saved, D9; Mobbin §6 (Viator grid, Agoda counted tabs, Marriott empty state).
-export function SavedScreen({ userId, onOpenListing, onBrowse, onSignInAgain }: Props) {
+// Owner, 2026-12-25 (D on the design canvas): Saved speaks to the person. The next thing they
+// saved leads over its photo, then saved events during a stay they booked, then the rest.
+export function SavedScreen({
+  userId,
+  onOpenListing,
+  onBrowse,
+  onBrowseCategory,
+  onSignInAgain,
+}: Props) {
   const saved = useSaved(userId);
-  const [segment, setSegment] = useState<Segment>('all');
+  const { items } = saved;
+  const { facts, pending, refetch: refetchFacts } = useSavedFacts(items);
+  const { profile } = useProfile(userId);
+  const { bookings, refetch: refetchBookings } = useMyBookings(userId);
   const [refreshing, setRefreshing] = useState(false);
   useSavedNotices(saved);
-
-  const { items } = saved;
-  const events = items.filter((i) => i.kind === 'event').length;
-  const shown = items.filter((i) => inSegment(segment, i));
-  const cards = shown.map(cardOfSaved);
 
   const refresh = () => {
     // A refresh shows the server's truth: an old Undo or error no longer applies.
     saved.dismissUndo();
     saved.clearWriteError();
     setRefreshing(true);
-    void Promise.resolve(saved.refetch())
+    void Promise.all([saved.refetch(), refetchFacts(), refetchBookings()])
       .catch(() => undefined)
       .finally(() => {
         setRefreshing(false);
       });
   };
+  const open = (i: SavedItem) => {
+    onOpenListing(i.kind, i.listingId);
+  };
+  const toggle = (i: SavedItem) => {
+    // The stored snapshot, so Undo writes back exactly what was saved.
+    void saved.toggle({
+      listingId: i.listingId,
+      kind: i.kind,
+      title: i.title,
+      image: i.image,
+      location: i.location,
+    });
+  };
+  const footer = savedBannerShown(saved) ? (
+    <SavedBanner saved={saved} onSignInAgain={onSignInAgain} />
+  ) : undefined;
   const refreshControl = (
     <RefreshControl refreshing={refreshing} onRefresh={refresh} {...refreshColors} />
   );
 
-  const onToggleSaved = (l: ListingCardModel) => {
-    // The stored snapshot, so Undo writes back exactly what was saved.
-    const item = items.find((i) => i.kind === l.kind && i.listingId === l.id);
-    if (item === undefined) return;
-    void saved.toggle({
-      listingId: item.listingId,
-      kind: item.kind,
-      title: item.title,
-      image: item.image,
-      location: item.location,
-    });
-  };
-  const onOpen = (l: ListingCardModel) => {
-    onOpenListing(l.kind, l.id);
-  };
-
-  let body;
-  if (saved.loading) body = <SkeletonRows count={4} />;
-  else if (saved.error && items.length === 0)
-    body = (
-      <ErrorState
-        title="Couldn’t load your saved list"
-        message="Check your connection and try again."
-        onRetry={() => void saved.refetch()}
+  // States on Bookings (owner, 2026-12-25): a tab with nothing to list opens on the same cover.
+  if (!saved.loading && items.length === 0)
+    return saved.error ? (
+      <CoverPage
+        page="Saved"
+        cover={COVER}
+        photos={[APARTMENT, EVENT, HOTEL]}
+        kind="saved"
+        faded
+        photosLabel="Three saved cards, faded"
+        title="Your saved list is safe"
+        message="We couldn’t load it just now. Check your connection, then try again."
         testID="saved-error"
-      />
-    );
-  else
-    body = (
-      <FlatList
-        testID="saved-list"
-        data={cards}
-        style={{ flex: 1 }}
-        numColumns={2}
-        keyExtractor={(c) => keyOf(c.kind, c.id)}
-        initialNumToRender={6}
-        maxToRenderPerBatch={4}
-        windowSize={5}
+        announce
+        footer={footer}
         refreshControl={refreshControl}
-        contentContainerStyle={{ gap: space.s5, flexGrow: 1 }}
-        ListHeaderComponent={
-          items.length === 0 ? null : (
-            <SegmentedControl
-              value={segment}
-              onChange={setSegment}
-              options={[
-                { value: 'all', label: 'All', count: items.length },
-                { value: 'stays', label: 'Stays', count: items.length - events },
-                { value: 'events', label: 'Events', count: events },
-              ]}
-              testID="saved-segments"
-            />
-          )
-        }
-        renderItem={({ item, index }) => (
-          // Exact halves (an odd last card keeps its width), split by the gap.
-          <View
-            style={{
-              width: '50%',
-              paddingRight: index % 2 === 0 ? space.s2 : 0,
-              paddingLeft: index % 2 === 0 ? 0 : space.s2,
-            }}
-          >
-            <ListingCard
-              listing={item}
-              variant="grid"
-              saved
-              savedReady={saved.ready}
-              onOpen={onOpen}
-              onToggleSaved={onToggleSaved}
-              testID={`saved-${item.id}`}
-            />
-          </View>
-        )}
-        ListEmptyComponent={
-          items.length === 0 ? (
-            <EmptyState
-              icon={Heart}
-              title="Nothing saved yet"
-              message="Tap the heart on anything you like to find it here."
-              action={{ label: 'Browse', onPress: onBrowse }}
-              testID="saved-empty"
-            />
-          ) : (
-            <Text variant="body" tone="textSecondary" testID="saved-segment-empty">
-              {SEGMENT_EMPTY[segment]}
-            </Text>
-          )
-        }
+        actions={<Button label="Try again" loading={refreshing} onPress={refresh} />}
       />
+    ) : (
+      <CoverPage
+        page="Saved"
+        cover={COVER}
+        photos={[APARTMENT, EVENT, HOTEL]}
+        kind="saved"
+        photosLabel="An apartment, an event and a hotel, each saved"
+        title="Nothing saved yet"
+        message="Tap the heart on anything you like to keep it here"
+        testID="saved-empty"
+        footer={footer}
+        refreshControl={refreshControl}
+        actions={<Button label="Find something to save" onPress={onBrowse} />}
+      >
+        <Stack gap="s5">
+          <SectionHeader label="Or start here" />
+          <BrowseTiles onBrowse={onBrowseCategory} />
+        </Stack>
+      </CoverPage>
     );
 
-  const footer = savedBannerShown(saved) ? (
-    <SavedBanner saved={saved} onSignInAgain={onSignInAgain} />
-  ) : undefined;
+  const nowMs = minuteOf(clock.serverNow());
+  const loading = saved.loading || pending;
+  const page = loading
+    ? null
+    : savedPage({
+        items,
+        facts,
+        bookings: bookings === null ? [] : [...bookings.today, ...bookings.upcoming],
+        name: profile?.name ?? null,
+        today: lagosToday(nowMs),
+        nowMs,
+      });
+  const lead = page?.lead ?? null;
   return (
-    <Screen header={<Header title="Saved" />} footer={footer}>
-      {body}
+    <Screen
+      scroll
+      overlayHeader
+      overlayUntil={COVER_HEIGHT - CARD_RISE}
+      footer={footer}
+      refreshControl={refreshControl}
+    >
+      <AccountCover title="Saved" image={lead?.image ?? null} nextLine={null} fallback={COVER} />
+      {page === null ? <SkeletonRows count={4} /> : null}
+      {lead === null ? null : (
+        <View style={{ marginTop: -CARD_RISE }}>
+          <SavedLeadCard
+            lead={lead}
+            onOpen={() => {
+              open(lead.item);
+            }}
+            onToggle={() => {
+              toggle(lead.item);
+            }}
+          />
+        </View>
+      )}
+      {page?.during.map((stay) => (
+        <Stack key={stay.key} gap="s5">
+          <View>
+            <SectionHeader label={`While you’re in ${stay.place}`} />
+            <Text variant="bodySm" tone="textSecondary">
+              {stay.line}
+            </Text>
+          </View>
+          {stay.events.map((e) => (
+            <SavedStayCard
+              key={e.item.id}
+              card={e}
+              onOpen={() => {
+                open(e.item);
+              }}
+              onToggle={() => {
+                toggle(e.item);
+              }}
+            />
+          ))}
+        </Stack>
+      ))}
+      <SavedList
+        title={lead?.item.kind === 'event' ? 'More events you saved' : 'Events you saved'}
+        cards={page?.events ?? []}
+        onOpen={open}
+        onToggle={toggle}
+      />
+      <SavedList
+        title="Places you’d like to stay"
+        cards={page?.stays ?? []}
+        onOpen={open}
+        onToggle={toggle}
+      />
     </Screen>
   );
 }

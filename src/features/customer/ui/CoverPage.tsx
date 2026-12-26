@@ -25,6 +25,8 @@ type Props = {
   /** Between the words and the buttons: something that needs an answer first. */
   notice?: ReactNode;
   actions: ReactNode;
+  /** Under the page (the Undo after a heart). */
+  footer?: ReactNode;
   /** The sections under the buttons. */
   children?: ReactNode;
   refreshControl?: ReactElement<RefreshControlProps>;
@@ -44,6 +46,7 @@ export function CoverPage(p: Props) {
       scroll
       overlayHeader
       gap="section"
+      footer={p.footer}
       {...(p.scrollRef === undefined ? {} : { scrollRef: p.scrollRef })}
       {...(p.refreshControl === undefined ? {} : { refreshControl: p.refreshControl })}
     >
