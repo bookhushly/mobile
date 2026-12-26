@@ -163,11 +163,7 @@ describe('Cancel sheet', () => {
       { kind: 'event', row: ev({ status: 'pending', payment_status: 'pending' }) },
       'You haven’t paid, so nothing is charged.',
     ],
-    [
-      'a paid hotel',
-      { kind: 'hotel', row: ho(futureHotel) },
-      'A full refund will be sent to your payment method.',
-    ],
+    ['a paid hotel', { kind: 'hotel', row: ho(futureHotel) }, 'You’ll get a full refund.'],
     [
       'a paid apartment',
       { kind: 'apartment', row: ap({ ...futureHotel, booking_status: 'confirmed' }) },
@@ -183,17 +179,13 @@ describe('Cancel sheet', () => {
   });
 
   it('done: the server’s refund answer in words', async () => {
-    cancelMock.mockResolvedValue(
-      ok({ refunded: true, refundMessage: 'raw provider text', refundAmount: null }),
-    );
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundTo: 'wallet', refundAmount: 300000 }));
     const r = await showActions({ kind: 'hotel', row: ho(futureHotel) });
     await openCancel();
     await confirmCancel();
     expect(await screen.findByText('Booking cancelled')).toBeTruthy();
-    expect(
-      screen.getByText('Your refund has been started. It goes back to your payment method.'),
-    ).toBeTruthy();
-    expect(screen.queryByText('raw provider text')).toBeNull();
+    expect(screen.getByText('₦300,000 has been added to your Bookhushly wallet.')).toBeTruthy();
+    expect(screen.queryByText(/payment method/)).toBeNull();
     await r.unmount();
   });
 
@@ -269,7 +261,9 @@ describe('Cancel sheet: the refund the server works out', () => {
 
   it('shows the exact amount and why, sends that amount, and says it again when done', async () => {
     quoteMock.mockResolvedValue(half);
-    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null, refundAmount: null }));
+    cancelMock.mockResolvedValue(
+      ok({ refunded: true, refundTo: 'paymentMethod', refundAmount: null }),
+    );
     const r = await showActions(hotel);
     await openCancel();
     expect(
@@ -292,7 +286,7 @@ describe('Cancel sheet: the refund the server works out', () => {
 
   it('nothing back: says so before and after, and never sends them to support', async () => {
     quoteMock.mockResolvedValue(ok({ paid: 300000, refund: 0, policy: 'non_refundable' }));
-    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null, refundAmount: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundTo: null, refundAmount: null }));
     const r = await showActions(hotel);
     await openCancel();
     expect(await screen.findByText('You won’t get a refund.')).toBeTruthy();
@@ -395,7 +389,7 @@ describe('Cancel sheet: the refund the server works out', () => {
       answered: true,
     });
     quoteMock.mockResolvedValue(half);
-    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null, refundAmount: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundTo: null, refundAmount: null }));
     db.hotel.mockResolvedValue(ok(hotel.row));
     const r = await showActions(hotel);
     await tapCancel();
@@ -438,7 +432,7 @@ describe('Cancel sheet: the refund the server works out', () => {
 
   it('a free booking: nothing to refund, never "under the cancellation policy"', async () => {
     quoteMock.mockResolvedValue(ok({ paid: 0, refund: 0, policy: null }));
-    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null, refundAmount: null }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundTo: null, refundAmount: null }));
     const r = await showActions({ kind: 'event', row: ev() });
     await openCancel();
     expect(
@@ -476,7 +470,7 @@ describe('Cancel sheet: the refund the server works out', () => {
 
   it('an unpaid booking: nothing charged, and 0 is never sent as agreed', async () => {
     quoteMock.mockResolvedValue(ok({ paid: 0, refund: 0, policy: null }));
-    cancelMock.mockResolvedValue(ok({ refunded: false, refundMessage: null, refundAmount: 0 }));
+    cancelMock.mockResolvedValue(ok({ refunded: false, refundTo: null, refundAmount: 0 }));
     const row = ev({ status: 'pending', payment_status: 'pending' });
     const r = await showActions({ kind: 'event', row });
     await openCancel();
@@ -517,7 +511,7 @@ describe('Cancel sheet: the refund the server works out', () => {
 
   it('the result names what was sent back, not what was shown', async () => {
     quoteMock.mockResolvedValue(ok({ paid: 300000, refund: 0, policy: 'non_refundable' }));
-    cancelMock.mockResolvedValue(ok({ refunded: true, refundMessage: null, refundAmount: 300000 }));
+    cancelMock.mockResolvedValue(ok({ refunded: true, refundTo: null, refundAmount: 300000 }));
     const r = await showActions(hotel);
     await openCancel();
     await screen.findByText('You won’t get a refund.');
