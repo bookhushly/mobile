@@ -41,7 +41,9 @@ export function refundPolicyText(
   if (until === undefined) return null;
   const start = kind === 'event' ? 'the event starts' : 'check-in';
   const after = AFTER.get(code) ?? 'After that, 50% back.';
-  return `Full refund if you cancel at least ${until} before ${start}. ${after}${deposit}`;
+  // Owner, 2026-12-26: no event booking can be cancelled on its day, whatever the policy.
+  const onTheDay = kind === 'event' ? ' You can’t cancel on the day of the event.' : '';
+  return `Full refund if you cancel at least ${until} before ${start}. ${after}${deposit}${onTheDay}`;
 }
 
 /** What a cancel would give back now, as the server's quote says it. */
