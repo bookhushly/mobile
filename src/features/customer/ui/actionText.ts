@@ -59,9 +59,10 @@ export function cancelRefundLine(
       : started;
   }
   if (quote === null ? !paid : quote.paid <= 0) return null;
+  // The server answers the same for a refund that failed and one it couldn't confirm in time.
   return quote !== null && quote.refund <= 0
     ? 'There’s no refund under this booking’s cancellation policy.'
-    : 'No refund was sent automatically. Contact us on bookhushly.com if you were charged.';
+    : 'We couldn’t confirm your refund. Contact us on bookhushly.com to check it.';
 }
 
 // The banner keeps this fixed line; RateLimitWait ticks the seconds beside it (UX review U1).

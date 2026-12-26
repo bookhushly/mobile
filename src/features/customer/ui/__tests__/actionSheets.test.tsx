@@ -43,7 +43,7 @@ describe('CancelSheet', () => {
     await screen.rerender(cancelSheet(done, false));
     expect(
       screen.getByText(
-        'No refund was sent automatically. Contact us on bookhushly.com if you were charged.',
+        'We couldn’t confirm your refund. Contact us on bookhushly.com to check it.',
       ),
     ).toBeTruthy();
   });

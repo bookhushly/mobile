@@ -87,6 +87,6 @@ describe('cancelRefundLine: says where the money went, and only when the server 
   it('a refund that failed never names a place', () => {
     expect(
       cancelRefundLine({ refunded: false, refundTo: null, refundAmount: 0 }, true, quote),
-    ).toBe('No refund was sent automatically. Contact us on bookhushly.com if you were charged.');
+    ).toBe('We couldn’t confirm your refund. Contact us on bookhushly.com to check it.');
   });
 });
