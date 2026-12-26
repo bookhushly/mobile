@@ -239,6 +239,13 @@ it('an event that has started doesn’t say it starts', () => {
 it('cancelled after paying: says there is no refund on record, and claims nothing else', () => {
   const b = hotel({ ...WEEK, booking_status: 'cancelled' });
   const facts = { today: TODAY, firstName: null };
-  expect(bookingMoment(b, { ...facts, unrefunded: true }).sub).toMatch(/^We have no refund/);
+  expect(bookingMoment(b, { ...facts, back: 'none' }).sub).toBe(
+    'We have no refund on record for it.',
+  );
+  // The status can say refunded before the money moved.
+  expect(bookingMoment(b, { ...facts, back: 'unconfirmed' }).sub).toBe(
+    'If the money hasn’t reached you, chat with Nora.',
+  );
+  expect(statusLine(b, TODAY, 'unconfirmed').detail).toBe('refund not confirmed');
   expect(bookingMoment(b, facts).sub).toBeNull();
 });

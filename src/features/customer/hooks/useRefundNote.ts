@@ -50,7 +50,8 @@ export function useRefundNote(
   if (!on) return null;
   if (data === undefined) return q.fetchStatus === 'fetching' ? 'loading' : LATER;
   const now = clock.serverNow();
-  // Past its deadline this answer is out of date, until the next one says what comes back now.
-  if (data === null || until < now) return LATER;
+  // The server keeps naming a deadline after it has passed, so only an answer that still promises
+  // everything back is out of date.
+  if (data === null || (until < now && data.refund >= data.paid)) return LATER;
   return refundNote(data, kind, now);
 }

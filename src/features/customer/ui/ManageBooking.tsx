@@ -70,16 +70,6 @@ export function ManageBooking({
   return (
     <View testID="manage-booking">
       <SectionHeader label={plans ? 'If your plans change' : 'Your review'} />
-      {refundNote !== null && actions.includes('cancel') ? (
-        // The same height whatever it says, so a late answer never moves Cancel under a thumb.
-        <View style={{ minHeight: NOTE_HEIGHT, justifyContent: 'center' }}>
-          {refundNote === 'loading' ? (
-            <Skeleton testID="refund-note-loading" width="80%" height={space.s7} />
-          ) : (
-            <FactRow icon={Undo2} title={refundNote.title} sub={refundNote.after} />
-          )}
-        </View>
-      ) : null}
       {lockNote === null ? null : (
         <Text variant="body" tone="textSecondary" testID="manage-locked">
           {lockNote}
@@ -120,6 +110,16 @@ export function ManageBooking({
           </Pressable>
         );
       })}
+      {refundNote !== null && actions.includes('cancel') ? (
+        // Under the actions: however long it is, or if it goes, Cancel never moves under a thumb.
+        <View style={{ minHeight: NOTE_HEIGHT, justifyContent: 'center' }}>
+          {refundNote === 'loading' ? (
+            <Skeleton testID="refund-note-loading" width="80%" height={space.s7} />
+          ) : (
+            <FactRow icon={Undo2} title={refundNote.title} sub={refundNote.after} />
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }

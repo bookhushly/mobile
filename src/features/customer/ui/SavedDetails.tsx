@@ -2,6 +2,7 @@ import { QrCode, Ticket } from 'lucide-react-native';
 
 import { bookingMoment, firstNameOf } from '@/features/customer/domain/bookingMoment';
 import { directionsTo, eventDates, stayDates } from '@/features/customer/domain/detailText';
+import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
 import { BookingFrame } from '@/features/customer/ui/BookingFrame';
@@ -9,7 +10,6 @@ import { cardActions } from '@/features/customer/ui/cardActions';
 import { MomentCard } from '@/features/customer/ui/MomentCard';
 import { savedAtLabel } from '@/features/customer/ui/savedAt';
 import { TicketList } from '@/features/customer/ui/TicketList';
-import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { Banner, Button } from '@/shared/ui';
 
@@ -35,14 +35,15 @@ export function SavedDetails({
   onShowCheckInCode,
 }: Props) {
   const place = e.place;
-  const today = lagosToday(clock.serverNow());
+  const nowMs = useServerMinute();
+  const today = lagosToday(nowMs);
   const { profile } = useProfile(userId);
   const tickets = e.tickets ?? [];
   const code = e.checkInCode ?? null;
   const saved =
     savedAt === null
       ? 'Showing saved details. Pull to refresh.'
-      : `Showing saved details — last updated ${savedAtLabel(savedAt, clock.serverNow())}. Pull to refresh.`;
+      : `Showing saved details — last updated ${savedAtLabel(savedAt, nowMs)}. Pull to refresh.`;
   let footer;
   if (e.kind === 'event' && tickets.length > 0)
     footer = (
@@ -79,7 +80,7 @@ export function SavedDetails({
         moment={bookingMoment(e, {
           today,
           firstName: firstNameOf(profile?.name),
-          nowMs: clock.serverNow(),
+          nowMs,
           hasCode: code !== null && code !== '',
         })}
         when={e.kind === 'event' ? eventDates(e) : stayDates(e, e.time, null)}

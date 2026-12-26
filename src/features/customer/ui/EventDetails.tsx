@@ -71,7 +71,7 @@ export function EventDetails({
     today,
     // An online event has nowhere to go to.
     directions: directionsTo(null, place, row.listing?.is_online === 'true'),
-    back: received === null ? back : 'full',
+    ...(received === null ? { back } : {}),
     pay,
     onHelp,
     onReview,

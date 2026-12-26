@@ -70,10 +70,10 @@ describe('joinAddress — no repeated place', () => {
 
 describe('paymentLine', () => {
   const row = { payment_status: 'refunded', total_amount: 300000 };
-  it('names a part refund’s amount; a full or unknown one is just Refunded', () => {
+  it('names a part refund’s amount; a full one is Refunded, one with no amount isn’t confirmed', () => {
     expect(paymentLine('hotel', { ...row, refund_amount: 150000 })).toBe('₦150,000 refunded');
     expect(paymentLine('hotel', { ...row, refund_amount: 300000 })).toBe('Refunded');
-    expect(paymentLine('hotel', row)).toBe('Refunded');
+    expect(paymentLine('hotel', row)).toBe('Refund not confirmed');
     expect(
       paymentLine('apartment', { ...row, payment_status: 'partially_refunded', refund_amount: 5 }),
     ).toBe('₦5 refunded');
@@ -115,7 +115,8 @@ describe('moneyBack', () => {
   it('goes by the amount: hotels store "refunded" for a part of it too', () => {
     expect(moneyBack(row('refunded', 250))).toBe('part');
     expect(moneyBack(row('refunded', 1000))).toBe('full');
-    expect(moneyBack(row('refunded'))).toBe('full');
+    expect(moneyBack(row('refunded'))).toBe('unconfirmed');
+    expect(moneyBack(row('partially_refunded', null))).toBe('unconfirmed');
     expect(moneyBack(row('partially_refunded', 250))).toBe('part');
     expect(moneyBack(row('completed'))).toBe('none');
   });

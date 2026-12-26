@@ -6,13 +6,13 @@ import {
 } from '@/features/customer/domain/bookingMoment';
 import type { MyBooking } from '@/features/customer/domain/myBookings';
 import { useReviewedSet } from '@/features/customer/hooks/useActionMarks';
+import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import type { ProfileRow } from '@/features/customer/schemas/profile';
 import { actionFacts, type ActionTarget } from '@/features/customer/ui/actionTarget';
 import { cardActions } from '@/features/customer/ui/cardActions';
 import type { PayHandlers } from '@/features/customer/ui/BookingFrame';
 import type { CardAction } from '@/features/customer/ui/MomentCard';
-import { clock } from '@/shared/api/instance';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 
 type Args = {
@@ -41,16 +41,16 @@ export function useMomentCard(a: Args): {
   const { booking: b, today } = a;
   const { profile } = useProfile(a.userId);
   const reviewed = useReviewedSet(a.userId);
+  const nowMs = useServerMinute();
   const said = bookingMoment(b, {
     today,
     firstName: firstNameOf(profile?.name),
     checkOutTime: a.checkOutTime ?? null,
-    nowMs: clock.serverNow(),
+    nowMs,
     hasCode: a.hasCode === true,
-    partRefund: a.back === 'part',
-    unrefunded: b.paid && a.back === 'none',
+    ...(a.back === undefined ? {} : { back: a.back }),
   });
-  const f = a.target === null ? null : actionFacts(a.target, today, clock.serverNow());
+  const f = a.target === null ? null : actionFacts(a.target, today, nowMs);
   const listingId = b.listingId ?? null;
   const done = listingId !== null && reviewed.has(listingId);
   const ask = f?.actions.includes('review') === true && reviewed.ready && !done;

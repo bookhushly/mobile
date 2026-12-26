@@ -671,6 +671,26 @@ describe('the page changes with the stay (Booking details A)', () => {
     expect(screen.getByText('₦9,000 refunded')).toBeTruthy();
   });
 
+  it('after the deadline: what comes back now, from the same answer that names the old deadline', async () => {
+    const past = { paid: 45000, policy: 'flexible', fullRefundUntil: '2026-10-12T13:00:00.000Z' };
+    jest
+      .mocked(fetchCancelQuote)
+      .mockResolvedValue({ ok: true, value: { ...past, refund: 22500 } });
+    loaded({ row: ho(later) });
+    await show('hotel');
+    expect(await screen.findByText('You’d get ₦22,500 back if you cancel now')).toBeTruthy();
+  });
+
+  it('an answer from before the deadline never promises the full amount after it', async () => {
+    const past = { paid: 45000, policy: 'flexible', fullRefundUntil: '2026-10-12T13:00:00.000Z' };
+    jest
+      .mocked(fetchCancelQuote)
+      .mockResolvedValue({ ok: true, value: { ...past, refund: 45000 } });
+    loaded({ row: ho(later) });
+    await show('hotel');
+    expect(await screen.findByText('You’ll see what you get back before you cancel')).toBeTruthy();
+  });
+
   it('never asks for a refund line when nothing can be cancelled', async () => {
     loaded({ row: ho({ id: ID }) });
     await show('hotel');
@@ -733,7 +753,13 @@ describe('the page changes with the stay (Booking details A)', () => {
 
   it('cancelled with the money back: says both, and no "all set"', async () => {
     loaded({
-      row: ho({ ...later, booking_status: 'cancelled', payment_status: 'refunded' }),
+      row: ho({
+        ...later,
+        booking_status: 'cancelled',
+        payment_status: 'refunded',
+        refund_amount: 45000,
+        total_amount: 45000,
+      }),
     });
     await show('hotel');
     expect(screen.getByLabelText('Cancelled, refunded')).toBeTruthy();

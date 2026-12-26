@@ -105,24 +105,27 @@ export function paymentWord(
   status: string | null,
 ): 'Paid' | 'Refunded' | 'Partly refunded' | 'Not paid' {
   if (status === 'refunded') return 'Refunded';
-  if (status === 'partially_refunded' && kind === 'apartment') return 'Partly refunded';
+  if (status === 'partially_refunded') return 'Partly refunded';
   const paid = kind === 'apartment' ? 'paid' : 'completed';
   return status === paid ? 'Paid' : 'Not paid';
 }
 
 /**
- * What went back. Hotels store `refunded` whatever the amount, so the amount decides; a refund with
- * no amount recorded is the whole of it.
+ * What went back. The amount decides: hotels store `refunded` whatever it was, and a cancel can
+ * write the status before the refund is tried, the amount only once it went through. With no amount
+ * (some older refunds too) it is `unconfirmed`: neither "refunded" nor "not refunded".
  */
 export function moneyBack(row: {
   payment_status: string | null;
   total_amount: number | null;
   refund_amount?: number | null | undefined;
-}): 'full' | 'part' | 'none' {
-  if (row.payment_status === 'partially_refunded') return 'part';
-  if (row.payment_status !== 'refunded') return 'none';
+}): 'full' | 'part' | 'unconfirmed' | 'none' {
+  if (row.payment_status !== 'refunded' && row.payment_status !== 'partially_refunded')
+    return 'none';
   const back = row.refund_amount ?? 0;
-  return back > 0 && row.total_amount !== null && back < row.total_amount ? 'part' : 'full';
+  if (back <= 0) return 'unconfirmed';
+  if (row.total_amount === null) return row.payment_status === 'refunded' ? 'full' : 'part';
+  return back < row.total_amount ? 'part' : 'full';
 }
 
 /** Where Directions goes: the place by name and address; null when there is nowhere to go. */
@@ -146,10 +149,8 @@ export function paymentLine(
     refund_amount?: number | null | undefined;
   },
 ): string {
-  const word = paymentWord(kind, row.payment_status);
-  const back = row.refund_amount ?? 0;
-  const part = back > 0 && row.total_amount !== null && back < row.total_amount;
-  return part && (word === 'Refunded' || word === 'Partly refunded')
-    ? `${formatNaira(back)} refunded`
-    : word;
+  const back = moneyBack(row);
+  if (back === 'part') return `${formatNaira(row.refund_amount ?? 0)} refunded`;
+  if (back === 'unconfirmed') return 'Refund not confirmed';
+  return paymentWord(kind, row.payment_status);
 }
