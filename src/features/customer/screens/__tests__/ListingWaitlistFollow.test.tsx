@@ -19,6 +19,9 @@ jest.mock('@/features/customer/hooks/useListing', () => ({
   useIsTestListing: () => false,
 }));
 jest.mock('@/features/customer/hooks/useSaved', () => ({ useSaved: jest.fn() }));
+jest.mock('@/features/customer/hooks/useProfile', () => ({
+  useProfile: () => ({ profile: null }),
+}));
 jest.mock('@/features/customer/hooks/useReviews', () => ({ useReviews: jest.fn() }));
 jest.mock('@/features/customer/hooks/useGeocode', () => ({
   useGeocode: () => ({ point: null, pending: false }),

@@ -8,32 +8,30 @@ import {
   webListingUrl,
   type ListingKind,
 } from '@/features/customer/domain/discover';
-import { refundPolicyText } from '@/features/customer/domain/refundPolicy';
-import {
-  apartmentSpecs,
-  eventDateLine,
-  hotelFacts,
-  stayKindLine,
-} from '@/features/customer/domain/listingDetail';
-import { minuteOf } from '@/features/customer/domain/listingCard';
+import { firstNameOf } from '@/features/customer/domain/bookingMoment';
+import { eventSoon } from '@/features/customer/domain/eventPage';
+import { apartmentSpecs, hotelFacts, stayKindLine } from '@/features/customer/domain/listingDetail';
+import { minuteOf, type CardPrice } from '@/features/customer/domain/listingCard';
 import { useIsTestListing, useListing } from '@/features/customer/hooks/useListing';
+import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useReviews } from '@/features/customer/hooks/useReviews';
 import { useSaved } from '@/features/customer/hooks/useSaved';
 import { useSavedNotices } from '@/features/customer/hooks/useSavedNotices';
+import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { useWebNote } from '@/features/customer/hooks/useWebNote';
 import { ListingNotFound } from '@/features/customer/screens/ListingNotFound';
 import { AmenityRows } from '@/features/customer/ui/AmenityList';
 import { ApartmentBody } from '@/features/customer/ui/ApartmentBody';
+import { EventHero } from '@/features/customer/ui/EventHero';
 import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { loadFailedMessage } from '@/features/customer/ui/discoverLabels';
 import { EventBody } from '@/features/customer/ui/EventBody';
-import { EventHero } from '@/features/customer/ui/EventHero';
 import { EventWaitlist } from '@/features/customer/ui/EventWaitlist';
 import { Gallery } from '@/features/customer/ui/Gallery';
 import { GalleryViewer } from '@/features/customer/ui/GalleryViewer';
 import { HotelBody } from '@/features/customer/ui/HotelBody';
 import { openMaps, openWeb } from '@/features/customer/ui/links';
-import { ListingActions, shareListing } from '@/features/customer/ui/ListingActions';
+import { ListingActions } from '@/features/customer/ui/ListingActions';
 import { ListingFooter, WEB_NOTE } from '@/features/customer/ui/ListingFooter';
 import { OrganiserCard } from '@/features/customer/ui/OrganiserCard';
 import { OrganiserFollow } from '@/features/customer/ui/OrganiserFollow';
@@ -94,6 +92,14 @@ function inApp(kind: ListingKind, free: boolean): boolean {
   return CHECKOUT_STAYS_ENABLED && CHECKOUT_PAYMENTS_ENABLED;
 }
 
+/** An event's bar: "Tickets from" over its lowest price ("Tickets" when they all cost the same). */
+function ticketPrice(price: CardPrice): { price: CardPrice; priceLabel: string } {
+  if (price === null || !('min' in price)) return { price, priceLabel: 'Tickets' };
+  // Free and paid tickets together: "Tickets", then "From free".
+  if (price.min <= 0) return { price: { text: 'From free' }, priceLabel: 'Tickets' };
+  return { price: { amount: price.min }, priceLabel: 'Tickets from' };
+}
+
 // Spec §3 Listing, D4, D5, D10–D14: gallery, overview, the kind's sections, description,
 // reviews (stays only), and a sticky footer: in-app checkout behind its switch (P2), else the
 // hand-off to bookhushly.com.
@@ -106,13 +112,13 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     enabled: kind !== 'event',
   });
   const saved = useSaved(userId);
+  const { profile } = useProfile(userId);
   useSavedNotices(saved);
   const note = useWebNote();
   const [open, setOpen] = useState<Open>(null);
-  // The event's ink hero is taller than a photo, so the floating header's white bar waits until
-  // the hero's foot has passed under the header (it faded in over the ink at a fixed 240,
-  // 2026-12-22 screenshots). Header height: the top inset, the round buttons, 8 above and below.
-  const [heroFoot, setHeroFoot] = useState<number | null>(null);
+  // The event's name scrolls away before the white bar comes in; it is in by the time a poster,
+  // which may be white itself, reaches the clock. Header height: the top inset, the round buttons, 8 above and below.
+  const [postersAt, setPostersAt] = useState<number | null>(null);
   const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const { minTarget } = useDensity();
   const headerHeight = insetTop + minTarget + space.s3 * 2;
@@ -129,7 +135,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     setOpen(null);
   };
   // Minute steps: early-bird prices turn on the clock.
-  const now = minuteOf(clock.serverNow());
+  const now = minuteOf(useServerMinute());
   const data = listing.data;
   if (data === null) return <ListingNotFound onBack={onBack} />;
   const s = data === undefined ? null : listingSummary(data, now);
@@ -146,15 +152,12 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       }
     />
   );
-  // Loaded: the buttons float over the photo (Airbnb) or the dark hero (Luma), with no title bar.
-  // Events keep only Back up there: Share and Save are tiles in the hero.
+  // Loaded: the buttons float over the photo, with no title bar.
   const floating =
     s === null ? null : (
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {back}
-        {kind !== 'event' ? (
-          <ListingActions kind={kind} id={id} summary={s} url={url} saved={saved} />
-        ) : null}
+        <ListingActions kind={kind} id={id} summary={s} url={url} saved={saved} />
       </View>
     );
 
@@ -219,11 +222,10 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     setOpen({ to: 'amenities' });
   };
   const stay = kind === 'event' ? null : kind;
-  const cancellation = 'event_date' in data ? refundPolicyText(data.refund_policy, 'event') : null;
-  // Final UX review U3: a stay's description comes right after the overview; an event's after
-  // its date, venue and tickets.
+  // Final UX review U3: a stay's description comes right after the overview. An event's is on its
+  // sheet (EventBody).
   const about =
-    s.description !== null ? (
+    stay !== null && s.description !== null ? (
       <DetailSection label="About">
         <ReadMoreText text={s.description} testID="description" />
       </DetailSection>
@@ -272,8 +274,7 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   ) : undefined;
   const footer = (
     <ListingFooter
-      price={s.price}
-      when={'event_date' in data ? eventDateLine(data) : s.when}
+      {...(kind === 'event' ? ticketPrice(s.price) : { price: s.price })}
       label={label}
       blocked={blocked}
       onBook={book}
@@ -283,6 +284,14 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
     />
   );
 
+  const testNotice = isTest ? (
+    <Banner
+      tone="neutral"
+      message="This is a test listing. Book it to try the app and pay with a Paystack test card. No real money is taken."
+      announceOnMount={false}
+      testID="listing-test-notice"
+    />
+  ) : null;
   const where =
     stay !== null && s.mapQuery !== null ? (
       <WhereSection place={s.area ?? s.mapQuery} query={s.mapQuery} />
@@ -298,48 +307,21 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       header={floating}
       footer={footer}
       overlayHeader
-      {...(heroFoot !== null ? { overlayUntil: Math.max(0, heroFoot - headerHeight) } : {})}
+      {...(postersAt !== null ? { overlayUntil: Math.max(0, postersAt - headerHeight) } : {})}
+      {...(kind === 'event' ? { overlayStatus: 'light' as const } : {})}
     >
       {'event_date' in data ? (
-        <View
-          onLayout={(e) => {
-            const { y, height } = e.nativeEvent.layout;
-            setHeroFoot(y + height);
-          }}
-        >
-          <EventHero
-            title={s.title}
-            when={eventDateLine(data)}
-            venue={data.location?.trim() || null}
-            images={s.images}
-            onOpenPhoto={openPhoto}
-            saved={saved.isSaved(kind, id)}
-            savedReady={saved.ready}
-            onToggleSaved={() => {
-              void saved.toggle({
-                listingId: id,
-                kind,
-                title: s.title,
-                image: s.images[0] ?? null,
-                location: s.area,
-              });
-            }}
-            onShare={() => {
-              shareListing(s.title, url);
-            }}
-            onDirections={
-              data.location?.trim()
-                ? () => {
-                    openMaps(data.location?.trim() ?? '');
-                  }
-                : null
-            }
-          />
-        </View>
+        <EventHero
+          title={s.title}
+          soon={eventSoon(data, now, firstNameOf(profile?.name))}
+          images={s.images}
+          onOpenPhoto={openPhoto}
+          onPostersAt={setPostersAt}
+        />
       ) : (
         <>
           <Gallery
-            kind={kind}
+            kind={'hotel' in data ? 'hotel' : 'apartment'}
             title={s.title}
             images={s.images}
             onOpen={openPhoto}
@@ -373,15 +355,8 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
           />
         </>
       )}
-      {isTest ? (
-        <Banner
-          tone="neutral"
-          message="This is a test listing. Book it to try the app and pay with a Paystack test card. No real money is taken."
-          announceOnMount={false}
-          testID="listing-test-notice"
-        />
-      ) : null}
-      {stay !== null ? about : null}
+      {stay !== null ? testNotice : null}
+      {about}
       {'hotel' in data ? (
         <HotelBody
           listing={data}
@@ -400,31 +375,26 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       ) : 'apartment' in data ? (
         <ApartmentBody listing={data} onShowAmenities={showAmenities} />
       ) : (
-        <EventBody event={data} stock={s.stock ?? 'onSale'} nowMs={now} />
+        <EventBody
+          event={data}
+          stock={s.stock ?? 'onSale'}
+          description={s.description}
+          free={s.free}
+          nowMs={now}
+          notice={testNotice}
+          organiser={
+            !data.vendor_name?.trim() ? null : ORGANISER_FOLLOW_ENABLED && data.vendor_id ? (
+              <OrganiserFollow
+                userId={userId}
+                vendorId={data.vendor_id}
+                name={data.vendor_name.trim()}
+              />
+            ) : (
+              <OrganiserCard name={data.vendor_name.trim()} />
+            )
+          }
+        />
       )}
-      {stay === null ? about : null}
-      {'event_date' in data ? (
-        <>
-          {cancellation !== null ? (
-            <DetailSection label="Cancellation">
-              <ReadMoreText text={cancellation} />
-            </DetailSection>
-          ) : null}
-          {data.vendor_name?.trim() ? (
-            <DetailSection label="Organised by">
-              {ORGANISER_FOLLOW_ENABLED && data.vendor_id ? (
-                <OrganiserFollow
-                  userId={userId}
-                  vendorId={data.vendor_id}
-                  name={data.vendor_name.trim()}
-                />
-              ) : (
-                <OrganiserCard name={data.vendor_name.trim()} />
-              )}
-            </DetailSection>
-          ) : null}
-        </>
-      ) : null}
       {where}
       {/* Same rule as ReviewsSection's own: nothing to show, no wrapper (no stray gap). */}
       {stay !== null && (reviews.loading || reviews.failed || reviews.reviews.length > 0) ? (
