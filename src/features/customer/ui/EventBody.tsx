@@ -9,6 +9,7 @@ import {
   type EventStock,
 } from '@/features/customer/domain/discover';
 import {
+  eventOver,
   eventRefund,
   isOnlinePlace,
   specialDay,
@@ -132,7 +133,10 @@ function TicketRow({ ticket: t }: { ticket: Ticket }) {
 export function EventBody({ event: e, stock, description, free, nowMs, notice, organiser }: Props) {
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const threshold = lowStockThreshold(e.low_stock_threshold);
-  const state = STOCK_STATE[stock];
+  const state =
+    stock === 'started' && eventOver(e, nowMs)
+      ? { title: 'This event is over', line: 'Tickets are no longer on sale.' }
+      : STOCK_STATE[stock];
   // A single-tier event's implicit tier isn't a ticket type: its price is in the footer.
   const tiers = ticketTiers(e.ticket_packages);
   const when = eventDateLine(e);
@@ -229,7 +233,7 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
         </View>
       ) : null}
       {facts.length > 0 ? (
-        <View testID="good-to-know" style={{ gap: space.s3 }}>
+        <View testID="good-to-know">
           <SectionHeader label="Good to know" />
           <View
             style={{

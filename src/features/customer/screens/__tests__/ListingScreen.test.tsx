@@ -249,6 +249,15 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+/** How each picture inside a poster is fitted to its box. */
+function posterFits(poster: {
+  queryAll: (
+    f: (n: { props: Record<string, unknown> }) => boolean,
+  ) => { props: Record<string, unknown> }[];
+}) {
+  return poster.queryAll((n) => n.props.contentFit !== undefined).map((n) => n.props.contentFit);
+}
+
 describe('hotel', () => {
   // "From" is hotels_with_pricing.min_room_price, the figure the cards, rails and results show:
   // the lowest price over rooms that can be booked, never a sold-out room type's.
@@ -627,7 +636,7 @@ describe('event', () => {
     show(event({ refund_policy: 'flexible' }));
     const { rerender } = await render(<ListingScreen kind="event" {...props} />);
     expect(screen.getByText('Full refund until Fri 16 Oct, 7:00 pm')).toBeTruthy();
-    expect(screen.getByText('After that, 50% back')).toBeTruthy();
+    expect(screen.getByText('After that, 50% back until the day of the event')).toBeTruthy();
     show(event({ refund_policy: 'flexible', ticket_packages: [{ ...PKG, price: 0 }] }));
     await rerender(<ListingScreen kind="event" {...props} />);
     expect(screen.queryByTestId('event-refund')).toBeNull();
@@ -639,6 +648,8 @@ describe('event', () => {
     expect(
       screen.getByTestId('gallery-counter', { includeHiddenElements: true }),
     ).toHaveTextContent('1 of 2');
+    // Whole: never cropped to fill its box.
+    expect(posterFits(screen.getByTestId('gallery-photo-0'))).toEqual(['contain']);
     await fireEvent.press(screen.getByLabelText('Photo 2 of 2, Afrobeats night'));
     expect(screen.getByTestId('viewer-counter')).toHaveTextContent('2/2');
   });

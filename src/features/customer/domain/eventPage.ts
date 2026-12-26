@@ -28,10 +28,14 @@ const dayOf = (s: string | null): IsoDate | null => {
 export function eventSoon(e: When, nowMs: number, firstName: string | null): string | null {
   const start = dayOf(e.event_date);
   if (start === null) return null;
+  const begins = startMs(e);
   const today = lagosToday(nowMs);
   const days = daysBetween(today, start);
   const end = dayOf(e.event_end_date) ?? start;
   if (days < 0 && daysBetween(today, end) < 0) return null;
+  // Once it has started, the page says so itself; when it ends today isn't known.
+  const timed = (e.event_time ?? '') !== '';
+  if (days === 0 && end === start && timed && begins !== null && nowMs >= begins) return null;
   const soon =
     days < 0
       ? 'On now'
@@ -41,6 +45,12 @@ export function eventSoon(e: When, nowMs: number, firstName: string | null): str
           ? 'Tomorrow'
           : `In ${String(days)} days`;
   return firstName === null ? soon : `${soon}, ${firstName}`;
+}
+
+/** Its last day has gone. */
+export function eventOver(e: When, nowMs: number): boolean {
+  const end = dayOf(e.event_end_date) ?? dayOf(e.event_date);
+  return end !== null && daysBetween(lagosToday(nowMs), end) < 0;
 }
 
 // Days with the same date every year; the moving holidays are left out rather than guessed.
@@ -68,6 +78,9 @@ export function venueParts(location: string | null): { name: string; area: strin
     .split(',')
     .map((p) => p.trim())
     .filter((p) => p !== '');
+  // "12, Adeola Odeku Street": a house number is not a place's name.
+  if (parts.length > 1 && /^\d+\w?$/.test(parts[0] ?? ''))
+    parts.splice(0, 2, `${parts[0] ?? ''} ${parts[1] ?? ''}`);
   const [name, ...rest] = parts;
   return name === undefined ? null : { name, area: rest.length === 0 ? null : rest.join(', ') };
 }
@@ -94,6 +107,7 @@ const FREE_HOURS: ReadonlyMap<string, number> = new Map([
   ['strict', 168],
 ]);
 const STRICT_NOTHING_HOURS = 48;
+const HALF_UNTIL_THE_DAY = 'After that, 50% back until the day of the event';
 
 /**
  * What comes back if they buy now and cancel, before there is a booking to ask the server about:
@@ -107,6 +121,11 @@ export function eventRefund(
 ): RefundNote | null {
   const start = startMs(e);
   if (policy === undefined || (start !== null && nowMs >= start)) return null;
+  // The server refuses every cancel from the start of the event's day (BACKEND_STATUS §9), so
+  // nothing is promised then, whatever the policy says.
+  const day = dayOf(e.event_date);
+  if (day !== null && nowMs >= Date.parse(`${day}T00:00:00+01:00`))
+    return { title: 'Can’t be cancelled on the day', after: null };
   if (policy === null) return { title: 'Full refund until the day of the event', after: null };
   if (policy === 'non_refundable')
     return { title: 'No refunds', after: 'You get nothing back if you cancel' };
@@ -119,14 +138,14 @@ export function eventRefund(
   if (nowMs <= until)
     return {
       title: `Full refund until ${shortDate(lagosToday(until))}, ${lagosClock12(new Date(until).toISOString())}`,
-      after: AFTER_SHORT.get(policy) ?? null,
+      after: policy === 'strict' ? (AFTER_SHORT.get(policy) ?? null) : HALF_UNTIL_THE_DAY,
     };
   if (policy === 'strict') {
     return nowMs > start - STRICT_NOTHING_HOURS * HOUR_MS
       ? { title: 'No refund if you cancel now', after: null }
       : { title: '50% back if you cancel', after: 'Nothing in the last 48 hours' };
   }
-  return { title: '50% back if you cancel', after: null };
+  return { title: '50% back if you cancel', after: 'Until the day of the event' };
 }
 
 /** A photo shown whole inside a box: its own shape, as large as the box allows. */

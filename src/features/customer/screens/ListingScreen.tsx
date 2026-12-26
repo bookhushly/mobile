@@ -22,7 +22,7 @@ import { useWebNote } from '@/features/customer/hooks/useWebNote';
 import { ListingNotFound } from '@/features/customer/screens/ListingNotFound';
 import { AmenityRows } from '@/features/customer/ui/AmenityList';
 import { ApartmentBody } from '@/features/customer/ui/ApartmentBody';
-import { EVENT_SHEET_OVERLAP, EventHero } from '@/features/customer/ui/EventHero';
+import { EventHero } from '@/features/customer/ui/EventHero';
 import { DetailSection } from '@/features/customer/ui/DetailSection';
 import { loadFailedMessage } from '@/features/customer/ui/discoverLabels';
 import { EventBody } from '@/features/customer/ui/EventBody';
@@ -95,10 +95,9 @@ function inApp(kind: ListingKind, free: boolean): boolean {
 /** An event's bar: "Tickets from" over its lowest price ("Tickets" when they all cost the same). */
 function ticketPrice(price: CardPrice): { price: CardPrice; priceLabel: string } {
   if (price === null || !('min' in price)) return { price, priceLabel: 'Tickets' };
-  return {
-    price: price.min > 0 ? { amount: price.min } : { text: 'Free' },
-    priceLabel: 'Tickets from',
-  };
+  // Free and paid tickets together: "Tickets", then "From free".
+  if (price.min <= 0) return { price: { text: 'From free' }, priceLabel: 'Tickets' };
+  return { price: { amount: price.min }, priceLabel: 'Tickets from' };
 }
 
 // Spec §3 Listing, D4, D5, D10–D14: gallery, overview, the kind's sections, description,
@@ -117,9 +116,9 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   useSavedNotices(saved);
   const note = useWebNote();
   const [open, setOpen] = useState<Open>(null);
-  // The event's hero is taller than a photo, so the floating header's white bar waits until
-  // the white sheet over its foot has reached the header. Header height: the top inset, the round buttons, 8 above and below.
-  const [heroFoot, setHeroFoot] = useState<number | null>(null);
+  // The event's name scrolls away before the white bar comes in; it is in by the time a poster,
+  // which may be white itself, reaches the clock. Header height: the top inset, the round buttons, 8 above and below.
+  const [postersAt, setPostersAt] = useState<number | null>(null);
   const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const { minTarget } = useDensity();
   const headerHeight = insetTop + minTarget + space.s3 * 2;
@@ -308,24 +307,17 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       header={floating}
       footer={footer}
       overlayHeader
-      {...(heroFoot !== null
-        ? { overlayUntil: Math.max(0, heroFoot - EVENT_SHEET_OVERLAP - headerHeight) }
-        : {})}
+      {...(postersAt !== null ? { overlayUntil: Math.max(0, postersAt - headerHeight) } : {})}
+      {...(kind === 'event' ? { overlayStatus: 'light' as const } : {})}
     >
       {'event_date' in data ? (
-        <View
-          onLayout={(e) => {
-            const { y, height } = e.nativeEvent.layout;
-            setHeroFoot(y + height);
-          }}
-        >
-          <EventHero
-            title={s.title}
-            soon={eventSoon(data, now, firstNameOf(profile?.name))}
-            images={s.images}
-            onOpenPhoto={openPhoto}
-          />
-        </View>
+        <EventHero
+          title={s.title}
+          soon={eventSoon(data, now, firstNameOf(profile?.name))}
+          images={s.images}
+          onOpenPhoto={openPhoto}
+          onPostersAt={setPostersAt}
+        />
       ) : (
         <>
           <Gallery
