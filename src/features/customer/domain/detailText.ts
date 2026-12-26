@@ -4,7 +4,7 @@ import { moneyBack } from '@/features/customer/domain/moneyBack';
 import { formatNaira } from '@/shared/lib/formatNaira';
 import { daysBetween, shortDate, type IsoDate } from '@/shared/lib/lagosDay';
 
-function plural(n: number, one: string, many: string): string {
+export function plural(n: number, one: string, many: string): string {
   return `${String(n)} ${n === 1 ? one : many}`;
 }
 

@@ -36,6 +36,8 @@ export type ReviewSummary = {
   title: string;
   when: string;
   extra: string | null;
+  /** Where it is; null until the booking row has loaded. */
+  place: string | null;
   /** The place's first photo, for the summary card; null until the booking row has loaded. */
   image: string | null;
 };
@@ -122,6 +124,7 @@ export function reviewSummary(
       const b = fromEvent(row, today);
       return {
         image: b.imageUrl,
+        place: b.place,
         title: b.title ?? fallbackTitle,
         when: eventWhen(b.start, b.end, b.time),
         extra:
@@ -132,6 +135,7 @@ export function reviewSummary(
     const day = s.eventDate?.slice(0, 10);
     return {
       image: null,
+      place: null,
       title: fallbackTitle,
       when: day !== undefined && isIsoDate(day) ? shortDate(day) : '',
       extra: s.tickets !== undefined && s.tickets > 0 ? ticketsWord(s.tickets) : null,
@@ -141,6 +145,7 @@ export function reviewSummary(
   if (row != null && 'hotel' in row) {
     return {
       image: fromHotel(row, today).imageUrl,
+      place: fromHotel(row, today).place,
       title: row.hotel?.name ?? fallbackTitle,
       when: stayWhen(row.check_in_date, row.check_out_date),
       extra: join([row.room_type?.name ?? s.roomName, guestsLine(row.adults, row.children)]),
@@ -149,6 +154,7 @@ export function reviewSummary(
   if (row != null && 'apartment' in row) {
     return {
       image: fromApartment(row, today).imageUrl,
+      place: fromApartment(row, today).place,
       title: row.apartment?.name ?? fallbackTitle,
       when: stayWhen(row.check_in_date, row.check_out_date),
       extra: guestsCount(row.number_of_guests),
@@ -156,6 +162,7 @@ export function reviewSummary(
   }
   return {
     image: null,
+    place: null,
     title: fallbackTitle,
     when: stayWhen(s.checkIn, s.checkOut),
     extra: join([kind === 'hotel' ? s.roomName : null, guests]),
