@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect } from 'react';
+import { PixelRatio, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -10,7 +10,7 @@ import Animated, {
 
 import { fanOf, type FanCard } from '@/features/customer/domain/checkout/ticketPicks';
 import { fitWhole } from '@/features/customer/domain/eventPage';
-import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
+import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
 import { borderWidth, color, motion, radius, space } from '@/shared/theme';
 import { Text, useMotionTier } from '@/shared/ui';
 
@@ -35,9 +35,11 @@ type CardProps = { card: FanCard; title: string; image: string | null };
 
 function Ticket({ card, title, image }: CardProps) {
   const still = useMotionTier() === 'none';
-  const [ratio, setRatio] = useState(CARD.width / CARD.height);
-  const [failed, setFailed] = useState(false);
-  const size = fitWhole(ratio, CARD);
+  const { ratio, failed, ...photo } = usePosterPhoto(
+    image ?? '',
+    PixelRatio.getPixelSizeForLayoutSize(CARD.width),
+  );
+  const size = fitWhole(ratio ?? CARD.width / CARD.height, CARD);
   const shift = useSharedValue(card.shift);
   const tilt = useSharedValue(card.tilt);
   const rise = useSharedValue(still ? 0 : 1);
@@ -80,16 +82,10 @@ function Ticket({ card, title, image }: CardProps) {
         </View>
       ) : (
         <Image
-          source={{ uri: thumbnailUrl(image, CARD.width * 2) ?? image }}
+          {...photo}
           contentFit="contain"
           cachePolicy="memory-disk"
           accessible={false}
-          onError={() => {
-            setFailed(true);
-          }}
-          onLoad={({ source }) => {
-            if (source.width > 0 && source.height > 0) setRatio(source.width / source.height);
-          }}
           style={size}
         />
       )}

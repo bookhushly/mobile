@@ -60,8 +60,8 @@ type Props = {
   onRefused: () => void;
 };
 
-// How far the page scrolls before the white sheet reaches the Back button's line.
-const HERO_UNTIL = 200;
+// How far the page scrolls before the tickets, whose posters may be white, reach the clock.
+const HERO_UNTIL = 64;
 
 const BLOCKED: Partial<Record<ReturnType<typeof eventStock>, string>> = {
   soldOut: 'Sold out',
@@ -241,6 +241,7 @@ export function EventSelect({
       header={<View style={{ flexDirection: 'row' }}>{back}</View>}
       overlayHeader
       overlayUntil={HERO_UNTIL}
+      overlayStatus="light"
       footer={footer}
     >
       <TicketsHero

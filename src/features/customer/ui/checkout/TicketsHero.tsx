@@ -7,7 +7,6 @@ import { EVENT_SHEET_OVERLAP } from '@/features/customer/ui/EventHero';
 import { EventStage } from '@/features/customer/ui/EventStage';
 import { layout, space } from '@/shared/theme';
 import { Text, useDensity, useWide } from '@/shared/ui';
-import { FocusStatusBar } from '@/shared/ui/FocusStatusBar';
 
 type Props = {
   title: string;
@@ -33,7 +32,6 @@ export function TicketsHero({ title, image, total, vip, words }: Props) {
         marginBottom: -EVENT_SHEET_OVERLAP,
       }}
     >
-      <FocusStatusBar style="light" />
       {/* On the floating Back button's line, clear of it on both sides. */}
       <View
         style={{
