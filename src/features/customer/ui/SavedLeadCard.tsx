@@ -11,6 +11,8 @@ const ACTION = {
   hotel: 'See rooms',
   apartment: 'See the apartment',
 } as const;
+/** They may already have a ticket, so it opens the event rather than sells it. */
+const UNSURE = 'See the event';
 
 type Props = {
   lead: SavedLead;
@@ -103,12 +105,14 @@ export function SavedLeadCard({ lead, onOpen, onToggle }: Props) {
           }}
         >
           <Fact {...lead.left} spoken={lead.left.value} end={false} />
-          {lead.right === null || price === null ? null : (
+          {lead.right === null ? null : price !== null ? (
             <Fact {...lead.right} value={price.shown} spoken={price.spoken} end />
-          )}
+          ) : lead.right.line !== null ? (
+            <Fact label="Where" value={lead.right.line} spoken={lead.right.line} line={null} end />
+          ) : null}
         </View>
       )}
-      <Button label={ACTION[lead.item.kind]} onPress={onOpen} />
+      <Button label={lead.unsure ? UNSURE : ACTION[lead.item.kind]} onPress={onOpen} />
     </View>
   );
 }

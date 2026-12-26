@@ -7,14 +7,21 @@ const HEIGHT = 40;
 /** The pill is 40 tall; the slop makes the target 48 (DESIGN_SYSTEM: targets ≥ 48). */
 const SLOP = (48 - HEIGHT) / 2;
 
-type Props = { label: string; onPress: () => void; disabled?: boolean; icon?: LucideIcon };
+type Props = {
+  label: string;
+  /** What a screen reader says, when the short label needs its context. */
+  accessibilityLabel?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  icon?: LucideIcon;
+};
 
 /** The small filled grey action inside a row, the size of "See all". */
-export function PillButton({ label, onPress, disabled = false, icon }: Props) {
+export function PillButton({ label, onPress, disabled = false, icon, accessibilityLabel }: Props) {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

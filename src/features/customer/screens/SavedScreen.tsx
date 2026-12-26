@@ -105,8 +105,12 @@ export function SavedScreen({
   const { items } = saved;
   const { facts, pending, refetch: refetchFacts } = useSavedFacts(items);
   const { profile } = useProfile(userId);
-  const { bookings, refetch: refetchBookings } = useMyBookings(userId);
+  const { bookings, loading: bookingsLoading, refetch: refetchBookings } = useMyBookings(userId);
   const [refreshing, setRefreshing] = useState(false);
+  // Settles once: a later refresh or heart never takes the lead away while it reads again.
+  const [settled, setSettled] = useState(false);
+  if (!settled && !saved.loading && items.length > 0 && !pending && !bookingsLoading)
+    setSettled(true);
   useSavedNotices(saved);
 
   const refresh = () => {
@@ -180,13 +184,13 @@ export function SavedScreen({
     );
 
   const nowMs = minuteOf(clock.serverNow());
-  const loading = saved.loading || pending;
-  const page = loading
+  const page = saved.loading
     ? null
     : savedPage({
         items,
         facts,
-        bookings: bookings === null ? [] : [...bookings.today, ...bookings.upcoming],
+        bookings: bookings === null ? null : [...bookings.today, ...bookings.upcoming],
+        settled,
         name: profile?.name ?? null,
         today: lagosToday(nowMs),
         nowMs,
@@ -202,6 +206,8 @@ export function SavedScreen({
     >
       <AccountCover title="Saved" image={lead?.image ?? null} nextLine={null} fallback={COVER} />
       {page === null ? <SkeletonRows count={4} /> : null}
+      {/* What leads is still being worked out: its place is held, and the list is there to use. */}
+      {page !== null && !settled ? <SkeletonRows count={1} /> : null}
       {lead === null ? null : (
         <View style={{ marginTop: -CARD_RISE }}>
           <SavedLeadCard

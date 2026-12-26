@@ -97,6 +97,7 @@ const page = (p: Partial<Input>) =>
     items: [],
     facts: facts(),
     bookings: [],
+    settled: true,
     name: 'Ada Okafor',
     today: TODAY,
     nowMs: NOW,
@@ -124,11 +125,11 @@ it('writes a range in full, naming the month once when it is the same', () => {
 });
 
 it('an event is in a place only when its location says so', () => {
-  expect(namesPlace('Eko Hotel, Lagos', ['Ikoyi', 'Lagos'])).toBe(true);
-  expect(namesPlace('eko hotel lagos', ['Lagos'])).toBe(true);
-  expect(namesPlace('12 Lagos Street, Abuja', ['Lagos'])).toBe(false);
-  expect(namesPlace('Terra Kulture', ['Lagos'])).toBe(false);
-  expect(namesPlace(null, ['Lagos'])).toBe(false);
+  expect(namesPlace('Eko Hotel, Lagos', 'Lagos')).toBe(true);
+  expect(namesPlace('eko hotel lagos', 'Lagos')).toBe(true);
+  expect(namesPlace('12 Lagos Street, Abuja', 'Lagos')).toBe(false);
+  expect(namesPlace('Terra Kulture', 'Lagos')).toBe(false);
+  expect(namesPlace(null, 'Lagos')).toBe(false);
 });
 
 it('the next saved event leads, by name, with how soon it is and when they saved it', () => {
@@ -261,6 +262,20 @@ describe('while you’re in…', () => {
       events: [{ tag: 'The day you leave' }],
     });
   });
+  // A shared state or area is not the same place.
+  it.each<[string, Partial<MyBooking>, string]>([
+    ['Ogbomosho', { place: 'Ogbomosho, Oyo' }, 'Mapo Hall, Ibadan, Oyo'],
+    ['Port Harcourt', { place: 'GRA, Port Harcourt', kind: 'apartment' }, 'GRA, Ikeja'],
+  ])('a stay in %s doesn’t claim an event elsewhere', (_place, p, location) => {
+    const r = page({
+      items,
+      facts: facts({
+        event: readOf([event('lead', '2027-01-06'), event('in', '2027-01-26', { location })]),
+      }),
+      bookings: [booking(p)],
+    });
+    expect(r.during).toEqual([]);
+  });
   it('outside Lagos and Abuja it names the city', () => {
     const r = page({
       items,
@@ -297,7 +312,7 @@ it('what closed or ended says so, last; what couldn’t be read is not called cl
   expect(r.lead?.title).toBe('Event open');
   expect(r.events.map((e) => [e.state, e.line])).toEqual([
     ['ended', 'This event has ended'],
-    ['gone', 'No longer on Bookhushly'],
+    ['gone', 'This listing isn’t available right now'],
   ]);
   expect(r.stays.map((s) => [s.title, s.state, s.price])).toEqual([
     ['Hotel h1', 'live', { amount: 60000, unit: 'night', prefix: 'From' }],
@@ -320,4 +335,41 @@ it('offline, everything saved is still listed with what was kept', () => {
   const r = page({ items: [item('event', 'e1'), item('hotel', 'h1')] });
   expect(r.lead?.heading).toBe('Ada, still thinking about Saved h1?');
   expect(r.events[0]).toMatchObject({ state: 'unknown', line: 'Lagos · saved 3 weeks ago' });
+});
+
+it('an evening event with no end date is still on after midnight, and over by morning', () => {
+  const at = (time: string) =>
+    page({
+      items: [item('event', 'late')],
+      facts: facts({ event: readOf([event('late', '2026-12-24')]) }),
+      nowMs: Date.parse(`${TODAY}T${time}+01:00`),
+    }).events[0]?.state;
+  expect(at('01:30:00')).toBe('live');
+  expect(at('06:30:00')).toBe('ended');
+});
+
+describe('when their bookings aren’t known', () => {
+  const p = {
+    items: [item('event', 'e1'), item('hotel', 'h1')],
+    facts: facts({
+      event: readOf([event('e1', '2027-01-06')]),
+      hotel: readOf([hotel('h1')]),
+    }),
+  };
+  it('an event leads without claiming they have no ticket', () => {
+    expect(page(p).lead).toMatchObject({ title: 'Event e1', unsure: false });
+    expect(page({ ...p, bookings: null }).lead).toMatchObject({ title: 'Event e1', unsure: true });
+    // The offline copy: a booking with no listing id.
+    const offline = booking({ kind: 'event' });
+    delete offline.listingId;
+    expect(page({ ...p, bookings: [offline] }).lead?.unsure).toBe(true);
+  });
+  it('a stay is not asked about', () => {
+    expect(page({ ...p, items: [item('hotel', 'h1')], bookings: null }).lead).toBeNull();
+  });
+  it('nothing leads until everything has settled, and nothing is hidden', () => {
+    const r = page({ ...p, settled: false });
+    expect(r.lead).toBeNull();
+    expect([...r.events, ...r.stays].map((c) => c.title)).toEqual(['Event e1', 'Hotel h1']);
+  });
 });

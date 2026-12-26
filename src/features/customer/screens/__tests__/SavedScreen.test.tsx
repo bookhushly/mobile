@@ -28,12 +28,17 @@ jest.mock('@/features/customer/api/savedFactsDb', () => ({
   savedFactsDb: { events: jest.fn(), hotels: jest.fn(), apartments: jest.fn() },
 }));
 jest.mock('@/features/customer/hooks/useMyBookings', () => ({
-  useMyBookings: () => ({ bookings: mockBookings, refetch: mockRefetchBookings }),
+  useMyBookings: () => ({
+    bookings: mockBookings,
+    loading: mockBookingsLoading,
+    refetch: mockRefetchBookings,
+  }),
 }));
 jest.mock('@/features/customer/hooks/useProfile', () => ({
   useProfile: () => ({ profile: { name: 'Ada Okafor' } }),
 }));
 let mockBookings: BookingLists | null = null;
+let mockBookingsLoading = false;
 const mockRefetchBookings = jest.fn(() => Promise.resolve());
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 
@@ -113,6 +118,7 @@ beforeEach(() => {
     return Promise.resolve(ok(undefined));
   });
   mockBookings = { today: [], upcoming: [], past: [] };
+  mockBookingsLoading = false;
   // Listed today: whatever was asked for, unless a test says otherwise.
   jest.spyOn(savedFactsDb, 'events').mockImplementation((ids) =>
     Promise.resolve(
@@ -234,9 +240,9 @@ it('a listing that closed offers only Remove, and it can be undone', async () =>
     .spyOn(savedFactsDb, 'hotels')
     .mockResolvedValue(ok({ asked: new Set(['h1']), rows: new Map() }));
   await show();
-  expect(screen.getByText('No longer on Bookhushly')).toBeTruthy();
+  expect(screen.getByText('This listing isn’t available right now')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Harbour Suites/ })).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove Harbour Suites from saved' }));
   expect(unsave).toHaveBeenCalledWith(USER, HOTEL);
   expect(screen.getByText('Removed Harbour Suites from saved.')).toBeTruthy();
 });
@@ -246,7 +252,93 @@ it('when prices can’t be read, the list still shows and nothing is called clos
   await show();
   expect(screen.getByText('Harbour Suites')).toBeTruthy();
   expect(screen.getByText('Ikeja, Lagos · saved yesterday')).toBeTruthy();
-  expect(screen.queryByText('No longer on Bookhushly')).toBeNull();
+  expect(screen.queryByText('This listing isn’t available right now')).toBeNull();
+});
+
+it('while prices load the list is there to use, and nothing leads yet', async () => {
+  jest.spyOn(savedFactsDb, 'hotels').mockReturnValue(new Promise(() => undefined));
+  const p = props();
+  await render(<SavedScreen {...p} />, { wrapper: wrapper(qc) });
+  await fireEvent.press(await screen.findByRole('button', { name: /^Harbour Suites/ }));
+  expect(p.onOpenListing).toHaveBeenCalledWith('hotel', 'h1');
+  expect(screen.queryByTestId('saved-lead')).toBeNull();
+});
+
+it('waits for the bookings before anything leads; unread, it doesn’t sell the event', async () => {
+  mockBookings = null;
+  mockBookingsLoading = true;
+  const p = props();
+  const { rerender } = await render(<SavedScreen {...p} />, { wrapper: wrapper(qc) });
+  await settle();
+  expect(screen.getByText('Afrobeats night')).toBeTruthy();
+  expect(screen.queryByTestId('saved-lead')).toBeNull();
+  mockBookingsLoading = false;
+  await rerender(<SavedScreen {...p} />);
+  const lead = within(screen.getByTestId('saved-lead'));
+  expect(lead.getByRole('button', { name: 'See the event' })).toBeTruthy();
+  expect(lead.queryByRole('button', { name: 'Get tickets' })).toBeNull();
+});
+
+it('removing one keeps the other prices, even when the new read fails', async () => {
+  rows = [
+    row(HOTEL, '2026-10-12T12:00:00.000Z'),
+    row({ ...HOTEL, listingId: 'h2', title: 'Marina Inn' }, '2026-10-12T11:00:00.000Z'),
+    row(EVENT, '2026-10-12T10:00:00.000Z'),
+  ];
+  await show();
+  expect(screen.getAllByText('From ₦60,000 a night')).toHaveLength(2);
+  jest.spyOn(savedFactsDb, 'hotels').mockResolvedValue(err({ kind: 'network' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove Harbour Suites from saved' }));
+  await settle();
+  expect(screen.getAllByText('From ₦60,000 a night')).toHaveLength(1);
+  expect(screen.getByTestId('saved-lead')).toBeTruthy();
+});
+
+it('an ended event is a button of its own, beside a Remove that says what it removes', async () => {
+  jest.spyOn(savedFactsDb, 'events').mockResolvedValue(
+    ok({
+      asked: new Set(['e1']),
+      rows: new Map([
+        [
+          'e1',
+          savedEventFacts.parse({
+            id: 'e1',
+            title: 'Afrobeats night',
+            event_date: '2026-10-01T00:00:00',
+          }),
+        ],
+      ]),
+    }),
+  );
+  const p = await show();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Afrobeats night, This event has ended' }),
+  );
+  expect(p.onOpenListing).toHaveBeenCalledWith('event', 'e1');
+  expect(screen.getByRole('button', { name: 'Remove Afrobeats night from saved' })).toBeTruthy();
+});
+
+it('an event with no price still says where it is', async () => {
+  jest.spyOn(savedFactsDb, 'events').mockResolvedValue(
+    ok({
+      asked: new Set(['e1']),
+      rows: new Map([
+        [
+          'e1',
+          savedEventFacts.parse({
+            id: 'e1',
+            title: 'Afrobeats night',
+            location: 'Eko Hotel, Lagos',
+            event_date: '2026-10-25T00:00:00',
+            active: true,
+            availability: 'available',
+          }),
+        ],
+      ]),
+    }),
+  );
+  await show();
+  expect(screen.getByLabelText('Where, Eko Hotel, Lagos')).toBeTruthy();
 });
 
 it('a long list opens ten at a time', async () => {

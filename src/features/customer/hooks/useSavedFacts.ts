@@ -1,5 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
+import { useState } from 'react';
 
 import { savedFactsDb } from '@/features/customer/api/savedFactsDb';
 import type { SavedItem, SavedKind } from '@/features/customer/api/savedDb';
@@ -31,13 +32,15 @@ function useFacts<T>(
       return r.value;
     },
     enabled: any,
-    // A heart changes the set: the prices already on screen stay while it is read again. A listing
-    // the old read never asked about is unknown, not gone (`FactsRead.asked`).
-    placeholderData: keepPreviousData,
   });
+  // A heart changes the set: the last good answer stays while the new set is read, and if that
+  // read fails. A listing it never asked about is unknown, not gone (`FactsRead.asked`).
+  const [good, setGood] = useState<FactsRead<T> | undefined>(undefined);
+  if (q.data !== undefined && q.data !== good) setGood(q.data);
+  const data = q.data ?? good;
   const refetch = any ? q.refetch : nothing;
   useFocusRefetch(useIsFocused(), { isStale: q.isStale, refetch });
-  return { data: q.data, pending: any && q.isPending && !loadFailed(q), refetch };
+  return { data, pending: any && data === undefined && !loadFailed(q), refetch };
 }
 
 /**

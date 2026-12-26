@@ -43,7 +43,7 @@ export type SavedCard = {
   item: SavedItem;
   title: string;
   image: string | null;
-  /** `gone`: asked for and not listed any more. `ended`: an event that is over. */
+  /** `gone`: asked for and not listed now (paused or closed). `ended`: an event that is over. */
   state: 'live' | 'unknown' | 'gone' | 'ended';
   /** Events: "Tue 26 Jan · 9:00 am · Landmark Centre". Stays: "Yaba · saved in October". */
   line: string;
@@ -59,6 +59,8 @@ export type SavedLead = SavedCard & {
   left: { label: string; value: string; line: string | null } | null;
   /** The price is worded on screen; `right.line` is the venue under it. */
   right: { label: string; line: string | null } | null;
+  /** Whether they booked it couldn't be read: the button must not offer to buy it again. */
+  unsure: boolean;
 };
 
 export type SavedStay = {
@@ -80,13 +82,19 @@ export type SavedPage = {
 type Input = {
   items: readonly SavedItem[];
   facts: SavedFacts;
-  /** Bookings from today on; an empty list while they load. */
-  bookings: readonly MyBooking[];
+  /** Bookings from today on; null when they couldn't be read (never the same as none). */
+  bookings: readonly MyBooking[] | null;
+  /** Dates, prices and bookings have all answered or failed. Until then nothing leads. */
+  settled: boolean;
   name: string | null;
   today: IsoDate;
   nowMs: number;
 };
 
+/** ListingNotFound's words: the vendor may only have paused it. */
+const NOT_NOW = 'This listing isn’t available right now';
+/** An evening event runs past midnight: it is still on until this hour of the next morning. */
+const LATE_MS = 6 * 60 * 60 * 1000;
 const LIVE = new Set(['Confirmed', 'Processing', 'Checked in']);
 const SELLING: Partial<Record<EventStock, string>> = {
   onSale: 'Tickets still available.',
@@ -161,8 +169,7 @@ function eventRow(item: SavedItem, p: Input, booked: ReadonlySet<string>): Row {
     stock: null,
   };
   if (f === undefined) {
-    if (read?.asked.has(item.listingId) === true)
-      return { ...base, state: 'gone', line: 'No longer on Bookhushly' };
+    if (read?.asked.has(item.listingId) === true) return { ...base, state: 'gone', line: NOT_NOW };
     return {
       ...base,
       state: 'unknown',
@@ -171,7 +178,7 @@ function eventRow(item: SavedItem, p: Input, booked: ReadonlySet<string>): Row {
   }
   const day = dayOf(f.event_date);
   const last = dayOf(f.event_end_date) ?? day;
-  if (last !== null && daysBetween(last, p.today) > 0)
+  if (last !== null && daysBetween(last, lagosToday(p.nowMs - LATE_MS)) > 0)
     return { ...base, state: 'ended', line: 'This event has ended', day };
   const stock = eventStock(f, p.nowMs);
   return {
@@ -200,7 +207,7 @@ function stayCard(item: SavedItem, p: Input, booked: ReadonlySet<string>): Saved
     price: null,
   };
   if (f === undefined && asked?.has(item.listingId) === true)
-    return { ...base, state: 'gone', line: 'No longer on Bookhushly' };
+    return { ...base, state: 'gone', line: NOT_NOW };
   const place = clean(flat?.area) ?? clean(f?.city) ?? clean(item.location);
   return {
     ...base,
@@ -236,11 +243,8 @@ const STREET = '(?!\\s+(?:street|st|road|rd|crescent|close|avenue|ave|way|drive|
  * name it (the web's rule for events), and "Lagos Street" is not Lagos. When they don't, the event
  * is listed with the others and nothing is claimed.
  */
-export function namesPlace(location: string | null, places: readonly string[]): boolean {
-  return (
-    location !== null &&
-    places.some((p) => new RegExp(`\\b${escaped(p)}\\b${STREET}`, 'i').test(location))
-  );
+export function namesPlace(location: string | null, place: string): boolean {
+  return location !== null && new RegExp(`\\b${escaped(place)}\\b${STREET}`, 'i').test(location);
 }
 
 function tagFor(b: MyBooking, day: IsoDate): string {
@@ -248,34 +252,42 @@ function tagFor(b: MyBooking, day: IsoDate): string {
   return `Night ${String(daysBetween(b.start, day) + 1)} of your stay`;
 }
 
-function leadOf(card: SavedCard, row: Row | null, p: Input): SavedLead {
+function eventHeading(who: string | null, title: string, days: number): string {
+  if (days <= 0) return who === null ? `${title} is today` : `${who}, ${title} is today`;
+  if (days === 1) return who === null ? `${title} is tomorrow` : `${who}, ${title} is tomorrow`;
+  const n = String(days);
+  return who === null ? `${title} is in ${n} days` : `${who}, ${title} is in ${n} days`;
+}
+
+function leadOf(card: SavedCard, row: Row | null, p: Input, unsure: boolean): SavedLead {
   const who = firstName(p.name);
   const ago = savedAgo(card.item.createdAt, p.today);
   const saved = ago === null ? null : `You saved it ${ago}.`;
   const words = (s: (string | null)[]) => s.filter((x) => x !== null).join(' ');
-  const hi = (rest: string) => (who === null ? rest : `${who}, ${rest}`);
   if (row !== null && row.day !== null) {
-    const days = daysBetween(p.today, row.day);
-    const when = days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${String(days)} days`;
     const f = p.facts.event?.rows.get(card.item.listingId);
     const [date, time] = (eventWhenLabel(f?.event_date ?? null, f?.event_time ?? null) ?? '').split(
       ' · ',
     );
     return {
       ...card,
-      heading: hi(`${card.title} is ${when}`),
+      heading: eventHeading(who, card.title, daysBetween(p.today, row.day)),
       sub: words([saved, row.stock === null ? null : (SELLING[row.stock] ?? null)]),
       left: { label: 'When', value: date ?? '', line: time ?? null },
       right: { label: 'Tickets', line: clean(f?.location) },
+      unsure,
     };
   }
-  const still = `still thinking about ${card.title}?`;
   return {
     ...card,
-    heading: who === null ? `S${still.slice(1)}` : `${who}, ${still}`,
+    heading:
+      who === null
+        ? `Still thinking about ${card.title}?`
+        : `${who}, still thinking about ${card.title}?`,
     sub: words([saved]),
     left: null,
     right: null,
+    unsure,
   };
 }
 
@@ -284,10 +296,13 @@ const strip = ({ day: _d, start: _s, stock: _k, ...card }: Row): SavedCard => ca
 const over = (c: SavedCard) => (c.state === 'gone' ? 2 : c.state === 'ended' ? 1 : 0);
 
 export function savedPage(p: Input): SavedPage {
-  const live = p.bookings.filter((b) => b.paid && b.when !== 'past' && LIVE.has(b.status));
+  const live = (p.bookings ?? []).filter((b) => b.paid && b.when !== 'past' && LIVE.has(b.status));
   const booked = new Set(
     live.flatMap((b) => (b.listingId == null ? [] : [keyOf(b.kind, b.listingId)])),
   );
+  // The offline copy has no listing id, so a booking there can't be matched to what was saved.
+  const unsure = (event: boolean) =>
+    p.bookings === null || live.some((b) => (b.kind === 'event') === event && b.listingId == null);
   const rows = p.items
     .filter((i) => i.kind === 'event')
     .map((i) => eventRow(i, p, booked))
@@ -305,37 +320,45 @@ export function savedPage(p: Input): SavedPage {
 
   // Only something they can still get leads: not sold out, not started, not already booked.
   const next = rows.find(
-    (r) => r.day !== null && r.note === null && r.stock !== null && SELLING[r.stock] !== undefined,
+    (r) =>
+      p.settled &&
+      r.day !== null &&
+      r.note === null &&
+      r.stock !== null &&
+      SELLING[r.stock] !== undefined,
   );
-  const stay = next === undefined ? stays.find((s) => over(s) === 0 && s.note === null) : undefined;
+  // "Still thinking about it?" is only for a place they surely haven't booked.
+  const stay =
+    p.settled && next === undefined && !unsure(false)
+      ? stays.find((s) => over(s) === 0 && s.note === null)
+      : undefined;
   const lead =
     next !== undefined
-      ? leadOf(strip(next), next, p)
+      ? leadOf(strip(next), next, p, unsure(true))
       : stay !== undefined
-        ? leadOf(stay, null, p)
+        ? leadOf(stay, null, p, false)
         : null;
 
   let left = rows.filter((r) => r !== next);
   const during = live
     .filter((b) => b.kind !== 'event')
     .flatMap((b): SavedStay[] => {
-      const places = placesOf(b);
-      const place = placeName(b, places);
-      if (place === null) return [];
+      const place = placeName(b, placesOf(b));
+      if (place === null || !p.settled) return [];
       const events = left.flatMap((r) => {
         const { day } = r;
         if (r.state !== 'live' || day === null || day < b.start || day > b.end) return [];
         const where = p.facts.event?.rows.get(r.item.listingId)?.location ?? null;
-        return namesPlace(where, places) ? [{ row: r, tag: tagFor(b, day) }] : [];
+        return namesPlace(where, place) ? [{ row: r, tag: tagFor(b, day) }] : [];
       });
       if (events.length === 0) return [];
       left = left.filter((r) => !events.some((e) => e.row === r));
-      const at = b.title === null ? 'You’re there' : `You’re at ${b.title}`;
+      const dates = longRange(b.start, b.end);
       return [
         {
           key: keyOf(b.kind, b.id),
           place,
-          line: `${at}, ${longRange(b.start, b.end)}`,
+          line: b.title === null ? `You’re there ${dates}` : `You’re at ${b.title}, ${dates}`,
           events: events.map((e) => ({ ...strip(e.row), tag: e.tag })),
         },
       ];
