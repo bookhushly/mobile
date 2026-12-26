@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 
@@ -10,6 +11,8 @@ import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useSaved } from '@/features/customer/hooks/useSaved';
 import { useSavedFacts } from '@/features/customer/hooks/useSavedFacts';
 import { useSavedNotices } from '@/features/customer/hooks/useSavedNotices';
+import { useServerMinute } from '@/features/customer/hooks/useServerNow';
+import { useSteadyReads } from '@/features/customer/hooks/useSteadyReads';
 import { AccountCover, COVER_CLOCK, COVER_RISE } from '@/features/customer/ui/AccountCover';
 import { BrowseTiles } from '@/features/customer/ui/BrowseTiles';
 import { CoverPage } from '@/features/customer/ui/CoverPage';
@@ -18,7 +21,6 @@ import { SavedBanner, savedBannerShown } from '@/features/customer/ui/SavedBanne
 import { SavedLeadCard } from '@/features/customer/ui/SavedLeadCard';
 import { SavedRow } from '@/features/customer/ui/SavedRow';
 import { SavedStayCard } from '@/features/customer/ui/SavedStayCard';
-import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
 import {
@@ -104,13 +106,18 @@ export function SavedScreen({
   const saved = useSaved(userId);
   const { items } = saved;
   const { facts, pending, refetch: refetchFacts } = useSavedFacts(items);
-  const { profile } = useProfile(userId);
+  const { profile, loading: profileLoading } = useProfile(userId);
   const { bookings, loading: bookingsLoading, refetch: refetchBookings } = useMyBookings(userId);
   const [refreshing, setRefreshing] = useState(false);
-  // Settles once: a later refresh or heart never takes the lead away while it reads again.
-  const [settled, setSettled] = useState(false);
-  if (!settled && !saved.loading && items.length > 0 && !pending && !bookingsLoading)
-    setSettled(true);
+  const name = profile?.name ?? null;
+  const { shown, release } = useSteadyReads({
+    listed: !saved.loading && items.length > 0,
+    ready: !pending && !bookingsLoading && !profileLoading,
+    focused: useIsFocused(),
+    reads: { facts, bookings, name },
+  });
+  // State, not a read during render: React Compiler would keep that until the data changed.
+  const nowMs = minuteOf(useServerMinute());
   useSavedNotices(saved);
 
   const refresh = () => {
@@ -121,6 +128,7 @@ export function SavedScreen({
     void Promise.all([saved.refetch(), refetchFacts(), refetchBookings()])
       .catch(() => undefined)
       .finally(() => {
+        release();
         setRefreshing(false);
       });
   };
@@ -183,18 +191,19 @@ export function SavedScreen({
       </CoverPage>
     );
 
-  const nowMs = minuteOf(clock.serverNow());
-  const page = saved.loading
-    ? null
-    : savedPage({
-        items,
-        facts,
-        bookings: bookings === null ? null : [...bookings.today, ...bookings.upcoming],
-        settled,
-        name: profile?.name ?? null,
-        today: lagosToday(nowMs),
-        nowMs,
-      });
+  const lists = shown?.reads.bookings ?? null;
+  const page =
+    saved.loading || shown === null
+      ? null
+      : savedPage({
+          items,
+          facts: shown.reads.facts,
+          bookings: lists === null ? null : [...lists.today, ...lists.upcoming],
+          settled: shown.settled,
+          name: shown.reads.name,
+          today: lagosToday(nowMs),
+          nowMs,
+        });
   const lead = page?.lead ?? null;
   return (
     <Screen
@@ -206,8 +215,6 @@ export function SavedScreen({
     >
       <AccountCover title="Saved" image={lead?.image ?? null} nextLine={null} fallback={COVER} />
       {page === null ? <SkeletonRows count={4} /> : null}
-      {/* What leads is still being worked out: its place is held, and the list is there to use. */}
-      {page !== null && !settled ? <SkeletonRows count={1} /> : null}
       {lead === null ? null : (
         <View style={{ marginTop: -CARD_RISE }}>
           <SavedLeadCard

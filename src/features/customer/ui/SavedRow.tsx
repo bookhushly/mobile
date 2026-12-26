@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { PixelRatio, Pressable, useWindowDimensions, View } from 'react-native';
+import { PixelRatio, Pressable, View } from 'react-native';
 
 import type { SavedCard } from '@/features/customer/domain/savedPage';
 import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
@@ -8,12 +8,10 @@ import { HeartButton } from '@/features/customer/ui/HeartButton';
 import { ROW_PHOTO } from '@/features/customer/ui/MiniCards';
 import { PillButton } from '@/features/customer/ui/PillButton';
 import { savedPrice } from '@/features/customer/ui/savedPrice';
+import { useStacked } from '@/features/customer/ui/useStacked';
 import { borderWidth, color, radius, space } from '@/shared/theme';
 import { Icon, Text } from '@/shared/ui';
 
-/** Below this, or with larger text, two lines would cut a name: it runs as long as it needs. */
-const NARROW = 360;
-const LARGE_TEXT = 1.2;
 /** As a photo whose content didn't load (MiniCards): this listing isn't there to open. */
 const FADED = 0.45;
 
@@ -21,8 +19,8 @@ type Props = { card: SavedCard; last: boolean; onOpen: () => void; onToggle: () 
 
 /** A saved listing in a list, shaped like a booking row: photo, name, a line, then its price. */
 export function SavedRow({ card, last, onOpen, onToggle }: Props) {
-  const { width, fontScale } = useWindowDimensions();
-  const lines = width < NARROW || fontScale > LARGE_TEXT ? undefined : 2;
+  // Narrow or larger text: two lines would cut a name, so it runs as long as it needs.
+  const lines = useStacked() ? undefined : 2;
   const over = card.state === 'gone' || card.state === 'ended';
   const price = savedPrice(card.price);
   const foot = card.note ?? price?.shown ?? null;

@@ -19,7 +19,7 @@ export function SavedStayCard({ card, onOpen, onToggle }: Props) {
     card.image,
     PixelRatio.getPixelSizeForLayoutSize(Math.min(width, layout.formMaxWidth)),
   );
-  const line = card.note === null ? card.line : `${card.line} · ${card.note}`;
+  const label = [card.title, card.tag, card.line, card.note].filter((s) => s !== null).join(', ');
   const box = {
     height: PHOTO,
     borderTopLeftRadius: radius.r4,
@@ -38,7 +38,7 @@ export function SavedStayCard({ card, onOpen, onToggle }: Props) {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${card.title}, ${card.tag}, ${line}`}
+        accessibilityLabel={label}
         onPress={onOpen}
         style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
       >
@@ -67,8 +67,10 @@ export function SavedStayCard({ card, onOpen, onToggle }: Props) {
             {card.title}
           </Text>
           <Text variant="bodySm" tone="textSecondary" numberOfLines={2}>
-            {line}
+            {card.line}
           </Text>
+          {/* Its own line, so a long venue can't cut off "Sold out". */}
+          {card.note === null ? null : <Text variant="label">{card.note}</Text>}
         </View>
       </Pressable>
       <View style={{ position: 'absolute', top: space.s3, right: space.s3 }}>

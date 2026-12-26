@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import type { SavedLead } from '@/features/customer/domain/savedPage';
 import { HeartButton } from '@/features/customer/ui/HeartButton';
 import { savedPrice } from '@/features/customer/ui/savedPrice';
+import { useStacked } from '@/features/customer/ui/useStacked';
 import { color, elevation, radius, space } from '@/shared/theme';
 import { Button, Text } from '@/shared/ui';
 
@@ -60,6 +61,7 @@ function Fact({
 // they need to decide and the one button. The rest of the page is theirs to browse.
 export function SavedLeadCard({ lead, onOpen, onToggle }: Props) {
   const price = savedPrice(lead.price);
+  const stacked = useStacked();
   return (
     <View
       testID="saved-lead"
@@ -96,19 +98,23 @@ export function SavedLeadCard({ lead, onOpen, onToggle }: Props) {
         )
       ) : (
         <View
-          // Large text: the second fact drops under the first instead of being squeezed.
           style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
+            flexDirection: stacked ? 'column' : 'row',
             justifyContent: 'space-between',
             gap: space.s5,
           }}
         >
           <Fact {...lead.left} spoken={lead.left.value} end={false} />
           {lead.right === null ? null : price !== null ? (
-            <Fact {...lead.right} value={price.shown} spoken={price.spoken} end />
+            <Fact {...lead.right} value={price.shown} spoken={price.spoken} end={!stacked} />
           ) : lead.right.line !== null ? (
-            <Fact label="Where" value={lead.right.line} spoken={lead.right.line} line={null} end />
+            <Fact
+              label="Where"
+              value={lead.right.line}
+              spoken={lead.right.line}
+              line={null}
+              end={!stacked}
+            />
           ) : null}
         </View>
       )}

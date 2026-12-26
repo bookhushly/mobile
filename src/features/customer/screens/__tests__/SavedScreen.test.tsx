@@ -6,6 +6,7 @@ import { savedDb, type SavedInput, type SavedItem } from '@/features/customer/ap
 import { savedFactsDb } from '@/features/customer/api/savedFactsDb';
 import type { BookingLists } from '@/features/customer/hooks/useMyBookings';
 import { NOTICE_MS } from '@/features/customer/hooks/useSavedNotices';
+import { HOLD_MS } from '@/features/customer/hooks/useSteadyReads';
 import { SavedScreen } from '@/features/customer/screens/SavedScreen';
 import {
   savedApartmentFacts,
@@ -19,7 +20,7 @@ import { makeQueryClient, NOON, USER, wrapper } from '../../hooks/__tests__/cust
 // The real useSaved over a fake saved_listings table: the screen's writes go through the hook's
 // queue, rollback and refetch exactly as on a device.
 jest.mock('@/shared/api/instance', () => ({ api: {}, clock: { serverNow: () => mockNow } }));
-const mockNow = NOON;
+let mockNow = NOON;
 jest.mock('@/shared/supabase/client', () => ({ supabase: { auth: {} } }));
 jest.mock('@/features/customer/api/savedDb', () => ({
   savedDb: { list: jest.fn(), save: jest.fn(), unsave: jest.fn(), isSaved: jest.fn() },
@@ -39,8 +40,9 @@ jest.mock('@/features/customer/hooks/useProfile', () => ({
 }));
 let mockBookings: BookingLists | null = null;
 let mockBookingsLoading = false;
+let mockFocused = true;
 const mockRefetchBookings = jest.fn(() => Promise.resolve());
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 
 const HOTEL: SavedInput = {
   listingId: 'h1',
@@ -119,6 +121,8 @@ beforeEach(() => {
   });
   mockBookings = { today: [], upcoming: [], past: [] };
   mockBookingsLoading = false;
+  mockFocused = true;
+  mockNow = NOON;
   // Listed today: whatever was asked for, unless a test says otherwise.
   jest.spyOn(savedFactsDb, 'events').mockImplementation((ids) =>
     Promise.resolve(
@@ -255,28 +259,88 @@ it('when prices can’t be read, the list still shows and nothing is called clos
   expect(screen.queryByText('This listing isn’t available right now')).toBeNull();
 });
 
-it('while prices load the list is there to use, and nothing leads yet', async () => {
-  jest.spyOn(savedFactsDb, 'hotels').mockReturnValue(new Promise(() => undefined));
-  const p = props();
-  await render(<SavedScreen {...p} />, { wrapper: wrapper(qc) });
-  await fireEvent.press(await screen.findByRole('button', { name: /^Harbour Suites/ }));
-  expect(p.onOpenListing).toHaveBeenCalledWith('hotel', 'h1');
-  expect(screen.queryByTestId('saved-lead')).toBeNull();
+describe('nothing moves once the list can be tapped', () => {
+  const hold = () =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(HOLD_MS);
+    });
+  async function late() {
+    mockBookings = null;
+    mockBookingsLoading = true;
+    const p = props();
+    const { rerender } = await render(<SavedScreen {...p} />, { wrapper: wrapper(qc) });
+    await settle();
+    expect(screen.queryByText('Harbour Suites')).toBeNull();
+    await hold();
+    expect(screen.getByText('Harbour Suites')).toBeTruthy();
+    expect(screen.queryByTestId('saved-lead')).toBeNull();
+    const again = () => rerender(<SavedScreen {...p} />);
+    // The bookings answer after the list was shown.
+    mockBookings = { today: [], upcoming: [], past: [] };
+    mockBookingsLoading = false;
+    await again();
+    expect(screen.queryByTestId('saved-lead')).toBeNull();
+    return again;
+  }
+
+  it('slow bookings: the list shows without a lead until the next visit', async () => {
+    const again = await late();
+    mockFocused = false;
+    await again();
+    mockFocused = true;
+    await again();
+    expect(screen.getByTestId('saved-lead')).toBeTruthy();
+  });
+
+  it('slow bookings: a refresh brings the lead', async () => {
+    await late();
+    await pullToRefresh();
+    await settle();
+    expect(screen.getByTestId('saved-lead')).toBeTruthy();
+  });
+
+  it('slow prices don’t change or reorder the rows already shown', async () => {
+    let answer: () => void = () => undefined;
+    const real = await savedFactsDb.events(['e1']);
+    jest.spyOn(savedFactsDb, 'events').mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(real);
+        };
+      }),
+    );
+    const p = props();
+    await render(<SavedScreen {...p} />, { wrapper: wrapper(qc) });
+    await settle();
+    await hold();
+    expect(screen.getByText('Eko Hotel · saved yesterday')).toBeTruthy();
+    await act(async () => {
+      answer();
+      await jest.advanceTimersByTimeAsync(100);
+    });
+    expect(screen.getByText('Eko Hotel · saved yesterday')).toBeTruthy();
+    expect(screen.queryByTestId('saved-lead')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /^Harbour Suites/ }));
+    expect(p.onOpenListing).toHaveBeenCalledWith('hotel', 'h1');
+  });
 });
 
-it('waits for the bookings before anything leads; unread, it doesn’t sell the event', async () => {
+it('bookings that can’t be read: the lead doesn’t sell the event', async () => {
   mockBookings = null;
-  mockBookingsLoading = true;
-  const p = props();
-  const { rerender } = await render(<SavedScreen {...p} />, { wrapper: wrapper(qc) });
-  await settle();
-  expect(screen.getByText('Afrobeats night')).toBeTruthy();
-  expect(screen.queryByTestId('saved-lead')).toBeNull();
-  mockBookingsLoading = false;
-  await rerender(<SavedScreen {...p} />);
+  await show();
   const lead = within(screen.getByTestId('saved-lead'));
   expect(lead.getByRole('button', { name: 'See the event' })).toBeTruthy();
   expect(lead.queryByRole('button', { name: 'Get tickets' })).toBeNull();
+});
+
+it('the words follow the clock with the page open', async () => {
+  await show();
+  expect(screen.getByText('Ada, Afrobeats night is in 12 days')).toBeTruthy();
+  mockNow = NOON + 24 * 60 * 60 * 1000;
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(60_000);
+  });
+  expect(screen.getByText('Ada, Afrobeats night is in 11 days')).toBeTruthy();
 });
 
 it('removing one keeps the other prices, even when the new read fails', async () => {

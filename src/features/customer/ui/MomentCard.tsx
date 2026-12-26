@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import type { Moment } from '@/features/customer/domain/bookingMoment';
 import { PillButton } from '@/features/customer/ui/PillButton';
+import { useStacked } from '@/features/customer/ui/useStacked';
 import { color, elevation, radius, space } from '@/shared/theme';
 import { Text } from '@/shared/ui';
 
@@ -21,6 +22,7 @@ type Props = {
 // The card that leads a booking (owner, 2026-12-26, Booking details A): it speaks to the person,
 // changes as the day gets closer, and holds the dates and the one or two things to do now.
 export function MomentCard({ moment, when, actions }: Props) {
+  const stacked = useStacked();
   return (
     <View
       testID="booking-moment"
@@ -46,17 +48,15 @@ export function MomentCard({ moment, when, actions }: Props) {
       <View
         accessible
         accessibilityLabel={when.map((w) => `${w.label}, ${w.value}`).join('. ')}
-        // Large text: the second date drops under the first instead of being squeezed.
         style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
+          flexDirection: stacked ? 'column' : 'row',
           justifyContent: 'space-between',
           gap: space.s5,
         }}
       >
         {when.map((w, i) => {
           const [day, ...time] = w.value.split(' · ');
-          const align = i === 0 ? 'left' : 'right';
+          const align = i === 0 || stacked ? 'left' : 'right';
           return (
             <View key={w.label}>
               <Text variant="bodySm" tone="textSecondary" align={align}>
