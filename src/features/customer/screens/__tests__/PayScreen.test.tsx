@@ -39,10 +39,14 @@ jest.mock('@/shared/config/features', () => ({
   },
 }));
 const mockOpenWeb = jest.fn();
+const mockOpenMaps = jest.fn();
 jest.mock('@/features/customer/ui/links', () => ({
   WEB_DASHBOARD: 'https://bookhushly.com/dashboard/customer',
   openWeb: (url: string) => {
     mockOpenWeb(url);
+  },
+  openMaps: (query: string) => {
+    mockOpenMaps(query);
   },
 }));
 type Removal = { preventDefault: jest.Mock };
@@ -384,17 +388,41 @@ it('a payment open elsewhere offers Check again', async () => {
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
 });
 
-it('done shows View tickets for an event', async () => {
+it('an event Done is about going: the tickets, the day, and Show my tickets', async () => {
   setRow(EVENT_ROW);
   setPayment({ step: 'done', reference: 'r1' });
   await renderPay('event');
-  expect(screen.getByText('You’re booked')).toBeTruthy();
-  expect(screen.getByText('Confirmation sent to s•••n@example.com')).toBeTruthy();
+  expect(screen.getByText('You’re going, Ada!')).toBeTruthy();
+  expect(screen.getByText('Lagos Jazz Night is in 9 days')).toBeTruthy();
+  expect(
+    screen.getByLabelText('Your tickets: VIP, Ticket 1 of 2; VIP, Ticket 2 of 2'),
+  ).toBeTruthy();
   expect(mockCue).toHaveBeenCalledWith('success');
-  await fireEvent.press(screen.getByRole('button', { name: 'View tickets' }));
+  // No place on this event: nothing to get directions to.
+  expect(screen.queryByRole('button', { name: 'Directions' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show my tickets' }));
   expect(handlers.onViewTickets).toHaveBeenCalledWith(ID);
-  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
   expect(handlers.onDone).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['Terra Kulture, Victoria Island', null, true],
+  ['Online', null, false],
+  ['Zoom', 'true', false],
+])('Directions for an event at %s', async (location, isOnline, shown) => {
+  setRow(
+    eventBookingRow.parse({
+      ...EVENT_ROW,
+      payment_status: 'completed',
+      listing: { ...EVENT_ROW.listing, location, is_online: isOnline },
+    }),
+  );
+  await renderPay('event');
+  expect(screen.queryByRole('button', { name: 'Directions' }) !== null).toBe(shown);
+  if (!shown) return;
+  await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
+  expect(mockOpenMaps).toHaveBeenCalledWith(location);
 });
 
 it('a row that reads paid while Checking is Done, with its buttons and Back free (G4)', async () => {
@@ -427,7 +455,7 @@ it('an event Done with no tickets yet says they are being prepared and reads the
   try {
     setRow(FREE_ROW_NO_TICKETS);
     await renderPay('event', { free: true });
-    expect(screen.getByText('You’re booked')).toBeTruthy();
+    expect(screen.getByText(/You’re going/)).toBeTruthy();
     expect(screen.getByTestId('booked-note')).toHaveTextContent(
       'Your tickets are being prepared — they’ll appear in Bookings shortly',
     );
@@ -458,7 +486,7 @@ it('an event Done with its tickets has no preparing line', async () => {
     }),
   );
   await renderPay('event');
-  expect(screen.getByText('You’re booked')).toBeTruthy();
+  expect(screen.getByText(/You’re going/)).toBeTruthy();
   expect(screen.queryByTestId('booked-note')).toBeNull();
 });
 
@@ -666,7 +694,7 @@ const FREE_ROW = eventBookingRow.parse({
 it('free=1 shows Done once the row says paid, and never cancels on leaving', async () => {
   setRow(FREE_ROW);
   await renderPay('event', { free: true });
-  expect(screen.getByText('You’re booked')).toBeTruthy();
+  expect(screen.getByText(/You’re going/)).toBeTruthy();
   expect(mockCue).toHaveBeenCalledWith('success');
   expect(mockDrop).toHaveBeenCalledWith('u1', 'event', ID);
   removeScreen();
@@ -676,7 +704,7 @@ it('free=1 shows Done once the row says paid, and never cancels on leaving', asy
 it('free=1 waits for the row before saying anything', async () => {
   setRow(undefined);
   await renderPay('event', { free: true });
-  expect(screen.queryByText('You’re booked')).toBeNull();
+  expect(screen.queryByText(/You’re going/)).toBeNull();
   expect(screen.queryByTestId('pay-button')).toBeNull();
   expect(mockCue).not.toHaveBeenCalled();
   expect(mockDrop).not.toHaveBeenCalled();
@@ -687,7 +715,7 @@ it.each(['pending', 'failed'] as const)(
   async (status) => {
     setRow(eventBookingRow.parse({ ...EVENT_ROW, payment_status: status }));
     await renderPay('event', { free: true });
-    expect(screen.queryByText('You’re booked')).toBeNull();
+    expect(screen.queryByText(/You’re going/)).toBeNull();
     expect(screen.getByTestId('pay-button')).toBeTruthy();
     expect(mockDrop).not.toHaveBeenCalled();
     expect(mockCue).not.toHaveBeenCalled();
@@ -697,7 +725,7 @@ it.each(['pending', 'failed'] as const)(
 it('free=1 on a null payment status is reviewed, never booked', async () => {
   setRow(eventBookingRow.parse({ ...EVENT_ROW, payment_status: null }));
   await renderPay('event', { free: true });
-  expect(screen.queryByText('You’re booked')).toBeNull();
+  expect(screen.queryByText(/You’re going/)).toBeNull();
   expect(mockDrop).not.toHaveBeenCalled();
 });
 
@@ -705,7 +733,7 @@ it('free=1 on a booking not on this account reads Booking not found', async () =
   setRow(null);
   await renderPay('event', { free: true });
   expect(screen.getByText('Booking not found')).toBeTruthy();
-  expect(screen.queryByText('You’re booked')).toBeNull();
+  expect(screen.queryByText(/You’re going/)).toBeNull();
   expect(mockDrop).not.toHaveBeenCalled();
 });
 

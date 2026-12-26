@@ -58,6 +58,10 @@ export const palette = {
   eventNight: '#1F1147',
   eventTint: 'rgba(20,10,48,0.66)',
   eventGold: '#FDE68A',
+  // Confetti once a booking is paid, with gold and white. Never text, never a state.
+  confettiPink: '#F472B6',
+  confettiViolet: '#A78BFA',
+  confettiGreen: '#34D399',
   // The "Next stay" pill over the cover: white text at 12:1 or more on any photo.
   coverPill: 'rgba(20,20,20,0.72)',
 } as const;

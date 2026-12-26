@@ -8,14 +8,11 @@ import { motion, space } from '@/shared/theme';
 import { Button, Screen, SuccessMark, Text, useMotionTier } from '@/shared/ui';
 
 type Props = {
-  isEvent: boolean;
   title: string;
-  /** Dates or event time. */
+  /** The stay's dates. */
   when: string;
   /** Where the confirmation went; the line is left out without one. */
   email: string | null;
-  /** A line under the title, e.g. tickets still being prepared (G5). */
-  note?: string | null;
   onView: () => void;
   onDone: () => void;
   /** Below the facts: the trip suggestions. */
@@ -44,17 +41,9 @@ function Tick() {
   );
 }
 
-// Spec P20, Mobbin §5: "You're booked", key facts, View tickets / View booking, then Done.
-export function BookedDone({
-  isEvent,
-  title,
-  when,
-  note = null,
-  email,
-  onView,
-  onDone,
-  extra,
-}: Props) {
+// Spec P20, Mobbin §5: "You're booked", key facts, View booking, then Done. Stays only:
+// an event has its own page (EventDone).
+export function BookedDone({ title, when, email, onView, onDone, extra }: Props) {
   // Haptic only, never the gate's sounds (not loaded).
   const [feedback] = useState(createFeedback);
   // StrictMode (dev) runs mount effects twice; the ref keeps it to one buzz.
@@ -70,7 +59,7 @@ export function BookedDone({
       scroll
       footer={
         <View style={{ gap: space.s3 }}>
-          <Button label={isEvent ? 'View tickets' : 'View booking'} onPress={onView} />
+          <Button label="View booking" onPress={onView} />
           <Button label="Done" variant="secondary" onPress={onDone} />
         </View>
       }
@@ -85,11 +74,6 @@ export function BookedDone({
         >
           You’re booked
         </Text>
-        {note !== null ? (
-          <Text variant="body" tone="textSecondary" testID="booked-note">
-            {note}
-          </Text>
-        ) : null}
         <View style={{ gap: space.s2 }}>
           {title !== '' ? <Text variant="bodyStrong">{title}</Text> : null}
           {when !== '' ? (

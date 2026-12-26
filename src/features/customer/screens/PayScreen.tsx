@@ -12,7 +12,8 @@ import {
   ticketStub,
   type PayWordsState,
 } from '@/features/customer/domain/checkout/payWords';
-import { eventRefund } from '@/features/customer/domain/eventPage';
+import { isOnline } from '@/features/customer/domain/joinLink';
+import { eventRefund, isOnlinePlace } from '@/features/customer/domain/eventPage';
 import { useListing } from '@/features/customer/hooks/useListing';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useServerMinute } from '@/features/customer/hooks/useServerNow';
@@ -33,6 +34,11 @@ import { sentNotice } from '@/features/customer/hooks/sentNotice';
 import { usePayment, type ReviewCancel, type PayKind } from '@/features/customer/hooks/usePayment';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
 import { NoticeScreen } from '@/features/customer/screens/NoticeScreen';
+import { goingLine, goingTickets } from '@/features/customer/domain/checkout/goingWords';
+import { webListingUrl } from '@/features/customer/domain/discover';
+import { shareListing } from '@/features/customer/ui/ListingActions';
+import { openMaps } from '@/features/customer/ui/links';
+import { EventDone } from '@/features/customer/ui/checkout/EventDone';
 import { BookedDone } from '@/features/customer/ui/checkout/BookedDone';
 import type { CrossSellItem } from '@/features/customer/domain/trips/trips';
 import { TripCrossSell } from '@/features/customer/ui/trips/TripCrossSell';
@@ -299,17 +305,51 @@ function Pay({
     onStartAgain(startAgainTarget(kind, entry, row));
   };
 
-  if (done) {
+  if (done && isEvent) {
+    const l = row != null && 'listing' in row ? row.listing : null;
+    const place = l?.location?.trim() ?? '';
     return (
-      <BookedDone
-        isEvent={kind === 'event'}
+      <EventDone
+        firstName={firstNameOf(profile?.name)}
         title={summary.title}
-        when={summary.when}
+        line={goingLine(summary.title, l, minute)}
+        image={summary.image}
+        tickets={
+          row != null && 'ticket_details' in row
+            ? goingTickets(row.tickets, row.ticket_details)
+            : []
+        }
         note={ticketsPreparing ? TICKETS_PREPARING : null}
         email={guestEmail}
         onView={() => {
-          if (kind === 'event') onViewTickets(id);
-          else onViewBooking(kind, id);
+          onViewTickets(id);
+        }}
+        onDone={onDone}
+        onShare={
+          l === null
+            ? null
+            : () => {
+                shareListing(summary.title, webListingUrl('event', l.id));
+              }
+        }
+        onDirections={
+          place === '' || isOnlinePlace(place) || isOnline(l?.is_online)
+            ? null
+            : () => {
+                openMaps(place);
+              }
+        }
+      />
+    );
+  }
+  if (done) {
+    return (
+      <BookedDone
+        title={summary.title}
+        when={summary.when}
+        email={guestEmail}
+        onView={() => {
+          onViewBooking(kind, id);
         }}
         onDone={onDone}
         extra={
