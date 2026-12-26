@@ -1,3 +1,5 @@
+import { statusWord } from '@/features/customer/domain/bookingRowText';
+import { countdown } from '@/features/customer/domain/journey';
 import {
   clockLabel,
   fromApartment,
@@ -5,6 +7,7 @@ import {
   fromReceived,
   fromHotel,
   kindWord,
+  shownStatus,
   splitBookings,
   type MyBooking,
 } from '@/features/customer/domain/myBookings';
@@ -592,6 +595,22 @@ describe('fromApartment', () => {
   it('counts only paid as paid', () => {
     expect(fromApartment(ap(), TODAY).paid).toBe(true);
     expect(fromApartment(ap({ payment_status: 'pending' }), TODAY).paid).toBe(false);
+  });
+
+  it('says Refunded only once an amount is recorded', () => {
+    const shown = (p: Partial<ApartmentBookingRow>) => shownStatus(fromApartment(ap(p), TODAY));
+    const total = 100000;
+    expect(shown({ payment_status: 'refunded', total_amount: total })).toBe('Refund not confirmed');
+    expect(shown({ payment_status: 'refunded', total_amount: total, refund_amount: 40000 })).toBe(
+      'Partly refunded',
+    );
+    expect(shown({ payment_status: 'refunded', total_amount: total, refund_amount: total })).toBe(
+      'Refunded',
+    );
+    const hotel = fromHotel(ho({ payment_status: 'refunded' }), TODAY);
+    expect(statusWord(hotel)).toBe('Refund not confirmed');
+    const event = fromEvent(ev({ payment_status: 'refunded' }), TODAY);
+    expect(countdown(event, TODAY)).toBe('Refund not confirmed');
   });
 
   it.each(['refunded', 'partially_refunded'] as const)('%s → Refunded', (s) => {

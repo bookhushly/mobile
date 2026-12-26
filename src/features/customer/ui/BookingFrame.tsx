@@ -5,16 +5,16 @@ import { RefreshControl, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { holdEndsAt } from '@/features/customer/domain/checkout/paymentFlow';
-import { statusLine, type MoneyBack } from '@/features/customer/domain/bookingMoment';
+import { statusLine } from '@/features/customer/domain/bookingMoment';
+import { useServerMinute, useServerNow } from '@/features/customer/hooks/useServerNow';
+import { type MoneyBack } from '@/features/customer/domain/moneyBack';
 import { kindWord, type BookingKind, type MyBooking } from '@/features/customer/domain/myBookings';
-import { useServerNow } from '@/features/customer/hooks/useServerNow';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
 import { HIDDEN_LINE } from '@/features/customer/ui/BookingRow';
 import { BookingCover, COVER_HEIGHT, COVER_OVERLAP } from '@/features/customer/ui/BookingCover';
 import { BookingStatus } from '@/features/customer/ui/BookingStatus';
 import { openWeb, WEB_DASHBOARD } from '@/features/customer/ui/links';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
-import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { color, layout, space } from '@/shared/theme';
 import {
@@ -109,7 +109,7 @@ export function BookingFrame({
   children,
 }: Props) {
   const [refreshing, setRefreshing] = useState(false);
-  const today = lagosToday(clock.serverNow());
+  const today = lagosToday(useServerMinute());
   // A photo that won't load leaves the page as if it had none, never a grey block.
   const [failed, setFailed] = useState<string | null>(null);
   const own = b?.imageUrl ?? null;

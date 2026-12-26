@@ -3,8 +3,8 @@ import {
   firstNameOf,
   guestsInWords,
   statusLine,
-  type MoneyBack,
 } from '@/features/customer/domain/bookingMoment';
+import { type MoneyBack } from '@/features/customer/domain/moneyBack';
 import { fromApartment, fromEvent, fromHotel } from '@/features/customer/domain/myBookings';
 
 import { ap, ev, ho, TODAY } from '../../hooks/__tests__/customerTestUtils';

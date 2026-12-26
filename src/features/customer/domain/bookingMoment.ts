@@ -1,4 +1,5 @@
-import { clockLabel, type MyBooking } from '@/features/customer/domain/myBookings';
+import type { MoneyBack } from '@/features/customer/domain/moneyBack';
+import { clockLabel, shownStatus, type MyBooking } from '@/features/customer/domain/myBookings';
 import { dayParts, daysBetween, shortDate, type IsoDate } from '@/shared/lib/lagosDay';
 
 // The booking page speaks to the person and changes as the day gets closer (owner, 2026-12-26,
@@ -196,8 +197,6 @@ export function bookingMoment(b: MyBooking, f: Facts): Moment {
 /** Which icon and colour the status on the photo takes. */
 export type StatusMark =
   'done' | 'waiting' | 'inside' | 'past' | 'cancelled' | 'refunded' | 'closed';
-/** What went back; `unconfirmed`: the status says so but no amount was recorded. */
-export type MoneyBack = 'full' | 'part' | 'unconfirmed' | 'none';
 export type StatusLine = { word: string; detail: string | null; mark: StatusMark };
 
 const dayMonth = (d: IsoDate) => {
@@ -225,12 +224,7 @@ export function statusLine(b: MyBooking, today: IsoDate, back: MoneyBack = 'none
       };
     case 'Refunded':
       return {
-        word:
-          back === 'part'
-            ? 'Partly refunded'
-            : back === 'unconfirmed'
-              ? 'Refund not confirmed'
-              : b.status,
+        word: shownStatus({ status: b.status, back }),
         detail: null,
         mark: 'refunded',
       };
