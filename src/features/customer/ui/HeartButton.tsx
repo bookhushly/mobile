@@ -11,12 +11,21 @@ type Props = {
   /** The saved list hasn't loaded yet, so the heart can't know its state. */
   disabled?: boolean;
   onToggle: () => void;
+  /** On the page, not on a photo: no disc behind it. */
+  bare?: boolean;
   testID?: string;
 };
 
 // Spec §6 / D9: a toggle with `selected`; "Save X" / "Remove X from saved". Saved is shown by the
 // fill as well as the colour. No bounce: only the kit press scale, which Reduce Motion turns off.
-export function HeartButton({ title, saved, disabled = false, onToggle, testID }: Props) {
+export function HeartButton({
+  title,
+  saved,
+  disabled = false,
+  onToggle,
+  bare = false,
+  testID,
+}: Props) {
   const d = useDensity();
   return (
     <PressableScale
@@ -34,14 +43,18 @@ export function HeartButton({ title, saved, disabled = false, onToggle, testID }
           borderRadius: d.minTarget / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: color.surface,
-          borderWidth: borderWidth.hairline,
-          borderColor: color.border,
+          ...(bare
+            ? {}
+            : {
+                backgroundColor: color.surface,
+                borderWidth: borderWidth.hairline,
+                borderColor: color.border,
+              }),
           opacity: disabled ? 0.5 : 1,
         }}
       >
         <Heart
-          size={iconSize.sm}
+          size={bare ? iconSize.md : iconSize.sm}
           strokeWidth={iconStroke}
           color={saved ? color.actionFill : color.textPrimary}
           fill={saved ? color.actionFill : 'transparent'}

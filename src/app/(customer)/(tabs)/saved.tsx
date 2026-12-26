@@ -39,6 +39,9 @@ function SignedInSaved({ userId }: { userId: string }) {
       onBrowse={() => {
         router.navigate('/explore');
       }}
+      onBrowseCategory={(category) => {
+        router.push({ pathname: '/results', params: { category } });
+      }}
       onSignInAgain={() => {
         signOut();
       }}

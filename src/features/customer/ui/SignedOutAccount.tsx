@@ -13,7 +13,7 @@ import {
 import { View } from 'react-native';
 
 import type { LegalSlug } from '@/features/customer/schemas/content';
-import { AccountCover, COVER_RISE } from '@/features/customer/ui/AccountCover';
+import { AccountCover, COVER_CLOCK, COVER_RISE } from '@/features/customer/ui/AccountCover';
 import { BenefitList, type Benefit } from '@/features/customer/ui/BenefitList';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { color, elevation, radius, space } from '@/shared/theme';
@@ -109,7 +109,7 @@ export function SignedOutAccount({
   onLegal,
 }: Props) {
   return (
-    <Screen scroll overlayHeader>
+    <Screen scroll overlayHeader overlayUntil={COVER_CLOCK}>
       <AccountCover image={null} nextLine={null} />
       <View
         testID="signed-out-account"

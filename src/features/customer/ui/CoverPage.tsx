@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
 import { View, type RefreshControlProps, type ScrollView } from 'react-native';
 
-import { AccountCover } from '@/features/customer/ui/AccountCover';
+import { AccountCover, COVER_CLOCK } from '@/features/customer/ui/AccountCover';
 import { PhotoFan } from '@/features/customer/ui/PhotoFan';
 import { space } from '@/shared/theme';
 import { Screen, Stack, Text, useAnnounce } from '@/shared/ui';
@@ -25,6 +25,8 @@ type Props = {
   /** Between the words and the buttons: something that needs an answer first. */
   notice?: ReactNode;
   actions: ReactNode;
+  /** Under the page (the Undo after a heart). */
+  footer?: ReactNode;
   /** The sections under the buttons. */
   children?: ReactNode;
   refreshControl?: ReactElement<RefreshControlProps>;
@@ -43,7 +45,9 @@ export function CoverPage(p: Props) {
     <Screen
       scroll
       overlayHeader
+      overlayUntil={COVER_CLOCK}
       gap="section"
+      footer={p.footer}
       {...(p.scrollRef === undefined ? {} : { scrollRef: p.scrollRef })}
       {...(p.refreshControl === undefined ? {} : { refreshControl: p.refreshControl })}
     >

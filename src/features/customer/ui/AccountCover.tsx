@@ -16,6 +16,11 @@ export const COVER_HEIGHT = 320;
 export const PROFILE_COVER_HEIGHT = 208;
 /** How far the picture (or the signed-out photos) rises into the cover's foot. */
 export const COVER_RISE = 120;
+/**
+ * `overlayUntil` for a page that opens on this cover: the clock is white only while the tint is
+ * behind it. Past the photo's tint it would be white on a pale photo.
+ */
+export const COVER_CLOCK = 64;
 // Shown until they have a trip of their own: the photo the sign-in pages open with.
 const FALLBACK = require('../../../../assets/images/auth/hotel.webp') as number;
 

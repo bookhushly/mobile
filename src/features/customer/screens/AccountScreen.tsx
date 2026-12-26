@@ -15,7 +15,11 @@ import { journey as journeyOf } from '@/features/customer/domain/journey';
 import type { BookingKind, MyBooking } from '@/features/customer/domain/myBookings';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useSaved } from '@/features/customer/hooks/useSaved';
-import { AccountCover, PROFILE_COVER_HEIGHT } from '@/features/customer/ui/AccountCover';
+import {
+  AccountCover,
+  COVER_CLOCK,
+  PROFILE_COVER_HEIGHT,
+} from '@/features/customer/ui/AccountCover';
 import { BookingRail } from '@/features/customer/ui/BookingRail';
 import { JourneyCard } from '@/features/customer/ui/JourneyCard';
 import { SavedRail } from '@/features/customer/ui/SavedRail';
@@ -128,7 +132,7 @@ export function AccountScreen({
   // and a saved rail (T2), then help, legal and sign out in one list (A1, 2026-12-26). The details live in Edit profile, not in a second list here.
   return (
     // The clock turns dark where the picture's white ring reaches it, on this shorter cover.
-    <Screen scroll overlayHeader overlayUntil={PROFILE_COVER_HEIGHT - PICTURE_RISE}>
+    <Screen scroll overlayHeader overlayUntil={COVER_CLOCK}>
       <AccountCover image={trip?.cover ?? null} nextLine={nextLine} height={PROFILE_COVER_HEIGHT} />
       <View style={{ marginTop: -(PICTURE_RISE + space.s5) }}>
         <ProfileCard

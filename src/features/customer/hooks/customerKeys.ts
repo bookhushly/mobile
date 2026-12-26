@@ -74,6 +74,9 @@ export const discoverKeys = {
   rail: (cat: Category, where: ListingsWhere, filters: Filters) =>
     ['discover', 'rail', cat, where, filters] as const,
   listing: (kind: ListingKind, id: string) => ['discover', 'listing', kind, id] as const,
+  /** Fresh dates and prices of the listings someone saved, one read per kind. */
+  savedFacts: (kind: ListingKind, ids: readonly string[]) =>
+    ['discover', 'savedFacts', kind, ids] as const,
   listingIsTest: (kind: ListingKind, id: string) =>
     ['discover', 'listing', kind, id, 'isTest'] as const,
   /** The car rental guide price (public, cached 5 min by the server). */
