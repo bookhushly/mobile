@@ -9,9 +9,9 @@ import {
   packagesLine,
   paymentLine,
   paymentWord,
-  moneyBack,
   directionsTo,
 } from '@/features/customer/domain/detailText';
+import { moneyBack } from '@/features/customer/domain/moneyBack';
 
 it('lists ticket packages', () => {
   expect(packagesLine({ VIP: 2, Regular: 1 })).toBe('2 × VIP, 1 × Regular');

@@ -2,20 +2,23 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
+import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { wallet, type Wallet } from '@/features/customer/offline/wallet';
 import { clock } from '@/shared/api/instance';
 import { lagosToday, type IsoDate } from '@/shared/lib/lagosDay';
 
-// Lagos today, re-read whenever `stamp` changes (a fetch settles: focus, foreground, pull). Held
-// in state rather than read in render: the React Compiler may cache an input-less render read.
+// Lagos today, re-read whenever `stamp` changes (a fetch settles: focus, foreground, pull), and at
+// midnight with the page open, with the minute clock its words use. Held in state rather than read
+// in render: the React Compiler may cache an input-less render read.
 export function useTodayAt(stamp: string): IsoDate {
   const [held, setHeld] = useState(() => ({ stamp, today: lagosToday(clock.serverNow()) }));
+  const ticked = lagosToday(useServerMinute());
   if (held.stamp !== stamp) {
     const next = { stamp, today: lagosToday(clock.serverNow()) };
     setHeld(next);
     return next.today;
   }
-  return held.today;
+  return ticked > held.today ? ticked : held.today;
 }
 
 /**

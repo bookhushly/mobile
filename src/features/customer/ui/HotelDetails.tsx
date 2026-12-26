@@ -2,12 +2,8 @@ import { QrCode } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 
 import { checkInCodeButton } from '@/features/customer/domain/checkInCode';
-import {
-  directionsTo,
-  joinAddress,
-  moneyBack,
-  stayDates,
-} from '@/features/customer/domain/detailText';
+import { directionsTo, joinAddress, stayDates } from '@/features/customer/domain/detailText';
+import { moneyBack } from '@/features/customer/domain/moneyBack';
 import { fromHotel } from '@/features/customer/domain/myBookings';
 import type { HotelBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';

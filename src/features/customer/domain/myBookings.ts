@@ -4,6 +4,7 @@ import type {
   HotelBookingRow,
   ReceivedGroup,
 } from '@/features/customer/schemas/bookings';
+import { moneyBack, type MoneyBack } from '@/features/customer/domain/moneyBack';
 import { serverThumb, thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
 import {
@@ -32,6 +33,8 @@ export type MyBooking = {
   status: string;
   tone: ChipTone;
   paid: boolean;
+  /** What was refunded. Optional: not kept offline, where nothing refunded is listed. */
+  back?: MoneyBack;
   /** Unpaid, not cancelled or refunded, and not over yet. */
   pending: boolean;
   when: When;
@@ -87,6 +90,16 @@ function toneOf(w: Word): ChipTone {
     case 'Refunded':
       return 'neutral';
   }
+}
+
+/**
+ * The status to show. The database says `refunded` before the money has moved, so the word is only
+ * "Refunded" once an amount is recorded, as on the booking's own page.
+ */
+export function shownStatus(b: Pick<MyBooking, 'status' | 'back'>): string {
+  if (b.status !== 'Refunded') return b.status;
+  if (b.back === 'unconfirmed') return 'Refund not confirmed';
+  return b.back === 'part' ? 'Partly refunded' : b.status;
 }
 
 function hhmm(t: string | null): string | null {
@@ -192,6 +205,7 @@ export function fromEvent(row: EventBookingRow, today: IsoDate): MyBooking {
     status: word,
     tone: toneOf(word),
     paid,
+    back: moneyBack(row),
     pending,
     when,
     next,
@@ -261,6 +275,7 @@ type Stay = {
   createdAt: string | null;
   listingId: string | null;
   paid: boolean;
+  back: MoneyBack;
   /** Booking-level word before the payment rule; null = confirmed-like. */
   terminal: 'Cancelled' | 'Checked out' | 'No-show' | 'Refunded' | null;
   inHouse: boolean;
@@ -302,6 +317,7 @@ function fromStay(s: Stay, today: IsoDate): MyBooking {
     status: word,
     tone: toneOf(word),
     paid: s.paid,
+    back: s.back,
     pending,
     when,
     next,
@@ -329,6 +345,7 @@ export function fromHotel(row: HotelBookingRow, today: IsoDate): MyBooking {
       createdAt: row.created_at,
       listingId: h?.id ?? null,
       paid: row.payment_status === 'completed',
+      back: moneyBack(row),
       terminal:
         st === 'cancelled'
           ? 'Cancelled'
@@ -362,6 +379,7 @@ export function fromApartment(row: ApartmentBookingRow, today: IsoDate): MyBooki
       createdAt: row.created_at,
       listingId: a?.id ?? null,
       paid: row.payment_status === 'paid',
+      back: moneyBack(row),
       terminal:
         st === 'cancelled'
           ? 'Cancelled'

@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
 
-import {
-  directionsTo,
-  joinAddress,
-  moneyBack,
-  stayDates,
-} from '@/features/customer/domain/detailText';
+import { directionsTo, joinAddress, stayDates } from '@/features/customer/domain/detailText';
+import { moneyBack } from '@/features/customer/domain/moneyBack';
 import { fromApartment } from '@/features/customer/domain/myBookings';
 import type { ApartmentBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';

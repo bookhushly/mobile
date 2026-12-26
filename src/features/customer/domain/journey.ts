@@ -1,4 +1,9 @@
-import { clockLabel, kindWord, type MyBooking } from '@/features/customer/domain/myBookings';
+import {
+  clockLabel,
+  kindWord,
+  shownStatus,
+  type MyBooking,
+} from '@/features/customer/domain/myBookings';
 import {
   dayParts,
   daysBetween,
@@ -84,7 +89,7 @@ export function journey(lists: Lists): Journey | null {
  * "Tomorrow", "In 28 days"; a past booking keeps its status word.
  */
 export function countdown(b: MyBooking, today: IsoDate): string {
-  if (b.when === 'past') return b.status;
+  if (b.when === 'past') return shownStatus(b);
   const days = daysBetween(today, b.start);
   if (b.when === 'today' || days <= 0) return 'Today';
   return days === 1 ? 'Tomorrow' : `In ${String(days)} days`;

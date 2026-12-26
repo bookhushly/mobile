@@ -2,12 +2,8 @@ import { Ticket, Video } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import {
-  directionsTo,
-  eventDates,
-  moneyBack,
-  packagesLine,
-} from '@/features/customer/domain/detailText';
+import { directionsTo, eventDates, packagesLine } from '@/features/customer/domain/detailText';
+import { moneyBack } from '@/features/customer/domain/moneyBack';
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { canShowTickets } from '@/features/customer/domain/tickets';
 import { useEventJoinLink } from '@/features/customer/hooks/useEventJoinLink';

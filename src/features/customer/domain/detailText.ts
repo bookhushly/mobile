@@ -1,5 +1,6 @@
 // Pure text for the booking details screen (C12).
 import { clockLabel, type BookingKind } from '@/features/customer/domain/myBookings';
+import { moneyBack } from '@/features/customer/domain/moneyBack';
 import { formatNaira } from '@/shared/lib/formatNaira';
 import { daysBetween, shortDate, type IsoDate } from '@/shared/lib/lagosDay';
 
@@ -108,24 +109,6 @@ export function paymentWord(
   if (status === 'partially_refunded') return 'Partly refunded';
   const paid = kind === 'apartment' ? 'paid' : 'completed';
   return status === paid ? 'Paid' : 'Not paid';
-}
-
-/**
- * What went back. The amount decides: hotels store `refunded` whatever it was, and a cancel can
- * write the status before the refund is tried, the amount only once it went through. With no amount
- * (some older refunds too) it is `unconfirmed`: neither "refunded" nor "not refunded".
- */
-export function moneyBack(row: {
-  payment_status: string | null;
-  total_amount: number | null;
-  refund_amount?: number | null | undefined;
-}): 'full' | 'part' | 'unconfirmed' | 'none' {
-  if (row.payment_status !== 'refunded' && row.payment_status !== 'partially_refunded')
-    return 'none';
-  const back = row.refund_amount ?? 0;
-  if (back <= 0) return 'unconfirmed';
-  if (row.total_amount === null) return row.payment_status === 'refunded' ? 'full' : 'part';
-  return back < row.total_amount ? 'part' : 'full';
 }
 
 /** Where Directions goes: the place by name and address; null when there is nowhere to go. */

@@ -1,10 +1,10 @@
 import { countdown, whenLine } from '@/features/customer/domain/journey';
-import { kindWord, type MyBooking } from '@/features/customer/domain/myBookings';
+import { kindWord, shownStatus, type MyBooking } from '@/features/customer/domain/myBookings';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 
 /** The pill's words: what they still have to do, else the status (owner, 2026-12-25, L1). */
 export function statusWord(b: MyBooking): string {
-  return b.pending ? 'Finish paying' : b.status;
+  return b.pending ? 'Finish paying' : shownStatus(b);
 }
 
 /**

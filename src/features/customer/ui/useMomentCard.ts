@@ -1,9 +1,5 @@
-import {
-  bookingMoment,
-  firstNameOf,
-  type Moment,
-  type MoneyBack,
-} from '@/features/customer/domain/bookingMoment';
+import { bookingMoment, firstNameOf, type Moment } from '@/features/customer/domain/bookingMoment';
+import { type MoneyBack } from '@/features/customer/domain/moneyBack';
 import type { MyBooking } from '@/features/customer/domain/myBookings';
 import { useReviewedSet } from '@/features/customer/hooks/useActionMarks';
 import { useServerMinute } from '@/features/customer/hooks/useServerNow';
