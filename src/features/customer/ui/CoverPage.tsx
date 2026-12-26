@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
 import { View, type RefreshControlProps, type ScrollView } from 'react-native';
 
-import { AccountCover } from '@/features/customer/ui/AccountCover';
+import { AccountCover, COVER_CLOCK } from '@/features/customer/ui/AccountCover';
 import { PhotoFan } from '@/features/customer/ui/PhotoFan';
 import { space } from '@/shared/theme';
 import { Screen, Stack, Text, useAnnounce } from '@/shared/ui';
@@ -45,6 +45,7 @@ export function CoverPage(p: Props) {
     <Screen
       scroll
       overlayHeader
+      overlayUntil={COVER_CLOCK}
       gap="section"
       footer={p.footer}
       {...(p.scrollRef === undefined ? {} : { scrollRef: p.scrollRef })}

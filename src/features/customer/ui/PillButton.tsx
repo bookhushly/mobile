@@ -14,14 +14,23 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   icon?: LucideIcon;
+  testID?: string;
 };
 
 /** The small filled grey action inside a row, the size of "See all". */
-export function PillButton({ label, onPress, disabled = false, icon, accessibilityLabel }: Props) {
+export function PillButton({
+  label,
+  onPress,
+  disabled = false,
+  icon,
+  accessibilityLabel,
+  testID,
+}: Props) {
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      testID={testID}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

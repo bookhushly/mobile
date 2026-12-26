@@ -14,7 +14,7 @@ import { View } from 'react-native';
 
 import { searchHelp } from '@/features/customer/domain/helpSearch';
 import { useHelp } from '@/features/customer/hooks/useContent';
-import { AccountCover } from '@/features/customer/ui/AccountCover';
+import { AccountCover, COVER_CLOCK } from '@/features/customer/ui/AccountCover';
 import { FaqRow } from '@/features/customer/ui/FaqRow';
 import { LoadFailed } from '@/features/customer/ui/LoadFailed';
 import { NoraCard } from '@/features/customer/ui/NoraCard';
@@ -66,7 +66,7 @@ export function HelpScreen({ onBack, onOpenTopic, onChatWithNora }: Props) {
   useAnnounce(searching ? (found.length === 0 ? 'No matches' : questions(found.length)) : null);
 
   return (
-    <Screen scroll overlayHeader gap="section">
+    <Screen scroll overlayHeader overlayUntil={COVER_CLOCK} gap="section">
       <AccountCover
         title="How can we help?"
         image={null}

@@ -12,8 +12,15 @@ import { FocusStatusBar } from '@/shared/ui/FocusStatusBar';
 
 /** The cover's height under the status bar; the profile rises into its lower part. */
 export const COVER_HEIGHT = 320;
+/** Signed in: the name sits beside the picture at the photo's foot, so the photo is shorter. */
+export const PROFILE_COVER_HEIGHT = 208;
 /** How far the picture (or the signed-out photos) rises into the cover's foot. */
 export const COVER_RISE = 120;
+/**
+ * `overlayUntil` for a page that opens on this cover: the clock is white only while the tint is
+ * behind it. Past the photo's tint it would be white on a pale photo.
+ */
+export const COVER_CLOCK = 64;
 // Shown until they have a trip of their own: the photo the sign-in pages open with.
 const FALLBACK = require('../../../../assets/images/auth/hotel.webp') as number;
 
@@ -24,6 +31,8 @@ type Props = {
   image: string | null;
   /** "Next stay · The Lagoon House, 22 Jan"; null when nothing is coming up. */
   nextLine: string | null;
+  /** Shorter than the usual cover (the signed-in Account). */
+  height?: number;
   /** The bundled photo shown when `image` is null. */
   fallback?: number;
   /** A button on the title's line, at the right (the bell). */
@@ -42,11 +51,13 @@ export function AccountCover({
   image,
   nextLine,
   fallback = FALLBACK,
+  height = COVER_HEIGHT,
   right,
   top,
   children,
 }: Props) {
-  const fade = top === undefined ? color.coverFade : color.coverFadeLow;
+  // The tint reaches lower when Back pushes the title down, or when the photo itself is shorter.
+  const fade = top === undefined && height >= COVER_HEIGHT ? color.coverFade : color.coverFadeLow;
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0 };
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const { width } = useWindowDimensions();
@@ -55,7 +66,7 @@ export function AccountCover({
       testID="account-cover"
       style={{
         marginHorizontal: -gutter,
-        height: insets.top + COVER_HEIGHT,
+        height: insets.top + height,
         paddingTop: insets.top + space.s5,
         paddingHorizontal: gutter,
         gap: space.s3,
@@ -108,15 +119,15 @@ export function AccountCover({
             flexDirection: 'row',
             alignItems: 'center',
             gap: space.s3,
-            paddingHorizontal: space.s5,
-            paddingVertical: space.s3,
+            paddingHorizontal: space.s3,
+            paddingVertical: space.s2,
             borderRadius: radius.rFull,
             backgroundColor: color.coverPill,
             maxWidth: '100%',
           }}
         >
-          <Icon as={CalendarDays} size="sm" tone="onInverse" />
-          <Text variant="label" tone="onInverse" numberOfLines={2} style={{ flexShrink: 1 }}>
+          <Icon as={CalendarDays} size="xs" tone="onInverse" />
+          <Text variant="labelSm" tone="onInverse" numberOfLines={2} style={{ flexShrink: 1 }}>
             {nextLine}
           </Text>
         </View>

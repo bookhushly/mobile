@@ -10,7 +10,7 @@ import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useSaved } from '@/features/customer/hooks/useSaved';
 import { useSavedFacts } from '@/features/customer/hooks/useSavedFacts';
 import { useSavedNotices } from '@/features/customer/hooks/useSavedNotices';
-import { AccountCover, COVER_HEIGHT, COVER_RISE } from '@/features/customer/ui/AccountCover';
+import { AccountCover, COVER_CLOCK, COVER_RISE } from '@/features/customer/ui/AccountCover';
 import { BrowseTiles } from '@/features/customer/ui/BrowseTiles';
 import { CoverPage } from '@/features/customer/ui/CoverPage';
 import { PillButton } from '@/features/customer/ui/PillButton';
@@ -200,7 +200,7 @@ export function SavedScreen({
     <Screen
       scroll
       overlayHeader
-      overlayUntil={COVER_HEIGHT - CARD_RISE}
+      overlayUntil={COVER_CLOCK}
       footer={footer}
       refreshControl={refreshControl}
     >
