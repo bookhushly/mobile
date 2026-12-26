@@ -37,7 +37,8 @@ export type ActionFacts = {
   review: ReviewTargetOf | null;
 };
 
-function summary(t: ActionTarget, today: IsoDate): MyBooking {
+/** The booking a target is about, as the list and its page show it. */
+export function bookingOf(t: ActionTarget, today: IsoDate): MyBooking {
   switch (t.kind) {
     case 'event':
       return fromEvent(t.row, today);
@@ -50,7 +51,7 @@ function summary(t: ActionTarget, today: IsoDate): MyBooking {
 
 /** Everything the Manage booking section and its sheets show for one booking. */
 export function actionFacts(t: ActionTarget, today: IsoDate, nowMs: number): ActionFacts {
-  const b = summary(t, today);
+  const b = bookingOf(t, today);
   const issued = t.kind === 'event' ? (t.row.tickets?.length ?? 0) : 0;
   const tickets = t.kind === 'event' ? (issued > 0 ? issued : (t.row.guests ?? 0)) : 0;
   return {

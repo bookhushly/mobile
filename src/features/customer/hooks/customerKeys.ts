@@ -31,6 +31,9 @@ export const customerKeys = {
   /** What cancelling one booking gives back now. In memory only, asked again every time. */
   cancelQuote: (u: string, kind: BookingKind, id: string) =>
     ['customer', u, 'cancelQuote', kind, id] as const,
+  /** The refund line on a booking's page: the same quote, kept a minute. In memory only. */
+  refundNote: (u: string, kind: BookingKind, id: string) =>
+    ['customer', u, 'refundNote', kind, id] as const,
   /** An online event's join link (`GET /api/bookings/event/{id}`). In memory only, never persisted. */
   joinLink: (u: string, bookingId: string) => ['customer', u, 'joinLink', bookingId] as const,
   /** Ticket shares (`GET /api/tickets/shares`), sent by me or to me. */

@@ -14,6 +14,7 @@ import {
   useTransferTickets,
   type TransferDone,
 } from '@/features/customer/hooks/useBookingActions';
+import type { RefundLine } from '@/features/customer/hooks/useRefundNote';
 import { useCancelQuote } from '@/features/customer/hooks/useCancelQuote';
 import type { ProfileRow } from '@/features/customer/schemas/profile';
 import { HAS_SHARED_TICKETS, SHARES_PENDING_LOCK } from '@/features/customer/ui/actionText';
@@ -46,6 +47,11 @@ type Props = {
    * still be left. It ends for good when the user picks an action or the wait runs out.
    */
   reviewRequest?: 'waiting' | 'ready';
+  /** The page's top card asks for the review: no second row for it here. */
+  reviewInCard?: boolean;
+  /** Counts the card's "Write a review" taps: each new one opens the form. */
+  reviewTaps?: number;
+  refundNote?: RefundLine;
 };
 
 // Spec E9: the Manage booking rows and their sheets. One sheet at a time; a sheet closes before
@@ -57,6 +63,9 @@ export function BookingActions({
   today,
   onTransferred,
   reviewRequest,
+  reviewInCard = false,
+  reviewTaps = 0,
+  refundNote = null,
 }: Props) {
   const { kind, row } = target;
   const nowMs = clock.serverNow();
@@ -76,6 +85,13 @@ export function BookingActions({
   if (reviewRequest === 'ready' && !reviewAnswered && review.ready && noSheetOpen) {
     setReviewAnswered(true);
     if (f.actions.includes('review') && !review.reviewed) setOpen('review');
+  }
+
+  const [tapsSeen, setTapsSeen] = useState(reviewTaps);
+  if (reviewTaps !== tapsSeen) {
+    setTapsSeen(reviewTaps);
+    setReviewAnswered(true);
+    if (f.actions.includes('review')) setOpen('review');
   }
 
   // A form that covers the page long after the tap is worse than none: the row is still there.
@@ -165,11 +181,12 @@ export function BookingActions({
   return (
     <>
       <ManageBooking
-        actions={f.actions}
+        actions={reviewInCard ? f.actions.filter((a) => a !== 'review') : f.actions}
         refundRequested={refund.requested}
         reviewed={review.reviewed}
         onOpen={openAction}
         lockNote={lockNote}
+        refundNote={refundNote}
       />
       <CancelSheet
         visible={open === 'cancel'}
@@ -187,7 +204,9 @@ export function BookingActions({
           const q = quote.state.kind === 'ready' ? quote.state.quote : null;
           const shown = q !== null && q.paid > 0 ? q.refund : null;
           void cancel.cancel(shown).then((o) => {
-            if (o?.kind === 'refused' && o.reason === 'refundChanged') quote.refetch();
+            if (o?.kind !== 'refused' || o.reason !== 'refundChanged') return;
+            quote.refetch();
+            void qc.invalidateQueries({ queryKey: customerKeys.refundNote(userId, kind, row.id) });
           });
         }}
         onRetryQuote={quote.refetch}

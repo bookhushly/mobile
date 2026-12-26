@@ -2,12 +2,18 @@ import { QrCode } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 
 import { checkInCodeButton } from '@/features/customer/domain/checkInCode';
-import { dayAt, guestsLine, joinAddress, paymentLine } from '@/features/customer/domain/detailText';
+import {
+  directionsTo,
+  joinAddress,
+  moneyBack,
+  stayDates,
+} from '@/features/customer/domain/detailText';
 import { fromHotel } from '@/features/customer/domain/myBookings';
 import type { HotelBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
-import { DetailRows } from '@/features/customer/ui/DetailRows';
-import { openMaps } from '@/features/customer/ui/links';
+import { PaidSection, RoomSection, WhoSection } from '@/features/customer/ui/BookingSections';
+import { MomentCard } from '@/features/customer/ui/MomentCard';
+import { useMomentCard } from '@/features/customer/ui/useMomentCard';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 import { Button } from '@/shared/ui';
 
@@ -22,10 +28,13 @@ type Props = {
   onRefresh: () => Promise<unknown>;
   /** The Manage booking section (spec E9). */
   manage?: ReactNode;
+  onHelp: () => void;
+  /** "Write a review" on the card. */
+  onReview: () => void;
   onShowCheckInCode: (bookingId: string) => void;
 };
 
-// C12 hotel: address (→ Maps), check-in/out with the hotel's times, room type, guests, payment.
+// C12 hotel: the card (dates with the hotel's times, Directions), who, the room, payment.
 // No room number: customers can't read rooms.
 export function HotelDetails({
   row,
@@ -35,6 +44,8 @@ export function HotelDetails({
   onBack,
   onRefresh,
   manage,
+  onHelp,
+  onReview,
   onShowCheckInCode,
 }: Props) {
   const b = fromHotel(row, today);
@@ -42,6 +53,20 @@ export function HotelDetails({
   const address = joinAddress([h?.address, h?.city, h?.state]);
   // Once checked in, the code is no longer the stay's main action: it steps back to secondary.
   const codeButton = checkInCodeButton(row);
+  const back = moneyBack(row);
+  const card = useMomentCard({
+    userId,
+    booking: b,
+    target: { kind: 'hotel', row },
+    today,
+    checkOutTime: h?.check_out_time ?? null,
+    directions: directionsTo(b.title, address),
+    hasCode: codeButton !== null,
+    back,
+    pay,
+    onHelp,
+    onReview,
+  });
   return (
     <BookingFrame
       booking={b}
@@ -50,6 +75,8 @@ export function HotelDetails({
       onBack={onBack}
       onRefresh={onRefresh}
       manage={manage}
+      address={address}
+      back={back}
       footer={
         codeButton !== null ? (
           <Button
@@ -63,34 +90,20 @@ export function HotelDetails({
         ) : undefined
       }
     >
-      <DetailRows
-        rows={[
-          address === null
-            ? null
-            : {
-                label: 'Address',
-                value: address,
-                onPress: () => {
-                  openMaps(address);
-                },
-              },
-          {
-            label: 'Check-in',
-            value: dayAt(row.check_in_date, h?.check_in_time ?? null, 'from'),
-            beside: {
-              label: 'Check-out',
-              value: dayAt(row.check_out_date, h?.check_out_time ?? null, 'by'),
-            },
-          },
-          { label: 'Room type', value: row.room_type?.name ?? '' },
-          { label: 'Guests', value: guestsLine(row.adults, row.children) ?? '' },
-          {
-            label: 'Payment',
-            value: paymentLine('hotel', row),
-            amount: row.total_amount,
-          },
-        ]}
+      <MomentCard
+        moment={card.moment}
+        when={stayDates(b, h?.check_in_time ?? null, h?.check_out_time ?? null)}
+        actions={card.actions}
       />
+      <WhoSection
+        userId={userId}
+        profile={card.profile}
+        total={(row.adults ?? 0) + (row.children ?? 0)}
+        adults={row.adults}
+        numChildren={row.children}
+      />
+      <RoomSection room={row.room_type} />
+      <PaidSection kind="hotel" row={row} />
     </BookingFrame>
   );
 }

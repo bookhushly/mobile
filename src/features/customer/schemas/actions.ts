@@ -132,18 +132,27 @@ export const cancelBody = z
   });
 
 /** GET /api/bookings/{kind}/{id}/cancel: what a cancel would give back now, in naira. */
-export type CancelQuote = { paid: number; refund: number; policy: string | null };
+export type CancelQuote = {
+  paid: number;
+  refund: number;
+  policy: string | null;
+  /** The last moment for a full refund (an instant); null when there is none. */
+  fullRefundUntil?: string | null | undefined;
+};
 
 export const cancelQuoteBody = z
   .object({
     paid_amount: z.number().nonnegative(),
     refund_amount: z.number().nonnegative(),
     refund_policy: z.string().nullable(),
+    // Display only: never fail a quote over it.
+    full_refund_until: z.string().nullish().catch(undefined),
   })
   .transform((b): CancelQuote => ({
     paid: b.paid_amount,
     refund: b.refund_amount,
     policy: b.refund_policy,
+    fullRefundUntil: b.full_refund_until,
   }));
 
 // ── POST /api/refunds/request ────────────────────────────────────────────────────────────────────

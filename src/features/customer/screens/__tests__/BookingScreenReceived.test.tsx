@@ -7,6 +7,22 @@ import { BookingScreen } from '@/features/customer/screens/BookingScreen';
 import { ev, makeQueryClient, TODAY, wrapper } from '../../hooks/__tests__/customerTestUtils';
 
 jest.mock('@/features/customer/hooks/useBooking', () => ({ useBooking: jest.fn() }));
+// Whose booking it is: only the name and email are read here.
+jest.mock('@/features/customer/hooks/useProfile', () => ({
+  useProfile: () => ({
+    profile: {
+      id: 'u1',
+      name: 'Ada Obi',
+      email: 'me@example.com',
+      phone: null,
+      state: null,
+      address: null,
+    },
+    loading: false,
+    error: false,
+    refetch: () => Promise.resolve(),
+  }),
+}));
 jest.mock('@/shared/api/instance', () => ({
   api: {},
   clock: { serverNow: () => Date.parse('2026-10-13T11:00:00Z') },
