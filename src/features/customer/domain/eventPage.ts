@@ -121,7 +121,7 @@ export function eventRefund(
 ): RefundNote | null {
   const start = startMs(e);
   if (policy === undefined || (start !== null && nowMs >= start)) return null;
-  // The server refuses every cancel from the start of the event's day (BACKEND_STATUS §9), so
+  // The server refuses every cancel from the start of the event's day (the owner's rule, 2026-12-26), so
   // nothing is promised then, whatever the policy says.
   const day = dayOf(e.event_date);
   if (day !== null && nowMs >= Date.parse(`${day}T00:00:00+01:00`))
