@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TripLinkField } from '@/features/customer/ui/trips/TripLinkField';
-import type { TextInput } from 'react-native';
+import { View, type TextInput } from 'react-native';
 
 import {
   eventProblems,
@@ -11,6 +11,9 @@ import {
   type EventSelection,
   type Guest,
 } from '@/features/customer/domain/checkout/selection';
+import { firstNameOf } from '@/features/customer/domain/bookingMoment';
+import { isVip } from '@/features/customer/domain/checkout/ticketPicks';
+import { eventDateLine } from '@/features/customer/domain/listingDetail';
 import { eventStock, lowStockThreshold } from '@/features/customer/domain/discover';
 import { useEventQuestions } from '@/features/customer/hooks/useCheckoutData';
 import { useCreateBooking } from '@/features/customer/hooks/useCreateBooking';
@@ -23,9 +26,11 @@ import type { EventDetail } from '@/features/customer/schemas/listings';
 import { EventTickets, ticketLinesOf } from '@/features/customer/ui/checkout/EventTickets';
 import { FormLoading } from '@/features/customer/ui/checkout/FormLoading';
 import { GuestFields } from '@/features/customer/ui/checkout/GuestFields';
+import { GuestSummary } from '@/features/customer/ui/checkout/GuestSummary';
 import { PromoRow } from '@/features/customer/ui/checkout/PromoRow';
 import { QuestionFields } from '@/features/customer/ui/checkout/QuestionFields';
 import { SelectFooter } from '@/features/customer/ui/checkout/SelectFooter';
+import { TicketsHero } from '@/features/customer/ui/checkout/TicketsHero';
 import { SignedInNote } from '@/features/customer/ui/checkout/SignedInNote';
 import {
   eventWords,
@@ -34,7 +39,8 @@ import {
   ticketsWord,
 } from '@/features/customer/ui/checkout/selectWords';
 import { clock } from '@/shared/api/instance';
-import { formatNaira, Screen } from '@/shared/ui';
+import { color, layout, radius, space } from '@/shared/theme';
+import { formatNaira, Screen, useWide } from '@/shared/ui';
 
 type Props = {
   event: EventDetail;
@@ -44,13 +50,18 @@ type Props = {
   guestReady: boolean;
   /** Signed in, but the account may yet be staff: Continue stays off until this clears. */
   modePending: boolean;
+  /** The plain header while the form loads. */
   header: ReactNode;
-  /** What's being booked, first (Airbnb / Booking.com checkout: the place card on top). */
-  lead?: ReactNode;
+  /** Floats over the photo once it has. */
+  back: ReactNode;
+  image: string | null;
   onCreated: (bookingId: string, free: boolean) => void;
   /** Re-reads the listing: after a refusal the stock counts may be stale (P11). */
   onRefused: () => void;
 };
+
+// How far the page scrolls before the white sheet reaches the Back button's line.
+const HERO_UNTIL = 200;
 
 const BLOCKED: Partial<Record<ReturnType<typeof eventStock>, string>> = {
   soldOut: 'Sold out',
@@ -68,12 +79,16 @@ export function EventSelect({
   guestReady,
   modePending,
   header,
-  lead,
+  back,
+  image,
   onCreated,
   onRefused,
 }: Props) {
   const [sel, setSel] = useState<EventSelection>({ qty: {}, answers: {}, promo: null, guest });
   const [tried, setTried] = useState(false);
+  // Their details are a summary until they tap Edit, or something in them is missing.
+  const [editing, setEditing] = useState(false);
+  const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   // Once only: a later profile refetch must not hide the fields or overwrite what was typed. The
   // details are new to the person, so they aren't marked wrong until the next Continue.
   const [guestFilled, setGuestFilled] = useState(guestReady);
@@ -158,12 +173,27 @@ export function EventSelect({
   const refused = create.state.phase === 'refused' ? create.state : null;
   const hasPrices = lines.some((l) => l.price > 0);
 
+  const from =
+    problems.includes('priceUnavailable') || lines.length === 0
+      ? null
+      : Math.min(...lines.map((l) => l.price));
+  const vip = Object.entries(chosen).reduce((n, [name, q]) => (isVip(name) ? n + q : n), 0);
+  const firstName = firstNameOf(guest.name);
+  const incomplete = withoutContactProblems(problems).length < problems.length;
+
   const footer = (
     <SelectFooter
-      estimate={
-        total === 0
-          ? 'Choose tickets'
-          : `${ticketsWord(total)} · ${free ? 'Free' : formatNaira(payable ?? subtotal)}`
+      estimate={total === 0 ? 'Nothing chosen yet' : ticketsWord(total)}
+      amount={
+        total > 0
+          ? free
+            ? 'Free'
+            : formatNaira(payable ?? subtotal)
+          : from === null
+            ? null
+            : from > 0
+              ? `From ${formatNaira(from)}`
+              : 'Free'
       }
       blocked={blocked}
       problem={ticketProblem !== undefined ? eventWords(ticketProblem) : null}
@@ -205,55 +235,102 @@ export function EventSelect({
   );
 
   return (
-    <Screen scroll gap="section" header={header} footer={footer}>
-      {lead}
-      <EventTickets
-        lines={lines}
-        qty={sel.qty}
+    <Screen
+      scroll
+      gap="section"
+      header={<View style={{ flexDirection: 'row' }}>{back}</View>}
+      overlayHeader
+      overlayUntil={HERO_UNTIL}
+      footer={footer}
+    >
+      <TicketsHero
+        title={e.title ?? 'Event'}
+        image={image}
         total={total}
-        threshold={threshold}
-        closed={blocked !== null}
-        onQty={(name, n) => {
-          setSel((s) => ({ ...s, qty: { ...s.qty, [name]: n } }));
-        }}
+        vip={vip}
+        words={ticketsWord(total)}
       />
-      <QuestionFields
-        questions={questions}
-        answers={sel.answers}
-        missing={missing}
-        onAnswer={(id, text) => {
-          setSel({ ...sel, answers: { ...sel.answers, [id]: text } });
+      <View
+        testID="tickets-sheet"
+        style={{
+          // Over the photo's foot; the page's own gap between blocks is taken back.
+          marginTop: -space.s8,
+          marginHorizontal: -gutter,
+          paddingHorizontal: gutter,
+          paddingTop: space.s7,
+          gap: space.s9,
+          borderTopLeftRadius: radius.r4,
+          borderTopRightRadius: radius.r4,
+          borderCurve: 'continuous',
+          backgroundColor: color.surface,
         }}
-        inputRef={(id, input) => {
-          answerInputs.current[id] = input;
-        }}
-      />
-      {hasPrices ? (
-        <PromoRow
-          state={promo.state}
-          stale={stale}
-          amount={amount}
-          onApply={(code) => {
-            if (amount !== null) void promo.apply(code, amount);
+      >
+        <EventTickets
+          lines={lines}
+          qty={sel.qty}
+          total={total}
+          threshold={threshold}
+          closed={blocked !== null}
+          firstName={firstName}
+          about={[e.title?.trim() ?? '', eventDateLine(e)?.replace(' · ', ', ') ?? '']
+            .filter((x) => x !== '')
+            .join(', ')}
+          onQty={(name, n) => {
+            setSel((s) => ({ ...s, qty: { ...s.qty, [name]: n } }));
           }}
-          onRemove={promo.remove}
         />
-      ) : null}
-      {showGuest && startedSignedOut ? <SignedInNote /> : null}
-      {showGuest ? (
-        <GuestFields
-          guest={sel.guest}
-          onChange={(g) => {
-            setSel({ ...sel, guest: g });
+        <QuestionFields
+          questions={questions}
+          organiser={e.vendor_name?.trim() || null}
+          answers={sel.answers}
+          missing={missing}
+          onAnswer={(id, text) => {
+            setSel({ ...sel, answers: { ...sel.answers, [id]: text } });
           }}
-          errors={guestErrors(shown)}
-          nameRef={nameRef}
-          emailRef={emailRef}
-          phoneRef={phoneRef}
-          showName={free}
+          inputRef={(id, input) => {
+            answerInputs.current[id] = input;
+          }}
         />
-      ) : null}
-      {signedOut ? null : <TripLinkField userId={userId} type="event" />}
+        <View style={{ gap: space.s5 }}>
+          {showGuest && startedSignedOut ? <SignedInNote /> : null}
+          {!showGuest ? null : editing || incomplete ? (
+            <GuestFields
+              title="We’ll send your tickets to"
+              guest={sel.guest}
+              onChange={(g) => {
+                // Stays open once touched: a field must not vanish as it becomes valid.
+                setEditing(true);
+                setSel({ ...sel, guest: g });
+              }}
+              errors={guestErrors(shown)}
+              nameRef={nameRef}
+              emailRef={emailRef}
+              phoneRef={phoneRef}
+              showName={free}
+            />
+          ) : (
+            <GuestSummary
+              guest={sel.guest}
+              onEdit={() => {
+                setEditing(true);
+              }}
+            />
+          )}
+          {hasPrices ? (
+            <PromoRow
+              row
+              state={promo.state}
+              stale={stale}
+              amount={amount}
+              onApply={(code) => {
+                if (amount !== null) void promo.apply(code, amount);
+              }}
+              onRemove={promo.remove}
+            />
+          ) : null}
+        </View>
+        {signedOut ? null : <TripLinkField userId={userId} type="event" />}
+      </View>
     </Screen>
   );
 }

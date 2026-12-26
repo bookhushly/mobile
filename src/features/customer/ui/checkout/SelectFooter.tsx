@@ -5,7 +5,7 @@ import type { CreateState } from '@/features/customer/hooks/useCreateBooking';
 import type { ChargeNote } from '@/features/customer/hooks/useSelectTotal';
 import { RateLimitWait } from '@/features/customer/ui/RateLimitWait';
 import { space } from '@/shared/theme';
-import { Banner, Button, Text } from '@/shared/ui';
+import { Button, Text, useAnnounce } from '@/shared/ui';
 
 const GETTING_DETAILS = 'Getting your details…';
 // The same words as Price details on Pay.
@@ -17,6 +17,8 @@ const CHARGE_WORDS = {
 type Props = {
   /** "3 nights · ₦90,000", "2 tickets · Free", or what is still missing. */
   estimate: string;
+  /** The money on its own line, large, with `estimate` small above it (events). */
+  amount?: string | null;
   /** Why Continue is off ("No rooms left for these dates"); read in place of the estimate. */
   blocked: string | null;
   /** A problem with no field of its own (tickets), shown after Continue. */
@@ -33,10 +35,40 @@ type Props = {
   onCheckAgain: () => void;
 };
 
+type StateProps = {
+  title: string;
+  line?: string;
+  action?: { label: string; onPress: () => void };
+  testID: string;
+};
+
+// The states rule (DESIGN_SYSTEM §6): what happened in plain words, what is known, what to do.
+function FooterState({ title, line, action, testID }: StateProps) {
+  useAnnounce(line === undefined ? title : `${title}. ${line}`, true);
+  return (
+    <View testID={testID} style={{ gap: space.s3 }}>
+      <View accessibilityLiveRegion="polite">
+        <Text variant="bodyStrong">{title}</Text>
+        {line === undefined ? null : (
+          <Text variant="bodySm" tone="textSecondary">
+            {line}
+          </Text>
+        )}
+      </View>
+      {action === undefined ? null : (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button variant="tonal" label={action.label} onPress={action.onPress} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 // Spec §5: the sticky footer reads the choice back and holds the one primary action. Create
 // answers that belong to no field sit above it (P13; a lost answer is never a refusal, P14).
 export function SelectFooter({
   estimate,
+  amount = null,
   blocked,
   problem,
   create,
@@ -59,16 +91,16 @@ export function SelectFooter({
   return (
     <View style={{ gap: space.s3 }} testID="select-footer">
       {unsure ? (
-        <Banner
-          tone="neutral"
-          message="Couldn’t confirm your booking"
+        <FooterState
+          title="Couldn’t confirm your booking"
+          line="It may have gone through. Check before booking again."
           action={{ label: 'Check again', onPress: onCheckAgain }}
           testID="create-unsure"
         />
       ) : null}
       {create.phase === 'busy' && create.words !== undefined ? (
         <View style={{ gap: space.s2 }}>
-          <Banner tone="neutral" message={create.words} testID="create-wait" />
+          <FooterState title={create.words} testID="create-wait" />
           <RateLimitWait
             retryAfterSec={create.waitSeconds ?? null}
             onDone={() => {
@@ -78,10 +110,10 @@ export function SelectFooter({
         </View>
       ) : null}
       {create.phase === 'failed' && create.words !== undefined ? (
-        <Banner tone="danger" message={create.words} testID="create-failed" />
+        <FooterState title={create.words} testID="create-failed" />
       ) : null}
       {create.phase === 'refused' && create.words !== undefined && !refusalShownAtField ? (
-        <Banner tone="danger" message={create.words} testID="create-refused" />
+        <FooterState title={create.words} testID="create-refused" />
       ) : null}
       {problem !== null ? (
         <Text
@@ -95,14 +127,28 @@ export function SelectFooter({
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
         <View style={{ flex: 1, gap: space.s2 }}>
-          <Text
-            variant={blocked !== null ? 'bodySm' : 'bodyStrong'}
-            tone={blocked !== null ? 'dangerFg' : 'textPrimary'}
-            tabular
-            testID="select-estimate"
-          >
-            {blocked ?? (gettingDetails ? GETTING_DETAILS : estimate)}
-          </Text>
+          <View testID="select-estimate" accessible>
+            {blocked !== null ? (
+              <Text variant="bodySm" tone="dangerFg">
+                {blocked}
+              </Text>
+            ) : gettingDetails ? (
+              <Text variant="bodyStrong">{GETTING_DETAILS}</Text>
+            ) : amount === null ? (
+              <Text variant="bodyStrong" tabular>
+                {estimate}
+              </Text>
+            ) : (
+              <>
+                <Text variant="bodySm" tone="textSecondary" tabular>
+                  {estimate}
+                </Text>
+                <Text variant="title" tabular>
+                  {amount}
+                </Text>
+              </>
+            )}
+          </View>
           {charge !== null ? (
             <Text variant="bodySm" tone="textSecondary" testID={charge.testID}>
               {charge.words}

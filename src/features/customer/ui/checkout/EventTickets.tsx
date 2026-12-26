@@ -1,12 +1,18 @@
+import { ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { MAX_TICKETS } from '@/features/customer/domain/checkout/selection';
+import { isVip, ticketCap } from '@/features/customer/domain/checkout/ticketPicks';
 import { plainText } from '@/features/customer/domain/plainText';
 import type { EventDetail } from '@/features/customer/schemas/listings';
+import { HowManySheet } from '@/features/customer/ui/checkout/HowManySheet';
 import { MAX_TICKETS_LINE } from '@/features/customer/ui/checkout/selectWords';
-import { TicketTypeRow } from '@/features/customer/ui/TicketTypeRow';
+import { TicketCard } from '@/features/customer/ui/checkout/TicketCard';
 import { space } from '@/shared/theme';
-import { Stack, Stepper, Text } from '@/shared/ui';
+import { Icon, ListRow, Text } from '@/shared/ui';
+
+/** Past this, tapping + is a chore: the page offers to type the number. */
+const MANY = 10;
 
 export type TicketLine = {
   name: string;
@@ -50,68 +56,110 @@ type Props = {
   /** Tickets chosen across every line. */
   total: number;
   threshold: number;
-  /** The event can't be booked now: no steppers. */
+  /** The event can't be booked now: no counting. */
   closed: boolean;
+  firstName: string | null;
+  /** "Lagos Jazz Night, Thu 31 Dec, 7:00 pm". */
+  about: string;
   onQty: (name: string, n: number) => void;
 };
 
-// Mobbin §2: one row per package with a stepper; "Sold out" replaces it; "{n} left" only at or
-// below the organiser's threshold; the 20-ticket cap is said up front (P18).
-export function EventTickets({ lines, qty, total, threshold, closed, onQty }: Props) {
+type Asking = { line: TicketLine; key: number; open: boolean };
+
+const capOf = (l: TicketLine, chosen: number, total: number) =>
+  ticketCap({ remaining: l.remaining, maxPerOrder: l.maxPerOrder, chosen, total });
+
+// Choose tickets B (owner, 2026-12-26): each type is a ticket with a stub to count on; tapping the
+// count, or "Buying more than 10?", asks how many. "{n} left" only at or below the organiser's
+// threshold; the 20-ticket cap is said up front (P18).
+export function EventTickets({
+  lines,
+  qty,
+  total,
+  threshold,
+  closed,
+  firstName,
+  about,
+  onQty,
+}: Props) {
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const chosenOf = (l: TicketLine) => qty[l.name] ?? 0;
+  const ask = (line: TicketLine) => {
+    // A new key each time: the sheet starts from the count on the page.
+    setAsking((a) => ({ line, key: (a?.key ?? 0) + 1, open: true }));
+  };
+  const open = closed ? [] : lines.filter((l) => l.remaining === null || l.remaining > 0);
+  // Many tickets are usually of the type they already started on.
+  const many = open
+    .filter((l) => capOf(l, chosenOf(l), total) > MANY)
+    .sort((a, b) => chosenOf(b) - chosenOf(a))[0];
   return (
-    <Stack gap="s2" testID="tickets">
-      <Text variant="title" accessibilityRole="header">
-        Tickets
-      </Text>
-      <Text variant="bodySm" tone="textSecondary" testID="max-tickets">
-        {MAX_TICKETS_LINE}
-      </Text>
-      <View>
-        {lines.map((l, i) => {
-          const n = qty[l.name] ?? 0;
-          const soldOut = l.remaining !== null && l.remaining <= 0;
-          const max = Math.min(
-            MAX_TICKETS,
-            l.remaining ?? MAX_TICKETS,
-            l.maxPerOrder ?? MAX_TICKETS,
-            n + (MAX_TICKETS - total),
-          );
-          const low = l.remaining !== null && !soldOut && l.remaining <= threshold;
-          return (
-            <TicketTypeRow
-              key={`${String(i)}:${l.name}`}
-              ticket={{
-                name: l.name,
-                price: l.price,
-                description: l.description,
-                earlyBird: null,
-                stock: soldOut ? 'Sold out' : null,
-              }}
-              stepper={
-                soldOut || closed ? null : (
-                  <View style={{ alignItems: 'flex-end', gap: space.s2 }}>
-                    {low ? (
-                      <Text variant="bodySm" tone="warningFg" tabular>
-                        {`${String(l.remaining)} left`}
-                      </Text>
-                    ) : null}
-                    <Stepper
-                      label={l.name}
-                      value={n}
-                      min={0}
-                      max={Math.max(n, max)}
-                      onChange={(next) => {
-                        onQty(l.name, next);
-                      }}
-                      testID={`qty-${l.name}`}
-                    />
-                  </View>
-                )
-              }
-            />
-          );
-        })}
+    <View testID="tickets" style={{ gap: space.s5 }}>
+      <View style={{ gap: space.s2 }}>
+        <Text variant="title" accessibilityRole="header">
+          {firstName === null
+            ? 'How many of you are going?'
+            : `How many of you are going, ${firstName}?`}
+        </Text>
+        <Text variant="bodySm" tone="textSecondary">
+          {about}
+        </Text>
       </View>
-    </Stack>
+      {lines.map((l, i) => {
+        const soldOut = l.remaining !== null && l.remaining <= 0;
+        const low = l.remaining !== null && !soldOut && l.remaining <= threshold;
+        const value = chosenOf(l);
+        return (
+          <TicketCard
+            key={`${String(i)}:${l.name}`}
+            name={l.name}
+            price={l.price}
+            description={l.description}
+            stock={soldOut ? 'Sold out' : low && !closed ? `${String(l.remaining)} left` : null}
+            vip={isVip(l.name) && !soldOut && !closed}
+            count={soldOut || closed ? null : { value, max: capOf(l, value, total) }}
+            onChange={(n) => {
+              onQty(l.name, n);
+            }}
+            onAsk={() => {
+              ask(l);
+            }}
+          />
+        );
+      })}
+      {many === undefined ? (
+        <Text variant="bodySm" tone="textSecondary" testID="max-tickets">
+          {MAX_TICKETS_LINE}
+        </Text>
+      ) : (
+        <ListRow
+          title={`Buying more than ${String(MANY)}?`}
+          subtitle={MAX_TICKETS_LINE}
+          trailing={<Icon as={ChevronRight} size="md" tone="textMuted" />}
+          onPress={() => {
+            ask(many);
+          }}
+          testID="max-tickets"
+        />
+      )}
+      {asking === null ? null : (
+        <HowManySheet
+          key={asking.key}
+          visible={asking.open}
+          name={asking.line.name}
+          price={asking.line.price}
+          value={chosenOf(asking.line)}
+          max={capOf(asking.line, chosenOf(asking.line), total)}
+          firstName={firstName}
+          onClose={() => {
+            setAsking({ ...asking, open: false });
+          }}
+          onDone={(n) => {
+            onQty(asking.line.name, n);
+            setAsking({ ...asking, open: false });
+          }}
+        />
+      )}
+    </View>
   );
 }
