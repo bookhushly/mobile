@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { sharesLock, type BookingAction } from '@/features/customer/domain/bookingActions';
-import type { RefundNote } from '@/features/customer/domain/refundPolicy';
 import type { ActionResult } from '@/features/customer/hooks/actionState';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
@@ -15,6 +14,7 @@ import {
   useTransferTickets,
   type TransferDone,
 } from '@/features/customer/hooks/useBookingActions';
+import type { RefundLine } from '@/features/customer/hooks/useRefundNote';
 import { useCancelQuote } from '@/features/customer/hooks/useCancelQuote';
 import type { ProfileRow } from '@/features/customer/schemas/profile';
 import { HAS_SHARED_TICKETS, SHARES_PENDING_LOCK } from '@/features/customer/ui/actionText';
@@ -51,7 +51,7 @@ type Props = {
   reviewInCard?: boolean;
   /** Counts the card's "Write a review" taps: each new one opens the form. */
   reviewTaps?: number;
-  refundNote?: RefundNote | null;
+  refundNote?: RefundLine;
 };
 
 // Spec E9: the Manage booking rows and their sheets. One sheet at a time; a sheet closes before
@@ -204,7 +204,9 @@ export function BookingActions({
           const q = quote.state.kind === 'ready' ? quote.state.quote : null;
           const shown = q !== null && q.paid > 0 ? q.refund : null;
           void cancel.cancel(shown).then((o) => {
-            if (o?.kind === 'refused' && o.reason === 'refundChanged') quote.refetch();
+            if (o?.kind !== 'refused' || o.reason !== 'refundChanged') return;
+            quote.refetch();
+            void qc.invalidateQueries({ queryKey: customerKeys.refundNote(userId, kind, row.id) });
           });
         }}
         onRetryQuote={quote.refetch}

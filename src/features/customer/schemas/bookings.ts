@@ -217,6 +217,7 @@ export const mineEventRow = eventBookingRow
         thumbnail_url: thumb.optional(),
         location: z.string().nullable(),
         event_date: dateLike.nullable(),
+        event_end_date: dateLike.nullish().catch(null),
         event_time: z.string().nullable(),
         require_dynamic_ticket: z.boolean().nullable(),
       })
@@ -233,7 +234,7 @@ export const mineEventRow = eventBookingRow
             location: l.location,
             media_urls: imageUrls(l.image),
             event_date: l.event_date,
-            event_end_date: null,
+            event_end_date: l.event_end_date ?? null,
             event_time: l.event_time,
             require_dynamic_ticket: l.require_dynamic_ticket,
             thumbnail_url: l.thumbnail_url ?? null,
@@ -317,6 +318,8 @@ const receivedListing = z.object({
   thumbnail_url: thumb.optional(),
   location: z.string().nullable(),
   event_date: dateLike,
+  // The last day of a multi-day event; absent on an older answer.
+  event_end_date: dateLike.nullish().catch(null),
   event_time: z.string().nullable(),
   require_dynamic_ticket: z.boolean().nullable(),
 });

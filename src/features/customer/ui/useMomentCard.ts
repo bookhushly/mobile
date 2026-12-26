@@ -1,4 +1,9 @@
-import { bookingMoment, firstNameOf, type Moment } from '@/features/customer/domain/bookingMoment';
+import {
+  bookingMoment,
+  firstNameOf,
+  type Moment,
+  type MoneyBack,
+} from '@/features/customer/domain/bookingMoment';
 import type { MyBooking } from '@/features/customer/domain/myBookings';
 import { useReviewedSet } from '@/features/customer/hooks/useActionMarks';
 import { useProfile } from '@/features/customer/hooks/useProfile';
@@ -18,6 +23,10 @@ type Args = {
   today: IsoDate;
   checkOutTime?: string | null;
   directions: string | null;
+  /** Hotels: the page shows a check-in code. */
+  hasCode?: boolean;
+  /** What was refunded, and nothing for a friend's tickets. */
+  back?: MoneyBack;
   pay: PayHandlers;
   onHelp: () => void;
   onReview: () => void;
@@ -36,6 +45,10 @@ export function useMomentCard(a: Args): {
     today,
     firstName: firstNameOf(profile?.name),
     checkOutTime: a.checkOutTime ?? null,
+    nowMs: clock.serverNow(),
+    hasCode: a.hasCode === true,
+    partRefund: a.back === 'part',
+    unrefunded: b.paid && a.back === 'none',
   });
   const f = a.target === null ? null : actionFacts(a.target, today, clock.serverNow());
   const listingId = b.listingId ?? null;

@@ -13,13 +13,17 @@ const PEEK = space.s7;
 type Props = { images: readonly string[]; room: string };
 
 /** The photos of the room they booked: swiped sideways to the screen's edge, or one full width. */
-export function RoomPhotos({ images, room }: Props) {
+export function RoomPhotos({ images: all, room }: Props) {
+  // One that won't load is left out, never a grey block.
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const images = all.filter((u) => !failed.includes(u));
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const [width, setWidth] = useState(0);
   const many = images.length > 1;
   const item = many ? width - PEEK : width;
   const step = item + space.s3;
   const px = PixelRatio.getPixelSizeForLayoutSize(item);
+  if (images.length === 0) return null;
   return (
     <View
       testID="room-photos"
@@ -48,6 +52,9 @@ export function RoomPhotos({ images, room }: Props) {
               source={{ uri: thumbnailUrl(uri, px) ?? uri }}
               recyclingKey={uri}
               contentFit="cover"
+              onError={() => {
+                setFailed((f) => [...f, uri]);
+              }}
               accessible
               accessibilityRole="image"
               accessibilityLabel={

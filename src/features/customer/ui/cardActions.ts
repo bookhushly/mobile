@@ -1,10 +1,10 @@
 import {
+  CalendarDays,
   CalendarPlus,
   DoorOpen,
   MessageCircle,
   Navigation,
   Star,
-  Ticket,
 } from 'lucide-react-native';
 
 import type { Stage } from '@/features/customer/domain/bookingMoment';
@@ -41,6 +41,7 @@ export function cardActions(stage: Stage, kind: BookingKind, can: Can): CardActi
     out.push({
       label: 'Directions',
       icon: Navigation,
+      hint: 'Opens maps',
       onPress: () => {
         openMaps(directions);
       },
@@ -50,7 +51,7 @@ export function cardActions(stage: Stage, kind: BookingKind, can: Can): CardActi
     out.push(
       ended && kind !== 'event'
         ? { label: 'Book it again', icon: CalendarPlus, onPress: onView }
-        : { label: VIEW[kind], icon: kind === 'event' ? Ticket : DoorOpen, onPress: onView },
+        : { label: VIEW[kind], icon: kind === 'event' ? CalendarDays : DoorOpen, onPress: onView },
     );
   return out;
 }

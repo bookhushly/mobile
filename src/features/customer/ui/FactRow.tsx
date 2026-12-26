@@ -12,6 +12,8 @@ type Props = {
   title: string;
   sub?: string | null;
   right?: ReactNode;
+  /** Under the title instead of beside it, when it is too long to share the line. */
+  below?: ReactNode;
   /** Opens a page: the row takes a chevron. */
   onPress?: () => void;
   /** What a screen reader says, when the title and line aren't right on their own. */
@@ -28,6 +30,7 @@ export function FactRow({
   title,
   sub = null,
   right,
+  below,
   onPress,
   spoken,
   ruled = false,
@@ -49,6 +52,7 @@ export function FactRow({
       {icon === undefined ? leading : <Icon as={icon} size="md" />}
       <View style={{ flex: 1 }}>
         <Text variant="bodyStrong">{title}</Text>
+        {below}
         {sub === null ? null : (
           <Text variant="bodySm" tone="textSecondary">
             {sub}

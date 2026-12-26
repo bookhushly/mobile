@@ -226,7 +226,7 @@ export function receivedAsEvent(g: ReceivedGroup): EventBookingRow {
       location: l.location,
       media_urls: l.image === null ? null : [l.image],
       event_date: l.event_date,
-      event_end_date: null,
+      event_end_date: l.event_end_date ?? null,
       event_time: l.event_time,
       require_dynamic_ticket: l.require_dynamic_ticket,
       thumbnail_url: l.thumbnail_url ?? null,

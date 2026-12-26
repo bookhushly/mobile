@@ -14,6 +14,7 @@ export type WalletEntry = MyBooking & {
   // ticket always has `away: null`.
   tickets?: TicketView[];
   liveOnly?: boolean; // events
+  online?: boolean; // events: nowhere to give directions to
   checkInCode?: string | null; // hotels, only when showCheckInCode() is true
 };
 export type Wallet = { userId: string; savedAt: number; entries: WalletEntry[] };
@@ -75,6 +76,7 @@ const walletEntry = z.object({
     )
     .optional(),
   liveOnly: z.boolean().optional(),
+  online: z.boolean().optional().catch(undefined),
   checkInCode: nullableString.optional(),
 }) satisfies z.ZodType<WalletEntry>;
 

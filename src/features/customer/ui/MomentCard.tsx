@@ -8,7 +8,7 @@ import { Text } from '@/shared/ui';
 
 /** "Check-in", "Sat 23 Jan · from 2:00 pm": the day large, the time under it. */
 export type When = { label: string; value: string };
-export type CardAction = { label: string; icon: LucideIcon; onPress: () => void };
+export type CardAction = { label: string; icon: LucideIcon; onPress: () => void; hint?: string };
 
 type Props = {
   moment: Pick<Moment, 'heading' | 'sub'>;
@@ -75,9 +75,17 @@ export function MomentCard({ moment, when, actions }: Props) {
         })}
       </View>
       {actions.length === 0 ? null : (
-        <View style={{ flexDirection: 'row', gap: space.s3 }}>
+        // Narrow phones and large text: the second button takes its own row, never two lines.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s3 }}>
           {actions.map((a) => (
-            <PillButton key={a.label} wide icon={a.icon} label={a.label} onPress={a.onPress} />
+            <PillButton
+              key={a.label}
+              wide
+              icon={a.icon}
+              label={a.label}
+              accessibilityHint={a.hint}
+              onPress={a.onPress}
+            />
           ))}
         </View>
       )}

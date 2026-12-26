@@ -3,6 +3,7 @@ import {
   firstNameOf,
   guestsInWords,
   statusLine,
+  type MoneyBack,
 } from '@/features/customer/domain/bookingMoment';
 import { fromApartment, fromEvent, fromHotel } from '@/features/customer/domain/myBookings';
 
@@ -36,12 +37,12 @@ describe('a stay, by stage', () => {
     expect(say(WEEK, '2026-11-10')).toEqual({
       stage: 'tomorrow',
       heading: 'See you tomorrow, Ada',
-      sub: 'Check-in is from 2:00 pm.',
+      sub: '7 nights. Check-in is from 2:00 pm.',
     });
     expect(say(WEEK, '2026-11-11')).toEqual({
       stage: 'today',
       heading: 'Today’s the day, Ada',
-      sub: 'Check-in is from 2:00 pm. Show your code at the front desk.',
+      sub: '7 nights. Check-in is from 2:00 pm.',
     });
     // An apartment has no code to show.
     const b = fromApartment(
@@ -51,7 +52,7 @@ describe('a stay, by stage', () => {
     expect(bookingMoment(b, { today: TODAY, firstName: null })).toEqual({
       stage: 'today',
       heading: 'Today’s the day',
-      sub: null,
+      sub: '2 nights.',
     });
   });
 
@@ -119,7 +120,7 @@ describe('bookings that aren’t going ahead, or not yet', () => {
   it('says so, and never "you’re all set"', () => {
     expect(say({ ...WEEK, payment_status: 'pending' }, TODAY)).toEqual({
       stage: 'unsettled',
-      heading: 'Ada, this booking isn’t confirmed yet',
+      heading: 'Ada, you chose 7 nights at Harbour Suites',
       sub: null,
     });
     expect(say({ ...WEEK, payment_status: 'pending' }, '2026-12-01')).toMatchObject({
@@ -142,8 +143,8 @@ describe('bookings that aren’t going ahead, or not yet', () => {
 });
 
 describe('statusLine', () => {
-  const line = (p: Parameters<typeof ho>[0], today: string, refunded = false) =>
-    statusLine(hotel(p, today), today, refunded);
+  const line = (p: Parameters<typeof ho>[0], today: string, back?: MoneyBack) =>
+    statusLine(hotel(p, today), today, back);
   it.each([
     [{}, TODAY, { word: 'Confirmed', detail: 'in 29 days', mark: 'done' }],
     [{}, '2026-11-10', { word: 'Confirmed', detail: 'tomorrow', mark: 'done' }],
@@ -165,6 +166,12 @@ describe('statusLine', () => {
       '2026-11-18',
       { word: 'Checked in', detail: 'check-out today', mark: 'inside' },
     ],
+    // The desk never checked them out.
+    [
+      { booking_status: 'checked_in' as const },
+      '2026-11-21',
+      { word: 'Ended', detail: '18 Nov', mark: 'past' },
+    ],
     [
       { booking_status: 'checked_out' as const },
       '2026-11-20',
@@ -184,7 +191,15 @@ describe('statusLine', () => {
     expect(line({ ...WEEK, ...p }, today)).toEqual(want);
   });
   it('a cancelled booking whose money went back says so', () => {
-    expect(line({ ...WEEK, booking_status: 'cancelled' }, TODAY, true).detail).toBe('refunded');
+    expect(line({ ...WEEK, booking_status: 'cancelled' }, TODAY, 'full').detail).toBe('refunded');
+    expect(line({ ...WEEK, booking_status: 'cancelled' }, TODAY, 'part').detail).toBe(
+      'partly refunded',
+    );
+    expect(line({ ...WEEK, payment_status: 'refunded' }, TODAY, 'part')).toEqual({
+      word: 'Partly refunded',
+      detail: null,
+      mark: 'refunded',
+    });
   });
 });
 
@@ -202,4 +217,28 @@ it('guestsInWords: words up to twelve, then figures', () => {
   expect(guestsInWords(13)).toBe('13 guests');
   expect(guestsInWords(0)).toBeNull();
   expect(guestsInWords(null)).toBeNull();
+});
+
+it('the code is mentioned only when there is one to show', () => {
+  const facts = { today: '2026-11-11', firstName: null };
+  const b = hotel(WEEK, '2026-11-11');
+  expect(bookingMoment(b, { ...facts, hasCode: true }).sub).toBe(
+    '7 nights. Check-in is from 2:00 pm. Show your code at the front desk.',
+  );
+  expect(bookingMoment(b, facts).sub).not.toMatch(/code/);
+});
+
+it('an event that has started doesn’t say it starts', () => {
+  const b = fromEvent(ev({}), '2026-10-20');
+  const at = (iso: string) =>
+    bookingMoment(b, { today: '2026-10-20', firstName: null, nowMs: Date.parse(iso) }).sub;
+  expect(at('2026-10-20T17:59:00Z')).toBe('It starts at 7:00 pm.');
+  expect(at('2026-10-20T18:00:00Z')).toBe('It started at 7:00 pm.');
+});
+
+it('cancelled after paying: says there is no refund on record, and claims nothing else', () => {
+  const b = hotel({ ...WEEK, booking_status: 'cancelled' });
+  const facts = { today: TODAY, firstName: null };
+  expect(bookingMoment(b, { ...facts, unrefunded: true }).sub).toMatch(/^We have no refund/);
+  expect(bookingMoment(b, facts).sub).toBeNull();
 });

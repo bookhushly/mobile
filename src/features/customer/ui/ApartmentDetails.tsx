@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 
-import { joinAddress, stayDates } from '@/features/customer/domain/detailText';
+import {
+  directionsTo,
+  joinAddress,
+  moneyBack,
+  stayDates,
+} from '@/features/customer/domain/detailText';
 import { fromApartment } from '@/features/customer/domain/myBookings';
 import type { ApartmentBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
@@ -40,13 +45,15 @@ export function ApartmentDetails({
   const b = fromApartment(row, today);
   const a = row.apartment;
   const address = joinAddress([a?.address, a?.area, a?.city]);
+  const back = moneyBack(row);
   const card = useMomentCard({
     userId,
     booking: b,
     target: { kind: 'apartment', row },
     today,
     checkOutTime: a?.check_out_time ?? null,
-    directions: address,
+    directions: directionsTo(b.title, address),
+    back,
     pay,
     onHelp,
     onReview,
@@ -60,7 +67,7 @@ export function ApartmentDetails({
       onRefresh={onRefresh}
       manage={manage}
       address={address}
-      refunded={row.payment_status === 'refunded' || row.payment_status === 'partially_refunded'}
+      back={back}
     >
       <MomentCard
         moment={card.moment}

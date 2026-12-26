@@ -2,7 +2,12 @@ import { Ticket, Video } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { eventDates, packagesLine } from '@/features/customer/domain/detailText';
+import {
+  directionsTo,
+  eventDates,
+  moneyBack,
+  packagesLine,
+} from '@/features/customer/domain/detailText';
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { canShowTickets } from '@/features/customer/domain/tickets';
 import { useEventJoinLink } from '@/features/customer/hooks/useEventJoinLink';
@@ -58,13 +63,15 @@ export function EventDetails({
   const b = fromEvent(row, today);
   const tickets = canShowTickets(row);
   const place = b.place;
+  const back = moneyBack(row);
   const card = useMomentCard({
     userId,
     booking: b,
     target: received === null ? { kind: 'event', row } : null,
     today,
     // An online event has nowhere to go to.
-    directions: row.listing?.is_online === 'true' ? null : place,
+    directions: directionsTo(null, place, row.listing?.is_online === 'true'),
+    back: received === null ? back : 'full',
     pay,
     onHelp,
     onReview,
@@ -133,7 +140,7 @@ export function EventDetails({
       onRefresh={onRefresh}
       manage={manage}
       address={place}
-      refunded={row.payment_status === 'refunded'}
+      back={back}
       notice={
         tickets === 'issuing' ? (
           <Banner tone="neutral" message="Your tickets are being issued — pull to refresh" />

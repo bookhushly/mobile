@@ -4,6 +4,7 @@ import {
   Clock,
   DoorOpen,
   LogOut,
+  Undo2,
   type LucideIcon,
 } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -18,6 +19,8 @@ const MARK: Record<StatusMark, { icon: LucideIcon; tone: StatusTone }> = {
   inside: { icon: DoorOpen, tone: 'success' },
   past: { icon: LogOut, tone: 'neutral' },
   cancelled: { icon: CircleX, tone: 'danger' },
+  refunded: { icon: Undo2, tone: 'neutral' },
+  closed: { icon: CircleX, tone: 'neutral' },
 };
 
 /** A booking's status over its photo: a white pill, the icon carrying the colour, how soon it is. */

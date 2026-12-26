@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { SearchX } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 
 import type { BookingKind } from '@/features/customer/domain/myBookings';
+import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { useTransferredAway } from '@/features/customer/hooks/sentNotice';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import { NoticeScreen } from '@/features/customer/screens/NoticeScreen';
@@ -14,7 +16,7 @@ import { ManageSection } from '@/features/customer/ui/ManageSection';
 import { NeedHelpRow } from '@/features/customer/ui/NeedHelpRow';
 import { SavedDetails } from '@/features/customer/ui/SavedDetails';
 import type { IsoDate } from '@/shared/lib/lagosDay';
-import { ErrorState, SkeletonRows } from '@/shared/ui';
+import { ErrorState } from '@/shared/ui';
 
 type Handlers = {
   onBack: () => void;
@@ -71,7 +73,7 @@ function settle<R>(
       />
     );
   return (
-    <BookingFrame onBack={h.onBack} onRefresh={b.refetch}>
+    <BookingFrame onBack={h.onBack} onRefresh={b.refetch} loading={!b.error}>
       {b.error ? (
         <ErrorState
           title="Couldn’t load this booking"
@@ -80,9 +82,7 @@ function settle<R>(
             void b.refetch();
           }}
         />
-      ) : (
-        <SkeletonRows count={5} />
-      )}
+      ) : null}
     </BookingFrame>
   );
 }
@@ -126,9 +126,22 @@ function useReviewTaps(): [number, () => void] {
   ];
 }
 
+// Pull to refresh also reads the refund line again: it is a separate answer from the server.
+function useFreshBooking<K extends BookingKind>(userId: string, kind: K, id: string) {
+  const qc = useQueryClient();
+  const b = useBooking(userId, kind, id);
+  return {
+    ...b,
+    refetch: () => {
+      void qc.invalidateQueries({ queryKey: customerKeys.refundNote(userId, kind, id) });
+      return b.refetch();
+    },
+  };
+}
+
 function EventBooking(p: One) {
   const { userId, id, ...h } = p;
-  const b = useBooking(userId, 'event', id);
+  const b = useFreshBooking(userId, 'event', id);
   const [reviewTaps, tapReview] = useReviewTaps();
   // Final review minor 1 / fix 9: once this user has just sent the tickets away, the booking
   // reads as not found; that is the transfer working, never "isn't on your account".
@@ -154,7 +167,7 @@ function EventBooking(p: One) {
 
 function HotelBooking(p: One) {
   const { userId, id, ...h } = p;
-  const b = useBooking(userId, 'hotel', id);
+  const b = useFreshBooking(userId, 'hotel', id);
   const [reviewTaps, tapReview] = useReviewTaps();
   return settle(b, userId, h, (row) => (
     <HotelDetails
@@ -174,7 +187,7 @@ function HotelBooking(p: One) {
 
 function ApartmentBooking(p: One) {
   const { userId, id, ...h } = p;
-  const b = useBooking(userId, 'apartment', id);
+  const b = useFreshBooking(userId, 'apartment', id);
   const [reviewTaps, tapReview] = useReviewTaps();
   return settle(b, userId, h, (row) => (
     <ApartmentDetails

@@ -47,7 +47,7 @@ jest.mock('@/shared/api/instance', () => ({
 // The section has its own tests (ui/__tests__/BookingActions*); here only where it sits.
 jest.mock('@/features/customer/ui/BookingActions', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { createElement, Fragment } = jest.requireActual<typeof import('react')>('react');
   return {
     BookingActions: (p: {
       target: { kind: string };
@@ -58,10 +58,16 @@ jest.mock('@/features/customer/ui/BookingActions', () => {
       refundNote?: { title: string } | null;
     }) =>
       createElement(
-        Text,
+        Fragment,
         null,
-        `manage ${p.target.kind} ${p.email}${p.reviewRequest === undefined ? '' : ` review ${p.reviewRequest}`}`,
-        p.reviewInCard === true ? createElement(Text, null, `taps ${String(p.reviewTaps)}`) : null,
+        createElement(
+          Text,
+          null,
+          `manage ${p.target.kind} ${p.email}${p.reviewRequest === undefined ? '' : ` review ${p.reviewRequest}`}`,
+          p.reviewInCard === true
+            ? createElement(Text, null, `taps ${String(p.reviewTaps)}`)
+            : null,
+        ),
         p.refundNote ? createElement(Text, null, p.refundNote.title) : null,
       ),
   };
@@ -245,7 +251,9 @@ it('hotel: dates with the hotel times, room type, guests, payment and the check-
   expect(screen.getByLabelText('Payment, ₦45,000, Paid, Booked on Thu 1 Oct')).toBeTruthy();
   expect(screen.getByText('₦45,000')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
-  expect(openURL).toHaveBeenCalledWith('https://maps.apple.com/?q=Ikeja%2C%20Lagos');
+  expect(openURL).toHaveBeenCalledWith(
+    'https://maps.apple.com/?q=Harbour%20Suites%2C%20Ikeja%2C%20Lagos',
+  );
   await fireEvent.press(screen.getByRole('button', { name: 'Show check-in code' }));
   expect(h.onShowCheckInCode).toHaveBeenCalledWith(ID);
 });
@@ -281,7 +289,7 @@ it('apartment: area, address, dates and nights, times, guests and payment', asyn
   expect(screen.getByRole('header', { name: 'Lekki Loft' })).toBeTruthy();
   expect(screen.getByText('5 Admiralty Way, Lekki, Lagos')).toBeTruthy();
   // Not paid for yet: never "you're all set".
-  expect(screen.getByText('Ada, this booking isn’t confirmed yet')).toBeTruthy();
+  expect(screen.getByText('Ada, you chose 2 nights at Lekki Loft')).toBeTruthy();
   expect(screen.getByLabelText('Not confirmed yet')).toBeTruthy();
   expect(
     screen.getByLabelText(
@@ -293,7 +301,7 @@ it('apartment: area, address, dates and nights, times, guests and payment', asyn
   expect(screen.getByText('Finish paying on bookhushly.com')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
   expect(openURL).toHaveBeenCalledWith(
-    'https://maps.apple.com/?q=5%20Admiralty%20Way%2C%20Lekki%2C%20Lagos',
+    'https://maps.apple.com/?q=Lekki%20Loft%2C%205%20Admiralty%20Way%2C%20Lekki%2C%20Lagos',
   );
 });
 
@@ -625,11 +633,42 @@ describe('the page changes with the stay (Booking details A)', () => {
     expect(h.onBookAgain).toHaveBeenCalledWith('hotel', 'ho1');
   });
 
-  it('a refund line that couldn’t be read is left out, never an error', async () => {
+  it('a refund line that couldn’t be read says the amount comes first, never an error', async () => {
     jest.mocked(fetchCancelQuote).mockResolvedValue({ ok: false, error: { kind: 'network' } });
     loaded({ row: ho(later) });
     await show('hotel');
-    expect(screen.queryByText(/refund/i)).toBeNull();
+    expect(screen.getByText('You’ll see what you get back before you cancel')).toBeTruthy();
+  });
+
+  it('loads in the page’s own shape', async () => {
+    loaded({});
+    await show('hotel');
+    expect(screen.getByTestId('booking-loading')).toBeTruthy();
+  });
+
+  it('a photo that won’t load leaves the page as if it had none', async () => {
+    const { hotel } = ho();
+    if (hotel === null) throw new Error('the fixture has a hotel');
+    const row = ho({ ...later, hotel: { ...hotel, image_urls: [`${PHOTO}1.jpg`] } });
+    loaded({ row });
+    await show('hotel');
+    await fireEvent(screen.getByTestId('booking-photo'), 'error', { nativeEvent: {} });
+    expect(screen.queryByTestId('booking-photo')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Harbour Suites' })).toBeTruthy();
+  });
+
+  it('part of the money back: the status and the payment say so', async () => {
+    loaded({
+      row: ho({
+        ...later,
+        booking_status: 'cancelled',
+        payment_status: 'refunded',
+        refund_amount: 9000,
+      }),
+    });
+    await show('hotel');
+    expect(screen.getByLabelText('Cancelled, partly refunded')).toBeTruthy();
+    expect(screen.getByText('₦9,000 refunded')).toBeTruthy();
   });
 
   it('never asks for a refund line when nothing can be cancelled', async () => {

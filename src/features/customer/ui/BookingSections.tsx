@@ -6,7 +6,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react-native';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { guestsInWords } from '@/features/customer/domain/bookingMoment';
 import { guestsLine, paymentLine, paymentWord } from '@/features/customer/domain/detailText';
@@ -24,6 +24,7 @@ import { color, space, type StatusTone } from '@/shared/theme';
 import { formatNaira, Icon, Inline, SectionHeader, Text } from '@/shared/ui';
 
 const AVATAR = 48;
+const LARGE_TEXT = 1.3;
 
 type WhoProps = {
   userId: string;
@@ -98,6 +99,7 @@ type PaidProps = {
 
 /** "What you paid": the total, when it was booked, and where the money stands (icon and word). */
 export function PaidSection({ kind, row, bought = null }: PaidProps) {
+  const { fontScale } = useWindowDimensions();
   const word = paymentWord(kind, row.payment_status);
   const line = paymentLine(kind, row);
   const mark = MONEY_MARK[word];
@@ -105,6 +107,17 @@ export function PaidSection({ kind, row, bought = null }: PaidProps) {
   const at = row.created_at === null ? NaN : Date.parse(row.created_at);
   const booked = Number.isFinite(at) ? `Booked on ${shortDate(lagosToday(at))}` : null;
   const sub = [bought, booked].filter((s) => s !== null).join(' · ');
+  // An amount is never squeezed: "₦250,000 refunded" and large text go under it.
+  const long = line.length > 'Refunded'.length || fontScale > LARGE_TEXT;
+  const state =
+    total === null ? null : (
+      <Inline gap="s3" style={{ flexShrink: 1 }}>
+        <Icon as={mark.icon} size="md" color={color.status[mark.tone].solid} />
+        <Text variant="bodyStrong" style={{ flexShrink: 1, color: color.status[mark.tone].solid }}>
+          {line}
+        </Text>
+      </Inline>
+    );
   return (
     <View>
       <SectionHeader label={word === 'Not paid' ? 'Payment' : 'What you paid'} />
@@ -115,19 +128,7 @@ export function PaidSection({ kind, row, bought = null }: PaidProps) {
         spoken={['Payment', total === null ? null : formatNaira(total), line, sub]
           .filter((s) => s !== null && s !== '')
           .join(', ')}
-        right={
-          total === null ? undefined : (
-            <Inline gap="s3" style={{ flexShrink: 1 }}>
-              <Icon as={mark.icon} size="md" color={color.status[mark.tone].solid} />
-              <Text
-                variant="bodyStrong"
-                style={{ flexShrink: 1, color: color.status[mark.tone].solid }}
-              >
-                {line}
-              </Text>
-            </Inline>
-          )
-        }
+        {...(state === null ? {} : long ? { below: state } : { right: state })}
       />
     </View>
   );

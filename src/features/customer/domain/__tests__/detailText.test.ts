@@ -9,6 +9,8 @@ import {
   packagesLine,
   paymentLine,
   paymentWord,
+  moneyBack,
+  directionsTo,
 } from '@/features/customer/domain/detailText';
 
 it('lists ticket packages', () => {
@@ -101,5 +103,34 @@ describe('paymentWord', () => {
     ['event', 'paid'],
   ] as const)('%s %s is Not paid', (kind, status) => {
     expect(paymentWord(kind, status)).toBe('Not paid');
+  });
+});
+
+describe('moneyBack', () => {
+  const row = (payment_status: string, refund_amount?: number | null) => ({
+    payment_status,
+    total_amount: 1000,
+    refund_amount,
+  });
+  it('goes by the amount: hotels store "refunded" for a part of it too', () => {
+    expect(moneyBack(row('refunded', 250))).toBe('part');
+    expect(moneyBack(row('refunded', 1000))).toBe('full');
+    expect(moneyBack(row('refunded'))).toBe('full');
+    expect(moneyBack(row('partially_refunded', 250))).toBe('part');
+    expect(moneyBack(row('completed'))).toBe('none');
+  });
+});
+
+describe('directionsTo', () => {
+  it('names the place, so a city alone still finds it', () => {
+    expect(directionsTo('Harbour Suites', 'Ikeja, Lagos')).toBe('Harbour Suites, Ikeja, Lagos');
+    expect(directionsTo('Eko Hotel', 'Eko Hotel, Lagos')).toBe('Eko Hotel, Lagos');
+    expect(directionsTo(null, 'Eko Hotel, Lagos')).toBe('Eko Hotel, Lagos');
+  });
+  it('an online event has nowhere to go', () => {
+    expect(directionsTo(null, 'Lagos', true)).toBeNull();
+    expect(directionsTo(null, 'Online event')).toBeNull();
+    expect(directionsTo(null, 'Virtual Reality Lounge, Lagos')).not.toBeNull();
+    expect(directionsTo('Harbour Suites', null)).toBeNull();
   });
 });

@@ -12,6 +12,14 @@ type Facts = {
   today: IsoDate;
   firstName: string | null;
   checkOutTime?: string | null;
+  /** The server clock: an event that has started is not "starts at". */
+  nowMs?: number;
+  /** There is a check-in code on the page to show. */
+  hasCode?: boolean;
+  /** Less than the total went back. */
+  partRefund?: boolean;
+  /** Cancelled after paying, with no refund on record. */
+  unrefunded?: boolean;
 };
 
 /** The first word of a saved name; an email or nothing isn't a name to greet with. */
@@ -50,12 +58,12 @@ function opening(name: string | null, rest: string): string {
 const closing = (name: string | null, head: string, end = '') =>
   `${head}${name === null ? '' : `, ${name}`}${end}`;
 
-function overHeading(status: string): string {
+function overHeading(status: string, part: boolean): string {
   switch (status) {
     case 'Cancelled':
       return 'This booking was cancelled';
     case 'Refunded':
-      return 'This booking was refunded';
+      return part ? 'This booking was partly refunded' : 'This booking was refunded';
     case 'No-show':
       return 'This stay was marked as a no-show';
     default:
@@ -64,27 +72,43 @@ function overHeading(status: string): string {
 }
 const OVER = new Set(['Cancelled', 'Refunded', 'No-show', 'Not paid']);
 
-function starting(b: MyBooking, tomorrow: boolean): string | null {
+function starting(b: MyBooking, f: Facts, tomorrow: boolean): string | null {
   const at = clockLabel(b.time);
-  if (b.kind === 'event') return at === null ? null : `It starts at ${at}.`;
-  const from = at === null ? null : `Check-in is from ${at}.`;
-  // Only hotels have a code at the desk, and only the day itself needs it.
-  if (b.kind !== 'hotel' || tomorrow) return from;
-  return [from, 'Show your code at the front desk.'].filter((s) => s !== null).join(' ');
+  if (b.kind === 'event') {
+    if (at === null) return null;
+    // `time` is Lagos wall time (UTC+1, no DST).
+    const begins = Date.parse(`${b.start}T${b.time ?? ''}:00+01:00`);
+    const begun = f.nowMs !== undefined && begins <= f.nowMs;
+    return `It ${begun ? 'started' : 'starts'} at ${at}.`;
+  }
+  const words = [`${nightsOf(daysBetween(b.start, b.end))}.`];
+  if (at !== null) words.push(`Check-in is from ${at}.`);
+  // Only the day itself needs the code, and only when there is one to show.
+  if (f.hasCode === true && !tomorrow) words.push('Show your code at the front desk.');
+  return words.join(' ');
 }
 
 /** What the card at the top of a booking says today. */
 export function bookingMoment(b: MyBooking, f: Facts): Moment {
   const { today, firstName: name } = f;
-  if (OVER.has(b.status)) return { stage: 'over', heading: overHeading(b.status), sub: null };
-  if (b.pending)
+  if (OVER.has(b.status))
     return {
-      stage: 'unsettled',
-      heading: opening(name, 'this booking isn’t confirmed yet'),
-      sub: null,
+      stage: 'over',
+      heading: overHeading(b.status, f.partRefund === true),
+      sub:
+        b.status === 'Cancelled' && f.unrefunded === true
+          ? 'We have no refund on record for it. If you expected one, chat with Nora.'
+          : null,
     };
   const stay = b.kind !== 'event';
   const nights = daysBetween(b.start, b.end);
+  // The status, the banner and the payment row already say it isn't paid for: this says what it is.
+  if (b.pending) {
+    const what = stay
+      ? `${nightsOf(nights)}${b.title === null ? '' : ` at ${b.title}`}`
+      : (b.title ?? 'this event');
+    return { stage: 'unsettled', heading: opening(name, `you chose ${what}`), sub: null };
+  }
   const going = stay
     ? `you’re spending ${nightsOf(nights)} ${b.title === null ? 'away' : `at ${b.title}`}`
     : b.title === null
@@ -131,13 +155,13 @@ export function bookingMoment(b: MyBooking, f: Facts): Moment {
     return {
       stage: 'today',
       heading: closing(name, 'Today’s the day'),
-      sub: starting(b, false),
+      sub: starting(b, f, false),
     };
   if (days === 1)
     return {
       stage: 'tomorrow',
       heading: closing(name, 'See you tomorrow'),
-      sub: starting(b, true),
+      sub: starting(b, f, true),
     };
   return {
     stage: 'before',
@@ -147,7 +171,10 @@ export function bookingMoment(b: MyBooking, f: Facts): Moment {
 }
 
 /** Which icon and colour the status on the photo takes. */
-export type StatusMark = 'done' | 'waiting' | 'inside' | 'past' | 'cancelled';
+export type StatusMark =
+  'done' | 'waiting' | 'inside' | 'past' | 'cancelled' | 'refunded' | 'closed';
+/** What went back: all of it, some of it, or nothing. */
+export type MoneyBack = 'full' | 'part' | 'none';
 export type StatusLine = { word: string; detail: string | null; mark: StatusMark };
 
 const dayMonth = (d: IsoDate) => {
@@ -155,21 +182,33 @@ const dayMonth = (d: IsoDate) => {
   return `${day} ${month}`;
 };
 
-/** The status on the photo: "Confirmed · in 29 days". `refunded`: the money went back. */
-export function statusLine(b: MyBooking, today: IsoDate, refunded = false): StatusLine {
+/** The status on the photo: "Confirmed · in 29 days"; `back`: what was refunded. */
+export function statusLine(b: MyBooking, today: IsoDate, back: MoneyBack = 'none'): StatusLine {
   const left = daysBetween(today, b.end);
   if (b.pending) return { word: 'Not confirmed yet', detail: null, mark: 'waiting' };
   switch (b.status) {
     case 'Cancelled':
-      return { word: b.status, detail: refunded ? 'refunded' : null, mark: 'cancelled' };
-    case 'Refunded':
-    case 'No-show':
-    case 'Not paid':
-      return { word: b.status, detail: null, mark: 'cancelled' };
-    case 'Checked in':
       return {
         word: b.status,
-        detail: left <= 0 ? 'check-out today' : `${nightsOf(left)} left`,
+        detail: back === 'none' ? null : back === 'part' ? 'partly refunded' : 'refunded',
+        mark: 'cancelled',
+      };
+    case 'Refunded':
+      return {
+        word: back === 'part' ? 'Partly refunded' : b.status,
+        detail: null,
+        mark: 'refunded',
+      };
+    // Neither is an error or something to undo, so neither is red.
+    case 'No-show':
+    case 'Not paid':
+      return { word: b.status, detail: null, mark: 'closed' };
+    case 'Checked in':
+      // The desk never checked them out: the stay is over all the same.
+      if (left < 0) return { word: 'Ended', detail: dayMonth(b.end), mark: 'past' };
+      return {
+        word: b.status,
+        detail: left === 0 ? 'check-out today' : `${nightsOf(left)} left`,
         mark: 'inside',
       };
     case 'Processing':

@@ -1,7 +1,7 @@
 import { QrCode, Ticket } from 'lucide-react-native';
 
 import { bookingMoment, firstNameOf } from '@/features/customer/domain/bookingMoment';
-import { eventDates, stayDates } from '@/features/customer/domain/detailText';
+import { directionsTo, eventDates, stayDates } from '@/features/customer/domain/detailText';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
 import { BookingFrame } from '@/features/customer/ui/BookingFrame';
@@ -76,10 +76,17 @@ export function SavedDetails({
       footer={footer}
     >
       <MomentCard
-        moment={bookingMoment(e, { today, firstName: firstNameOf(profile?.name) })}
+        moment={bookingMoment(e, {
+          today,
+          firstName: firstNameOf(profile?.name),
+          nowMs: clock.serverNow(),
+          hasCode: code !== null && code !== '',
+        })}
         when={e.kind === 'event' ? eventDates(e) : stayDates(e, e.time, null)}
         // Only what works offline: Maps opens on its own.
-        actions={cardActions('before', e.kind, { directions: place })}
+        actions={cardActions('before', e.kind, {
+          directions: directionsTo(e.kind === 'event' ? null : e.title, place, e.online === true),
+        })}
       />
       {e.kind === 'event' ? <TicketList tickets={tickets} today={today} /> : null}
     </BookingFrame>

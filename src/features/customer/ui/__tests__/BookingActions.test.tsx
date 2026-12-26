@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -328,12 +329,17 @@ describe('Cancel sheet: the refund the server works out', () => {
       .mockResolvedValueOnce(ok({ paid: 300000, refund: 300000, policy: 'flexible' }))
       .mockResolvedValue(half);
     cancelMock.mockResolvedValue(err({ kind: 'conflict', code: 'refund_changed' }));
+    const stale = jest.spyOn(QueryClient.prototype, 'invalidateQueries');
     const r = await showActions(hotel);
     await openCancel();
     expect(await screen.findByText('You’ll get back the full ₦300,000.')).toBeTruthy();
     await confirmCancel();
     expect(await screen.findByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
     expect(screen.getByText(/nothing was cancelled/)).toBeTruthy();
+    // The page's own refund line is out of date too.
+    const asked = stale.mock.calls.map(([f]) => JSON.stringify(f?.queryKey));
+    stale.mockRestore();
+    expect(asked.some((k) => k.includes('refund'))).toBe(true);
     await confirmCancel();
     expect(cancelMock).toHaveBeenLastCalledWith({}, 'hotel', hotel.row.id, 150000);
     await r.unmount();

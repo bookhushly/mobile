@@ -2,7 +2,12 @@ import { QrCode } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 
 import { checkInCodeButton } from '@/features/customer/domain/checkInCode';
-import { joinAddress, stayDates } from '@/features/customer/domain/detailText';
+import {
+  directionsTo,
+  joinAddress,
+  moneyBack,
+  stayDates,
+} from '@/features/customer/domain/detailText';
 import { fromHotel } from '@/features/customer/domain/myBookings';
 import type { HotelBookingRow } from '@/features/customer/schemas/bookings';
 import { BookingFrame, type PayHandlers } from '@/features/customer/ui/BookingFrame';
@@ -46,19 +51,22 @@ export function HotelDetails({
   const b = fromHotel(row, today);
   const h = row.hotel;
   const address = joinAddress([h?.address, h?.city, h?.state]);
+  // Once checked in, the code is no longer the stay's main action: it steps back to secondary.
+  const codeButton = checkInCodeButton(row);
+  const back = moneyBack(row);
   const card = useMomentCard({
     userId,
     booking: b,
     target: { kind: 'hotel', row },
     today,
     checkOutTime: h?.check_out_time ?? null,
-    directions: address,
+    directions: directionsTo(b.title, address),
+    hasCode: codeButton !== null,
+    back,
     pay,
     onHelp,
     onReview,
   });
-  // Once checked in, the code is no longer the stay's main action: it steps back to secondary.
-  const codeButton = checkInCodeButton(row);
   return (
     <BookingFrame
       booking={b}
@@ -68,7 +76,7 @@ export function HotelDetails({
       onRefresh={onRefresh}
       manage={manage}
       address={address}
-      refunded={row.payment_status === 'refunded'}
+      back={back}
       footer={
         codeButton !== null ? (
           <Button

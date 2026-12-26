@@ -9,12 +9,12 @@ import { color, layout } from '@/shared/theme';
 import { useWide } from '@/shared/ui';
 
 /** The photo's height under the status bar. */
-const HEIGHT = 280;
+export const COVER_HEIGHT = 280;
 /** How far the status and the name rise into the photo's faded foot. */
 export const COVER_OVERLAP = 72;
 
 /** The place they booked, edge to edge under the status bar, its foot fading into the page. */
-export function BookingCover({ image }: { image: string }) {
+export function BookingCover({ image, onFail }: { image: string; onFail: () => void }) {
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0 };
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const { width } = useWindowDimensions();
@@ -22,7 +22,7 @@ export function BookingCover({ image }: { image: string }) {
     <View
       style={{
         marginHorizontal: -gutter,
-        height: insets.top + HEIGHT,
+        height: insets.top + COVER_HEIGHT,
         backgroundColor: color.wash,
       }}
     >
@@ -31,6 +31,7 @@ export function BookingCover({ image }: { image: string }) {
         source={{ uri: thumbnailUrl(image, PixelRatio.getPixelSizeForLayoutSize(width)) ?? image }}
         priority="high"
         contentFit="cover"
+        onError={onFail}
         cachePolicy="memory-disk"
         accessible={false}
         style={StyleSheet.absoluteFill}

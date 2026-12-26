@@ -10,10 +10,10 @@ import {
 import { Pressable, View } from 'react-native';
 
 import type { BookingAction } from '@/features/customer/domain/bookingActions';
-import type { RefundNote } from '@/features/customer/domain/refundPolicy';
+import type { RefundLine } from '@/features/customer/hooks/useRefundNote';
 import { FactRow } from '@/features/customer/ui/FactRow';
 import { borderWidth, color, space, type ColorRole } from '@/shared/theme';
-import { Icon, SectionHeader, Text, useDensity } from '@/shared/ui';
+import { Icon, SectionHeader, Text, useDensity, Skeleton } from '@/shared/ui';
 
 type Props = {
   /** Already filtered and ordered (transfer, refund, review, cancel). */
@@ -25,7 +25,7 @@ type Props = {
   /** Why changes are gone (tickets sent to friends): a static line where they were. */
   lockNote?: string | null;
   /** What a cancel gives back, as far as the server has said (never guessed). */
-  refundNote?: RefundNote | null;
+  refundNote?: RefundLine;
 };
 
 const ROW: Record<BookingAction, { label: string; icon: LucideIcon; tone: ColorRole }> = {
@@ -34,6 +34,9 @@ const ROW: Record<BookingAction, { label: string; icon: LucideIcon; tone: ColorR
   review: { label: 'Write a review', icon: Star, tone: 'textPrimary' },
   cancel: { label: 'Cancel booking', icon: CircleX, tone: 'dangerFg' },
 };
+
+/** Two lines and their padding: the most the refund line usually takes. */
+const NOTE_HEIGHT = 72;
 
 const DONE: Partial<Record<BookingAction, string>> = {
   refund: 'Refund requested',
@@ -68,7 +71,14 @@ export function ManageBooking({
     <View testID="manage-booking">
       <SectionHeader label={plans ? 'If your plans change' : 'Your review'} />
       {refundNote !== null && actions.includes('cancel') ? (
-        <FactRow icon={Undo2} title={refundNote.title} sub={refundNote.after} ruled />
+        // The same height whatever it says, so a late answer never moves Cancel under a thumb.
+        <View style={{ minHeight: NOTE_HEIGHT, justifyContent: 'center' }}>
+          {refundNote === 'loading' ? (
+            <Skeleton testID="refund-note-loading" width="80%" height={space.s7} />
+          ) : (
+            <FactRow icon={Undo2} title={refundNote.title} sub={refundNote.after} />
+          )}
+        </View>
       ) : null}
       {lockNote === null ? null : (
         <Text variant="body" tone="textSecondary" testID="manage-locked">

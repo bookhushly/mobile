@@ -13,22 +13,32 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   icon?: LucideIcon;
-  /** Shares its row equally with its neighbour, 48 tall: a card's own actions. */
+  /** Fills its row with its neighbour, 48 tall, or takes its own row when both don't fit. */
   wide?: boolean;
+  /** What a tap does beyond the label ("Opens maps"). */
+  accessibilityHint?: string;
 };
 
 /** The small filled grey action inside a row, the size of "See all". */
-export function PillButton({ label, onPress, disabled = false, icon, wide = false }: Props) {
+export function PillButton({
+  label,
+  onPress,
+  disabled = false,
+  icon,
+  wide = false,
+  accessibilityHint,
+}: Props) {
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       hitSlop={wide ? 0 : SLOP}
       style={({ pressed }) => ({
-        ...(wide ? { flex: 1 } : { alignSelf: 'flex-start' as const }),
+        ...(wide ? { flexGrow: 1 } : { alignSelf: 'flex-start' as const }),
         minHeight: wide ? WIDE_HEIGHT : HEIGHT,
         justifyContent: 'center',
         paddingHorizontal: space.s5,

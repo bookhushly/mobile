@@ -110,6 +110,33 @@ export function paymentWord(
   return status === paid ? 'Paid' : 'Not paid';
 }
 
+/**
+ * What went back. Hotels store `refunded` whatever the amount, so the amount decides; a refund with
+ * no amount recorded is the whole of it.
+ */
+export function moneyBack(row: {
+  payment_status: string | null;
+  total_amount: number | null;
+  refund_amount?: number | null | undefined;
+}): 'full' | 'part' | 'none' {
+  if (row.payment_status === 'partially_refunded') return 'part';
+  if (row.payment_status !== 'refunded') return 'none';
+  const back = row.refund_amount ?? 0;
+  return back > 0 && row.total_amount !== null && back < row.total_amount ? 'part' : 'full';
+}
+
+/** Where Directions goes: the place by name and address; null when there is nowhere to go. */
+export function directionsTo(
+  name: string | null,
+  address: string | null,
+  online = false,
+): string | null {
+  if (address === null || online || /^(online\b|virtual( event)?$)/i.test(address.trim()))
+    return null;
+  const n = name?.trim() ?? '';
+  return n === '' || address.toLowerCase().includes(n.toLowerCase()) ? address : `${n}, ${address}`;
+}
+
 /** The Payment row: a refund smaller than the total says how much went back. */
 export function paymentLine(
   kind: BookingKind,
