@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 
 import { fitWhole } from '@/features/customer/domain/eventPage';
-import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
-import { layout, radius, space } from '@/shared/theme';
+import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
+import { color, layout, radius, space } from '@/shared/theme';
 import { Icon, Text, useWide } from '@/shared/ui';
 
 /** A poster's usual shape, until the picture says otherwise. */
@@ -34,10 +34,29 @@ type PhotoProps = {
 };
 
 function WholePhoto({ uri, label, box, onPress, onRatio, testID }: PhotoProps) {
-  const [ratio, setRatio] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
-  const size = fitWhole(ratio ?? POSTER, box);
   const pixels = PixelRatio.getPixelSizeForLayoutSize(box.width);
+  const { ratio, failed, ...photo } = usePosterPhoto(uri, pixels, onRatio);
+  const size = fitWhole(ratio ?? POSTER, box);
+  // Its place while it loads, and what stands there if it never does.
+  const frame = {
+    ...size,
+    borderRadius: radius.r4,
+    borderCurve: 'continuous' as const,
+    overflow: 'hidden' as const,
+    backgroundColor: color.event.base,
+  };
+  if (failed)
+    return (
+      <View
+        testID={`${testID}-failed`}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`${label}, couldn’t load`}
+        style={[frame, { alignItems: 'center', justifyContent: 'center' }]}
+      >
+        <Icon as={Ticket} size="xl" tone="onInverse" />
+      </View>
+    );
   return (
     <Pressable
       accessibilityRole="imagebutton"
@@ -45,22 +64,14 @@ function WholePhoto({ uri, label, box, onPress, onRatio, testID }: PhotoProps) {
       accessibilityHint="Opens full screen"
       onPress={onPress}
       testID={testID}
-      style={{ ...size, borderRadius: radius.r4, borderCurve: 'continuous', overflow: 'hidden' }}
+      style={frame}
     >
       <Image
-        source={{ uri: failed ? uri : (thumbnailUrl(uri, pixels) ?? uri) }}
+        {...photo}
         priority="high"
         contentFit="contain"
         cachePolicy="memory-disk"
         transition={0}
-        onError={() => {
-          setFailed(true);
-        }}
-        onLoad={({ source }) => {
-          if (source.width <= 0 || source.height <= 0) return;
-          setRatio(source.width / source.height);
-          onRatio?.(source.width / source.height);
-        }}
         style={size}
       />
     </Pressable>
@@ -165,7 +176,7 @@ export function EventPosters({ title, images, onOpen }: Props) {
         )}
       />
       {/* Each photo's own label is what is spoken. */}
-      <View accessible={false} importantForAccessibility="no-hide-descendants">
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Text variant="labelSm" tone="onInverse" align="center" tabular testID="gallery-counter">
           {`${String(index + 1)} of ${String(images.length)}`}
         </Text>

@@ -6,7 +6,6 @@ import { EventPosters } from '@/features/customer/ui/EventPosters';
 import { EventStage } from '@/features/customer/ui/EventStage';
 import { layout, space } from '@/shared/theme';
 import { Text, useDensity, useWide } from '@/shared/ui';
-import { FocusStatusBar } from '@/shared/ui/FocusStatusBar';
 
 /** How far the page's white sheet rides up over the hero's foot. */
 export const EVENT_SHEET_OVERLAP = space.s7;
@@ -19,6 +18,8 @@ type Props = {
   soon: string | null;
   images: readonly string[];
   onOpenPhoto: (index: number) => void;
+  /** Where the posters start: from there the floating header needs its white bar. */
+  onPostersAt?: (y: number) => void;
 };
 
 /**
@@ -26,7 +27,7 @@ type Props = {
  * poster whole over its own blurred photo. Back, Share and Save float over it; everything else is
  * on the white sheet below.
  */
-export function EventHero({ title, soon, images, onOpenPhoto }: Props) {
+export function EventHero({ title, soon, images, onOpenPhoto, onPostersAt }: Props) {
   const d = useDensity();
   const insets = useContext(SafeAreaInsetsContext) ?? { top: 0 };
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
@@ -43,8 +44,6 @@ export function EventHero({ title, soon, images, onOpenPhoto }: Props) {
         gap: space.s8,
       }}
     >
-      {/* Only while the event page is in front: a plain StatusBar stayed light over Choose tickets. */}
-      <FocusStatusBar style="light" />
       <View style={{ gap: space.s2, paddingHorizontal: space.s3 }}>
         <Text
           variant={title.length > LONG_NAME ? 'warmDisplay' : 'warmHero'}
@@ -61,7 +60,13 @@ export function EventHero({ title, soon, images, onOpenPhoto }: Props) {
           </Text>
         ) : null}
       </View>
-      <EventPosters title={title} images={images} onOpen={onOpenPhoto} />
+      <View
+        onLayout={(e) => {
+          onPostersAt?.(e.nativeEvent.layout.y);
+        }}
+      >
+        <EventPosters title={title} images={images} onOpen={onOpenPhoto} />
+      </View>
     </EventStage>
   );
 }

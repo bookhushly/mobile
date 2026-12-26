@@ -4,6 +4,13 @@ import { color } from '@/shared/theme/theme';
 const AA_TEXT = 4.5;
 const AA_UI = 3;
 
+/** A see-through token as it looks over a pure white photo. */
+function overWhite(rgba: string): string {
+  const [r = 0, g = 0, b = 0, a = 1] = (rgba.match(/[\d.]+/g) ?? []).map(Number);
+  const mix = (c: number) => Math.round(c * a + 255 * (1 - a));
+  return `#${[r, g, b].map((c) => mix(c).toString(16).padStart(2, '0')).join('')}`;
+}
+
 describe('contrast', () => {
   it('computes known ratios', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 1);
@@ -37,8 +44,8 @@ describe('contrast', () => {
     [color.linkText, color.canvas],
     [color.onInverse, color.inverse],
     // The event pages: the tint over a pure white photo, the worst case.
-    [color.onInverse, '#645D76'],
-    [color.event.accent, '#645D76'],
+    [color.onInverse, overWhite(color.event.tint)],
+    [color.event.accent, overWhite(color.event.tint)],
   ];
   it.each(textPairs)('text %s on %s meets AA', (fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);

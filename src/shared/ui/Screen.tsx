@@ -45,6 +45,8 @@ type Props = {
    */
   overlayHeader?: boolean;
   overlayUntil?: number;
+  /** Over a dark photo: white clock icons until the bar turns white, then dark ones. */
+  overlayStatus?: 'light';
   /** Space between the page's children: `item` (16) or `section` (32, forms; DESIGN_SYSTEM §2). */
   gap?: 'item' | 'section';
 };
@@ -65,6 +67,7 @@ export function Screen({
   scrollRef,
   overlayHeader = false,
   overlayUntil = OVERLAY_UNTIL,
+  overlayStatus,
   gap = 'item',
 }: Props) {
   const [solid, setSolid] = useState(false);
@@ -239,7 +242,11 @@ export function Screen({
             borderBottomColor: color.border,
           }}
         >
-          {solid ? <StatusBar style="dark" /> : null}
+          {overlayStatus !== undefined ? (
+            <FocusStatusBar style={solid ? 'dark' : overlayStatus} />
+          ) : solid ? (
+            <StatusBar style="dark" />
+          ) : null}
           {header}
         </View>
       ) : null}

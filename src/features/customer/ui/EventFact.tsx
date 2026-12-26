@@ -63,7 +63,12 @@ export function EventFact({
           }}
         >
           <View style={{ width: iconSize.md, alignItems: 'center' }}>
-            {icon === undefined ? leading : <Icon as={icon} size="md" />}
+            {icon === undefined ? (
+              // Wide initials (WM) may run into the space beside the column; they are never cut.
+              <View style={{ marginHorizontal: -space.s3 }}>{leading}</View>
+            ) : (
+              <Icon as={icon} size="md" />
+            )}
           </View>
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong">{title}</Text>

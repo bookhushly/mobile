@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { CardPrice } from '@/features/customer/domain/listingCard';
 import { FooterNotice } from '@/features/customer/ui/FooterNotice';
 import { PriceTag } from '@/features/customer/ui/PriceTag';
+import { useStacked } from '@/features/customer/ui/useStacked';
 import { space } from '@/shared/theme';
 import { Button, Text } from '@/shared/ui';
 
@@ -45,7 +46,9 @@ export function ListingFooter({
   // the button across the full width under it. In-app labels are short and keep the row.
   const hasWaitlist = waitlist !== undefined && waitlist !== null;
   // The waitlist always stacks: it is several lines, never a button beside the price.
-  const stacked = hasWaitlist || (external && summary);
+  // Large text or a narrow phone: the price gets the whole width, or it is cut short.
+  const narrow = useStacked();
+  const stacked = hasWaitlist || ((external || narrow) && summary);
   return (
     <View>
       {notice !== undefined && notice !== null ? <FooterNotice>{notice}</FooterNotice> : null}

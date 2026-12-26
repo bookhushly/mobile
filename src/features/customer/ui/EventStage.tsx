@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import { color } from '@/shared/theme';
 
 // A tiny copy, blurred a little, looks like a large one blurred a lot, and costs a low-end phone
-// next to nothing. An original the optimiser can't resize needs the stronger blur.
-const TINY_WIDTH = 96;
+// next to nothing. An original the optimiser can't resize needs the stronger blur. Android's blur
+// first shrinks the picture four times, so it starts from one four times as wide.
+const TINY_WIDTH = Platform.OS === 'android' ? 384 : 96;
 const BLUR = { tiny: 8, original: 24 } as const;
 
 type Props = {
