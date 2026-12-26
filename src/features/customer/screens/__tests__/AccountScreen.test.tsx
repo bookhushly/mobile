@@ -272,3 +272,26 @@ it('phone and state stack when they don’t fit on one line', async () => {
   });
   expect(screen.getByText('0803 123 4567\nLagos')).toBeTruthy();
 });
+
+it('an account with no details row says so, with Try again', async () => {
+  const refetch = jest.fn(() => Promise.resolve());
+  withProfile(null, { refetch });
+  await open();
+  expect(screen.getByText('Couldn’t load your details')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+it('a missing phone is asked for beside the state', async () => {
+  withProfile({ ...full, phone: null });
+  await open();
+  expect(screen.getByText('Lagos\nAdd your phone number')).toBeTruthy();
+});
+
+it('while the details load it says nothing about them', async () => {
+  withProfile(null, { loading: true });
+  await open();
+  expect(screen.getByTestId('account-details-loading')).toBeTruthy();
+  expect(screen.queryByText('Your account')).toBeNull();
+  expect(screen.queryByText('Couldn’t load your details')).toBeNull();
+});

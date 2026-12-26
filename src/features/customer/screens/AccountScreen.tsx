@@ -95,7 +95,7 @@ export function AccountScreen({
   onSeeBookings,
   onSeeSaved,
 }: Props) {
-  const { profile, error, refetch } = useProfile(userId);
+  const { profile, loading, refetch } = useProfile(userId);
   const { avatar, choose } = useAvatar(userId);
   const [picking, setPicking] = useState(false);
   const name = profile?.name ?? '';
@@ -127,7 +127,8 @@ export function AccountScreen({
   // Owner, 2026-12-24/25: the photo cover (P4), the journey so far (M2), big booking cards (T4)
   // and a saved rail (T2), then help, legal and sign out in one list (A1, 2026-12-26). The details live in Edit profile, not in a second list here.
   return (
-    <Screen scroll overlayHeader>
+    // The clock turns dark where the picture's white ring reaches it, on this shorter cover.
+    <Screen scroll overlayHeader overlayUntil={PROFILE_COVER_HEIGHT - PICTURE_RISE}>
       <AccountCover image={trip?.cover ?? null} nextLine={nextLine} height={PROFILE_COVER_HEIGHT} />
       <View style={{ marginTop: -(PICTURE_RISE + space.s5) }}>
         <ProfileCard
@@ -136,6 +137,7 @@ export function AccountScreen({
           phone={profile?.phone == null ? null : formatNigerianPhone(profile.phone)}
           place={profile?.state ?? null}
           known={profile !== null}
+          loading={loading && profile === null}
           avatar={avatar}
           onChangePicture={() => {
             setPicking(true);
@@ -143,7 +145,8 @@ export function AccountScreen({
           onEditProfile={onEditProfile}
         />
       </View>
-      {error && profile === null ? (
+      {/* A failed read, or an account with no details row: neither is a quiet blank. */}
+      {!loading && profile === null ? (
         <ErrorState
           title="Couldn’t load your details"
           message="Check your connection and try again."
@@ -195,6 +198,7 @@ export function AccountScreen({
         <ListRow
           title="Sign out"
           subtitle={shown}
+          numberOfLines={2}
           leading={<Icon as={LogOut} size="md" />}
           onPress={onSignOut}
           testID="account-sign-out"

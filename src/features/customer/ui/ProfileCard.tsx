@@ -1,19 +1,21 @@
 import { Pencil } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import type { Avatar } from '@/features/customer/domain/avatars';
 import { CustomerAvatar } from '@/features/customer/ui/CustomerAvatar';
 import { initials } from '@/features/customer/ui/initials';
 import { PillButton } from '@/features/customer/ui/PillButton';
 import { borderWidth, cardSize, color, elevation, radius, space } from '@/shared/theme';
-import { Icon, Text } from '@/shared/ui';
+import { Icon, Skeleton, Text } from '@/shared/ui';
 
 const AVATAR = cardSize.avatarLg;
 const BADGE = 32;
 const RING = 4;
 /** How far the picture rises into the cover's foot. */
 export const PICTURE_RISE = 56;
+/** Below this (narrow phones, large text) Edit gives up its icon, so a phone number stays whole. */
+const ROOMY = 375;
 
 type Props = {
   name: string;
@@ -24,6 +26,8 @@ type Props = {
   place: string | null;
   /** The details have been read: only then can a missing one be asked for. */
   known: boolean;
+  /** The first read is on its way: nothing is said yet. */
+  loading: boolean;
   avatar: Avatar | null;
   onChangePicture: () => void;
   /** Opens Edit profile: every detail in one form (owner, 2026-12-24). */
@@ -54,11 +58,15 @@ export function ProfileCard({
   phone,
   place,
   known,
+  loading,
   avatar,
   onChangePicture,
   onEditProfile,
 }: Props) {
-  const line = phone ?? place ?? (known ? 'Add your phone number' : null);
+  const { width, fontScale } = useWindowDimensions();
+  // A missing phone is asked for whether or not there is a state to show with it.
+  const line =
+    phone ?? (known ? [place, 'Add your phone number'].filter((s) => s !== null).join('\n') : null);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s3 }}>
       <Pressable
@@ -96,20 +104,29 @@ export function ProfileCard({
       </Pressable>
       {/* Starts where the photo ends and grows down, so a long name never sits on the photo. */}
       <View style={{ flex: 1, paddingTop: PICTURE_RISE }}>
-        <Text variant="headline" numberOfLines={2}>
-          {name === '' ? 'Your account' : name}
-        </Text>
-        {phone !== null && place !== null ? (
-          <Contact key={`${phone}${place}`} phone={phone} place={place} />
-        ) : line === null ? null : (
-          <Text variant="bodySm" tone="textSecondary">
-            {line}
-          </Text>
+        {loading ? (
+          <View testID="account-details-loading" style={{ gap: space.s3, paddingTop: space.s2 }}>
+            <Skeleton width="80%" height={space.s5} />
+            <Skeleton width="60%" height={space.s5} />
+          </View>
+        ) : (
+          <>
+            <Text variant="headline" numberOfLines={2}>
+              {name === '' ? 'Your account' : name}
+            </Text>
+            {phone !== null && place !== null ? (
+              <Contact key={`${phone}${place}`} phone={phone} place={place} />
+            ) : line === null ? null : (
+              <Text variant="bodySm" tone="textSecondary">
+                {line}
+              </Text>
+            )}
+          </>
         )}
       </View>
       <View style={{ paddingTop: PICTURE_RISE + space.s2 }}>
         <PillButton
-          icon={Pencil}
+          icon={width / fontScale < ROOMY ? undefined : Pencil}
           label="Edit"
           accessibilityLabel="Edit profile"
           onPress={onEditProfile}
