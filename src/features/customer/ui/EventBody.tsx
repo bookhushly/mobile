@@ -138,6 +138,49 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
   const when = eventDateLine(e);
   const venue = venueParts(e.location);
   const refund = free ? null : eventRefund(e.refund_policy, e, nowMs);
+  const facts: { key: string; row: ReactNode }[] = [];
+  if (when !== null)
+    facts.push({
+      key: 'when',
+      row: (
+        <EventFact
+          icon={CalendarDays}
+          title={when.replace(' · ', ', ')}
+          sub={specialDay(e)}
+          testID="event-when-line"
+        />
+      ),
+    });
+  if (venue !== null)
+    facts.push({
+      key: 'venue',
+      row: (
+        <EventFact
+          icon={MapPin}
+          title={venue.name}
+          sub={venue.area}
+          action={
+            isOnlinePlace(e.location) ? undefined : (
+              <TextLink
+                label="Directions"
+                accessibilityLabel={`Directions to ${venue.name}, opens Maps`}
+                onPress={() => {
+                  openMaps(e.location?.trim() ?? '');
+                }}
+              />
+            )
+          }
+          testID="event-venue"
+        />
+      ),
+    });
+  if (refund !== null)
+    facts.push({
+      key: 'refund',
+      row: <EventFact icon={Undo2} title={refund.title} sub={refund.after} testID="event-refund" />,
+    });
+  if (organiser !== null && organiser !== undefined)
+    facts.push({ key: 'organiser', row: organiser });
   return (
     <View
       testID="event-sheet"
@@ -185,40 +228,33 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
           ))}
         </View>
       ) : null}
-      <View testID="good-to-know">
-        <SectionHeader label="Good to know" />
-        {when !== null ? (
-          <EventFact
-            icon={CalendarDays}
-            title={when.replace(' · ', ', ')}
-            sub={specialDay(e)}
-            testID="event-when-line"
-          />
-        ) : null}
-        {venue !== null ? (
-          <EventFact
-            icon={MapPin}
-            title={venue.name}
-            sub={venue.area}
-            action={
-              isOnlinePlace(e.location) ? undefined : (
-                <TextLink
-                  label="Directions"
-                  accessibilityLabel={`Directions to ${venue.name}, opens Maps`}
-                  onPress={() => {
-                    openMaps(e.location?.trim() ?? '');
-                  }}
-                />
-              )
-            }
-            testID="event-venue"
-          />
-        ) : null}
-        {refund !== null ? (
-          <EventFact icon={Undo2} title={refund.title} sub={refund.after} testID="event-refund" />
-        ) : null}
-        {organiser}
-      </View>
+      {facts.length > 0 ? (
+        <View testID="good-to-know" style={{ gap: space.s3 }}>
+          <SectionHeader label="Good to know" />
+          <View
+            style={{
+              paddingHorizontal: space.s5,
+              borderWidth: borderWidth.hairline,
+              borderColor: color.border,
+              borderRadius: radius.r4,
+              borderCurve: 'continuous',
+            }}
+          >
+            {facts.map((fact, i) => (
+              <View
+                key={fact.key}
+                style={
+                  i === 0
+                    ? undefined
+                    : { borderTopWidth: borderWidth.hairline, borderTopColor: color.border }
+                }
+              >
+                {fact.row}
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

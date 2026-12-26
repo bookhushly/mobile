@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { useStacked } from '@/features/customer/ui/useStacked';
-import { borderWidth, color, iconSize, space } from '@/shared/theme';
+import { iconSize, space } from '@/shared/theme';
 import { Icon, Text, useDensity } from '@/shared/ui';
 
 type Props = {
@@ -43,8 +43,6 @@ export function EventFact({
         justifyContent: 'center',
         gap: space.s2,
         paddingVertical: space.s3,
-        borderBottomWidth: borderWidth.hairline,
-        borderBottomColor: color.border,
       }}
     >
       <View
