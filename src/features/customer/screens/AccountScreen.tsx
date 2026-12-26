@@ -15,7 +15,7 @@ import { journey as journeyOf } from '@/features/customer/domain/journey';
 import type { BookingKind, MyBooking } from '@/features/customer/domain/myBookings';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useSaved } from '@/features/customer/hooks/useSaved';
-import { AccountCover, COVER_RISE } from '@/features/customer/ui/AccountCover';
+import { AccountCover, PROFILE_COVER_HEIGHT } from '@/features/customer/ui/AccountCover';
 import { BookingRail } from '@/features/customer/ui/BookingRail';
 import { JourneyCard } from '@/features/customer/ui/JourneyCard';
 import { SavedRail } from '@/features/customer/ui/SavedRail';
@@ -24,24 +24,13 @@ import { useProfile } from '@/features/customer/hooks/useProfile';
 import { AvatarSheet } from '@/features/customer/ui/AvatarSheet';
 import { initials } from '@/features/customer/ui/initials';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
-import { ProfileCard } from '@/features/customer/ui/ProfileCard';
+import { PICTURE_RISE, ProfileCard } from '@/features/customer/ui/ProfileCard';
 import { APP_VERSION, clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { formatNigerianPhone } from '@/shared/lib/phone';
 import { space } from '@/shared/theme';
-import {
-  ErrorState,
-  Icon,
-  ListRow,
-  Screen,
-  SectionHeader,
-  SkeletonRows,
-  Stack,
-  SeeAll,
-  Text,
-} from '@/shared/ui';
+import { ErrorState, Icon, ListRow, Screen, SectionHeader, Stack, SeeAll, Text } from '@/shared/ui';
 
-const ADD = 'Not provided';
 /** The rails show the newest few; See all opens the tab. */
 const RAIL_MAX = 10;
 
@@ -126,35 +115,6 @@ export function AccountScreen({
       ? null
       : `${trip.next.kind === 'event' ? 'Next event' : 'Next stay'} · ${nextStamp.label}, ${nextStamp.date}`;
 
-  let details: ReactNode;
-  if (profile !== null) {
-    const rows: { key: string; title: string; value: string | null }[] = [
-      { key: 'name', title: 'Name', value: profile.name === '' ? null : profile.name },
-      {
-        key: 'phone',
-        title: 'Phone',
-        value: profile.phone === null ? null : formatNigerianPhone(profile.phone),
-      },
-      { key: 'state', title: 'State', value: profile.state },
-      { key: 'address', title: 'Address', value: profile.address },
-    ];
-    // Owner, 2026-12-24 (direction D): the details are shown here, not edited here; Edit profile
-    // on the card changes one or all of them in one form.
-    details = rows.map((r) => <ListRow key={r.key} title={r.title} subtitle={r.value ?? ADD} />);
-  } else if (loading) {
-    details = <SkeletonRows count={4} />;
-  } else {
-    details = (
-      <ErrorState
-        title="Couldn’t load your details"
-        message="Check your connection and try again."
-        onRetry={() => {
-          void refetch();
-        }}
-      />
-    );
-  }
-
   const link = (title: string, icon: LucideIcon, onPress: () => void) => (
     <ListRow
       title={title}
@@ -165,15 +125,19 @@ export function AccountScreen({
   );
 
   // Owner, 2026-12-24/25: the photo cover (P4), the journey so far (M2), big booking cards (T4)
-  // and a saved rail (T2), then the details and links. Section titles keep the shared role.
+  // and a saved rail (T2), then help, legal and sign out in one list (A1, 2026-12-26). The details live in Edit profile, not in a second list here.
   return (
-    <Screen scroll overlayHeader>
-      <AccountCover image={trip?.cover ?? null} nextLine={nextLine} />
-      <View style={{ marginTop: -(COVER_RISE + space.s5) }}>
+    // The clock turns dark where the picture's white ring reaches it, on this shorter cover.
+    <Screen scroll overlayHeader overlayUntil={PROFILE_COVER_HEIGHT - PICTURE_RISE}>
+      <AccountCover image={trip?.cover ?? null} nextLine={nextLine} height={PROFILE_COVER_HEIGHT} />
+      <View style={{ marginTop: -(PICTURE_RISE + space.s5) }}>
         <ProfileCard
           name={name}
           email={shown}
+          phone={profile?.phone == null ? null : formatNigerianPhone(profile.phone)}
           place={profile?.state ?? null}
+          known={profile !== null}
+          loading={loading && profile === null}
           avatar={avatar}
           onChangePicture={() => {
             setPicking(true);
@@ -181,6 +145,16 @@ export function AccountScreen({
           onEditProfile={onEditProfile}
         />
       </View>
+      {/* A failed read, or an account with no details row: neither is a quiet blank. */}
+      {!loading && profile === null ? (
+        <ErrorState
+          title="Couldn’t load your details"
+          message="Check your connection and try again."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      ) : null}
       {trip === null ? null : <JourneyCard journey={trip} onOpen={open} />}
       {modeSwitcher}
       {rail.length === 0 ? null : (
@@ -202,22 +176,16 @@ export function AccountScreen({
         </Section>
       )}
       <Stack gap="s2">
-        <SectionHeader label="Your details" />
-        {details}
-      </Stack>
-      <Stack gap="s2">
-        <SectionHeader label="Help" />
+        <SectionHeader label="Help and legal" />
         <ListRow
           title={CHAT_WITH_NORA}
+          subtitle="Answers in seconds, any time"
           leading={<Icon as={MessageCircle} size="md" />}
           onPress={onChatWithNora}
           trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
           testID="account-chat-with-nora"
         />
         {link(HELP_CENTRE, CircleHelp, onHelp)}
-      </Stack>
-      <Stack gap="s2">
-        <SectionHeader label="Legal" />
         {link('Terms', FileText, onTerms)}
         <ListRow
           title="Privacy and data"
@@ -226,18 +194,19 @@ export function AccountScreen({
           trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
           testID="account-privacy"
         />
-      </Stack>
-      <Stack gap="s3">
+        {/* Which account it is matters most when leaving it. */}
         <ListRow
           title="Sign out"
+          subtitle={shown}
+          numberOfLines={2}
           leading={<Icon as={LogOut} size="md" />}
           onPress={onSignOut}
           testID="account-sign-out"
         />
-        <Text variant="caption" tone="textSecondary" align="center">
-          {`Version ${APP_VERSION}`}
-        </Text>
       </Stack>
+      <Text variant="caption" tone="textSecondary" align="center">
+        {`Version ${APP_VERSION}`}
+      </Text>
       <AvatarSheet
         visible={picking}
         avatar={avatar}

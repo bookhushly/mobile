@@ -85,7 +85,7 @@ beforeEach(() => {
   mockSessionUser = USER;
   save = jest.spyOn(wallet, 'save').mockResolvedValue(undefined);
   load = jest.spyOn(wallet, 'load').mockResolvedValue(null);
-  mockGen = 4;
+  mockGen += 10;
   mockMine.mockResolvedValue(ok({ events: [], hotels: [], apartments: [], received_tickets: [] }));
   jest.spyOn(wallet, 'generation').mockImplementation(() => mockGen);
   db = {
@@ -96,6 +96,12 @@ beforeEach(() => {
     hotel: jest.spyOn(customerDb, 'hotel'),
   };
 });
+
+// Saves run in the background, so under load an earlier load's save can land in a later test. Each
+// load is stamped with the wallet generation it started in: only this one's saves count.
+function ownSaves() {
+  return save.mock.calls.filter((c) => c[3] === mockGen);
+}
 
 async function run() {
   const qc = makeQueryClient();
@@ -174,14 +180,14 @@ it('re-dates the lists when a later fetch settles on a new Lagos day', async () 
 it('saves under the wallet generation from when the fetch started', async () => {
   // A wipe (sign-out) lands while the lists are loading.
   db.events.mockImplementation(() => {
-    mockGen = 5;
+    mockGen += 1;
     return Promise.resolve(ok([ev()]));
   });
   const { done } = await run();
   await waitFor(() => {
     expect(save).toHaveBeenCalledTimes(1);
   });
-  expect(save.mock.calls[0]?.[3]).toBe(4);
+  expect(save.mock.calls[0]?.[3]).toBe(mockGen - 1);
   await done();
 });
 
@@ -779,12 +785,12 @@ describe('/api/bookings/mine on top of the database read', () => {
           },
         ],
       });
-      save.mockClear();
+      mockGen += 1;
       await refetchFailing(h, DAY + 1000);
       await waitFor(() => {
-        expect(save).toHaveBeenCalled();
+        expect(ownSaves()).not.toHaveLength(0);
       });
-      const saved = save.mock.calls[save.mock.calls.length - 1]?.[1];
+      const saved = ownSaves()[0]?.[1];
       const own = saved?.find((e) => e.id === 'e1');
       expect(own?.tickets?.map((t) => t.printUrl)).toEqual([KEYED]);
       // received is unknown now: a booking the database doesn't show is a load error, never null.
@@ -871,11 +877,11 @@ describe('/api/bookings/mine on top of the database read', () => {
     // where a second load can save again with the same entries. The first save is what's checked.
     await waitFor(
       () => {
-        expect(save).toHaveBeenCalled();
+        expect(ownSaves()).not.toHaveLength(0);
       },
       { timeout: 5000 },
     );
-    const entries = save.mock.calls[0]?.[1] ?? [];
+    const entries = ownSaves()[0]?.[1] ?? [];
     const own = entries.find((e) => e.id === 'e1');
     expect(own?.tickets?.map((t) => [t.id, t.printUrl])).toEqual([['t1', SAVED_KEY]]);
     expect(entries.find((e) => e.id === 'b9')?.tickets?.map((t) => t.id)).toEqual(['r1']);
