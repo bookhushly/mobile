@@ -87,29 +87,49 @@ export type ClaimResult = z.infer<typeof claimResult>;
 
 // ── Cancel ───────────────────────────────────────────────────────────────────────────────────────
 
+/** Card and bank payments go back where they came from; crypto goes to the Bookhushly wallet. */
+export type RefundTo = 'paymentMethod' | 'wallet';
+
 export type CancelResult = {
   /** Event/apartment `refunded`, hotel `refund_initiated`. */
   refunded: boolean;
-  /** Hotel only: the payment provider's message. Never shown as-is. */
-  refundMessage: string | null;
+  /** Where the money went; null when nothing was sent or the server didn't say. Never guessed. */
+  refundTo: RefundTo | null;
   /** What was actually sent back, in naira; null from a server that doesn't say. */
   refundAmount: number | null;
 };
+
+/**
+ * Events and apartments name the method. A hotel only sends a sentence (BACKEND_STATUS §9), so its
+ * two known endings are read here; anything else is "didn't say". The sentence is never shown.
+ */
+function refundToOf(method: string | null, message: string | null): RefundTo | null {
+  if (method === 'wallet') return 'wallet';
+  if (method === 'paystack') return 'paymentMethod';
+  if (method !== null || message === null) return null;
+  if (message.endsWith('to your Bookhushly wallet.')) return 'wallet';
+  if (message.endsWith('to your original payment method.')) return 'paymentMethod';
+  return null;
+}
 
 export const cancelBody = z
   .object({
     success: z.literal(true),
     refunded: z.boolean().nullish(),
     refund_initiated: z.boolean().nullish(),
+    refund_method: z.string().nullish().catch(null),
     refund_message: z.string().nullish().catch(null),
     // Never fail a cancel that happened over it.
     refund_amount: z.number().nonnegative().nullish().catch(null),
   })
-  .transform((b): CancelResult => ({
-    refunded: b.refunded === true || b.refund_initiated === true,
-    refundMessage: b.refund_message ?? null,
-    refundAmount: b.refund_amount ?? null,
-  }));
+  .transform((b): CancelResult => {
+    const refunded = b.refunded === true || b.refund_initiated === true;
+    return {
+      refunded,
+      refundTo: refunded ? refundToOf(b.refund_method ?? null, b.refund_message ?? null) : null,
+      refundAmount: b.refund_amount ?? null,
+    };
+  });
 
 /** GET /api/bookings/{kind}/{id}/cancel: what a cancel would give back now, in naira. */
 export type CancelQuote = { paid: number; refund: number; policy: string | null };

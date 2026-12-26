@@ -22,25 +22,46 @@ describe('cancelBooking', () => {
     },
   );
 
-  it('reads the event/apartment and hotel refund answers alike', async () => {
-    const ev = fakeRequester({
-      body: { success: true, refunded: true, refund_method: 'paystack' },
-    });
-    expect(await cancelBooking(ev.client, 'event', 'b1')).toEqual({
+  it.each([
+    ['event, card', { refunded: true, refund_method: 'paystack' }, true, 'paymentMethod'],
+    ['apartment, crypto', { refunded: true, refund_method: 'wallet' }, true, 'wallet'],
+    [
+      'a method this version does not know',
+      { refunded: true, refund_method: 'voucher' },
+      true,
+      null,
+    ],
+    [
+      'hotel, card',
+      {
+        refund_initiated: true,
+        refund_message: 'A refund of ₦52,500 is on its way to your original payment method.',
+      },
+      true,
+      'paymentMethod',
+    ],
+    [
+      'hotel, crypto',
+      {
+        refund_initiated: true,
+        refund_message: '₦52,500 has been returned to your Bookhushly wallet.',
+      },
+      true,
+      'wallet',
+    ],
+    [
+      'hotel, a sentence it does not know',
+      { refund_initiated: true, refund_message: 'Refund has been queued' },
+      true,
+      null,
+    ],
+    ['hotel, nothing sent', { refund_initiated: false }, false, null],
+    ['a failed refund went nowhere', { refunded: false, refund_method: 'wallet' }, false, null],
+  ] as const)('reads where the refund went: %s', async (_name, body, refunded, refundTo) => {
+    const { client } = fakeRequester({ body: { success: true, ...body } });
+    expect(await cancelBooking(client, 'hotel', 'b1')).toEqual({
       ok: true,
-      value: { refunded: true, refundMessage: null, refundAmount: null },
-    });
-    const ho = fakeRequester({
-      body: { success: true, refund_initiated: true, refund_message: 'Refund has been queued' },
-    });
-    expect(await cancelBooking(ho.client, 'hotel', 'b1')).toEqual({
-      ok: true,
-      value: { refunded: true, refundMessage: 'Refund has been queued', refundAmount: null },
-    });
-    const none = fakeRequester({ body: { success: true, refund_initiated: false } });
-    expect(await cancelBooking(none.client, 'hotel', 'b1')).toEqual({
-      ok: true,
-      value: { refunded: false, refundMessage: null, refundAmount: null },
+      value: { refunded, refundTo, refundAmount: null },
     });
   });
 });
