@@ -39,9 +39,8 @@ const enabled = (kind: ListingKind) =>
 export function SelectScreen(props: Props) {
   return (
     <>
-      {/* A light screen pushed over the event page, whose dark hero asks for white icons: mounted
-        later, this one wins while Select is up, so the time and battery stay readable. */}
-      <StatusBar style="dark" />
+      {/* A stay's form is a white page. An event's has its own dark photo, which sets the clock. */}
+      {props.kind === 'event' ? null : <StatusBar style="dark" />}
       {enabled(props.kind) ? <Select {...props} /> : <ListingNotFound onBack={props.onBack} />}
     </>
   );
@@ -67,12 +66,8 @@ function Select({
   if (!settled && !profile.loading) setSettled(true);
   const guestReady = userId !== '' && !profile.loading;
   const data = listing.data;
-  const header = (
-    <Header
-      title={kind === 'event' ? 'Choose tickets' : 'Your stay'}
-      left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />}
-    />
-  );
+  const back = <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />;
+  const header = <Header title={kind === 'event' ? 'Choose tickets' : 'Your stay'} left={back} />;
   if (data === null) return <ListingNotFound onBack={onBack} />;
   // The profile only prefills: a failed read leaves the fields to the user.
   if (data === undefined || !settled) {
@@ -95,11 +90,7 @@ function Select({
   // The place card on top (Airbnb, Booking.com): photo, name, and where or when.
   const ls = listingSummary(data, minuteOf(clock.serverNow()));
   const lead = (
-    <BookingSummary
-      title={ls.title}
-      when={(kind === 'event' ? ls.when : ls.area) ?? ''}
-      image={ls.images[0] ?? null}
-    />
+    <BookingSummary title={ls.title} when={ls.area ?? ''} image={ls.images[0] ?? null} />
   );
   const p = profile.profile;
   const guest = {
@@ -152,7 +143,8 @@ function Select({
       guestReady={guestReady}
       modePending={modePending}
       header={header}
-      lead={lead}
+      back={back}
+      image={ls.images[0] ?? null}
       onCreated={onCreated}
       onRefused={() => {
         void listing.refetch();
