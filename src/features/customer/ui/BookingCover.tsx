@@ -5,7 +5,7 @@ import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
-import { color, layout } from '@/shared/theme';
+import { color, layout, space } from '@/shared/theme';
 import { useWide } from '@/shared/ui';
 
 /** The photo's height under the status bar. */
@@ -40,6 +40,14 @@ export function BookingCover({ image, onFail }: { image: string; onFail: () => v
         colors={color.photoFoot.colors}
         locations={color.photoFoot.locations}
         style={StyleSheet.absoluteFill}
+      />
+      {/* So the phone's own clock and battery read on a dark photo; the rest is untouched. */}
+      <LinearGradient
+        testID="clock-fade"
+        colors={color.photoClock.colors}
+        locations={color.photoClock.locations}
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + space.s5 }}
       />
     </View>
   );

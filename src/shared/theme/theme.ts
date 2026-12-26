@@ -67,10 +67,22 @@ export const color = {
     colors: COVER_FADE,
     locations: [0, 0.52, 0.57, 0.6, 0.63, 0.69, 0.76, 0.83, 0.89, 0.94, 0.97] as const,
   },
-  /** A booking's photo (2026-12-26): only the white foot, no tint, as no words sit on the photo. */
+  /** A booking's photo (2026-12-26): only the white foot (and `photoClock`), no tint. */
   photoFoot: {
     colors: COVER_FADE.slice(3) as unknown as readonly [string, string, ...string[]],
     locations: [0.5, 0.6, 0.7, 0.79, 0.87, 0.92, 0.96, 1] as const,
+  },
+  /** White behind the phone's clock and battery only (owner, 2026-12-26): they are dark, and so are some photos. */
+  photoClock: {
+    colors: [
+      palette.coverWhite84,
+      palette.coverWhite62,
+      palette.coverWhite38,
+      palette.coverWhite18,
+      palette.coverClear,
+    ] as const,
+    // The clock ends about halfway down, where the white is still 62 %.
+    locations: [0, 0.55, 0.72, 0.86, 1] as const,
   },
   coverPill: palette.coverPill,
   status: {
