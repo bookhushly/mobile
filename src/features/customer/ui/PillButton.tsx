@@ -10,9 +10,12 @@ const SLOP = (48 - HEIGHT) / 2;
 
 type Props = {
   label: string;
+  /** What a screen reader says, when the short label needs its context. */
+  accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
   icon?: LucideIcon;
+  testID?: string;
   /** Fills its row with its neighbour, 48 tall, or takes its own row when both don't fit. */
   wide?: boolean;
   /** What a tap does beyond the label ("Opens maps"). */
@@ -27,11 +30,14 @@ export function PillButton({
   icon,
   wide = false,
   accessibilityHint,
+  accessibilityLabel,
+  testID,
 }: Props) {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
+      testID={testID}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
