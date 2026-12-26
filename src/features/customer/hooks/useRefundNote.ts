@@ -5,6 +5,7 @@ import { fetchCancelQuote } from '@/features/customer/api/bookingActionsApi';
 import type { BookingKind } from '@/features/customer/domain/myBookings';
 import { refundNote, type RefundNote } from '@/features/customer/domain/refundPolicy';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
+import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { api, clock } from '@/shared/api/instance';
 
 const FRESH_MS = 60_000;
@@ -27,6 +28,8 @@ export function useRefundNote(
   enabled: boolean,
 ): RefundLine {
   const on = enabled && userId !== '';
+  // State, not a read during render: React Compiler would keep that until the answer changed.
+  const now = useServerMinute();
   const q = useQuery({
     queryKey: customerKeys.refundNote(userId, kind, id),
     queryFn: async () => {
@@ -49,7 +52,6 @@ export function useRefundNote(
   }, [on, until, refetch]);
   if (!on) return null;
   if (data === undefined) return q.fetchStatus === 'fetching' ? 'loading' : LATER;
-  const now = clock.serverNow();
   // The server keeps naming a deadline after it has passed, so only an answer that still promises
   // everything back is out of date.
   if (data === null || (until < now && data.refund >= data.paid)) return LATER;
