@@ -1,4 +1,13 @@
-import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClient } from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
 import {
@@ -7,14 +16,21 @@ import {
   requestRefund,
 } from '@/features/customer/api/bookingActionsApi';
 import { unsettled } from '@/features/customer/hooks/unsettled';
-import { REVIEW_WAIT_MS } from '@/features/customer/ui/BookingActions';
+import { BookingActions, REVIEW_WAIT_MS } from '@/features/customer/ui/BookingActions';
 import type { ApiError } from '@/shared/lib/errors';
 import type { memoryKv } from '@/shared/lib/kv';
 import { err, ok } from '@/shared/lib/result';
 import { useCountSheet } from '@/shared/ui';
 import { SHEET_GONE_MS } from '@/shared/ui/openSheets';
 
-import { ap, ev, ho, USER } from '../../hooks/__tests__/customerTestUtils';
+import {
+  ap,
+  ev,
+  ho,
+  makeQueryClient,
+  USER,
+  wrapper,
+} from '../../hooks/__tests__/customerTestUtils';
 import { pastEvent, rowNames, showActions, type DbMock } from './actionsKit';
 
 jest.mock('@/shared/api/instance', () => ({
@@ -307,12 +323,17 @@ describe('Cancel sheet: the refund the server works out', () => {
       .mockResolvedValueOnce(ok({ paid: 300000, refund: 300000, policy: 'flexible' }))
       .mockResolvedValue(half);
     cancelMock.mockResolvedValue(err({ kind: 'conflict', code: 'refund_changed' }));
+    const stale = jest.spyOn(QueryClient.prototype, 'invalidateQueries');
     const r = await showActions(hotel);
     await openCancel();
     expect(await screen.findByText('You’ll get back the full ₦300,000.')).toBeTruthy();
     await confirmCancel();
     expect(await screen.findByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
     expect(screen.getByText(/nothing was cancelled/)).toBeTruthy();
+    // The page's own refund line is out of date too.
+    const asked = stale.mock.calls.map(([f]) => JSON.stringify(f?.queryKey));
+    stale.mockRestore();
+    expect(asked.some((k) => k.includes('refund'))).toBe(true);
     await confirmCancel();
     expect(cancelMock).toHaveBeenLastCalledWith({}, 'hotel', hotel.row.id, 150000);
     await r.unmount();
@@ -608,5 +629,42 @@ describe('opened from a review request', () => {
     expect(await screen.findByRole('button', { name: 'Cancel booking' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Post review' })).toBeNull();
     await r.unmount();
+  });
+});
+
+describe('with the page’s top card (Booking details A)', () => {
+  it('shows what a cancel gives back above the actions', async () => {
+    await render(
+      <BookingActions
+        userId={USER}
+        email="me@example.com"
+        target={{ kind: 'hotel', row: ho(futureHotel) }}
+        today="2026-10-13"
+        onTransferred={jest.fn()}
+        refundNote={{ title: 'Full refund until Mon 19 Oct, 2:00 pm', after: null }}
+      />,
+      { wrapper: wrapper(makeQueryClient()) },
+    );
+    expect(screen.getByRole('header', { name: 'If your plans change' })).toBeTruthy();
+    expect(screen.getByText('Full refund until Mon 19 Oct, 2:00 pm')).toBeTruthy();
+  });
+
+  it('a review asked for in the card has no second row; its tap opens the form', async () => {
+    const view = (taps: number) => (
+      <BookingActions
+        userId={USER}
+        email="me@example.com"
+        target={{ kind: 'event', row: pastEvent() }}
+        today="2026-10-13"
+        onTransferred={jest.fn()}
+        reviewInCard
+        reviewTaps={taps}
+      />
+    );
+    const r = await render(view(0), { wrapper: wrapper(makeQueryClient()) });
+    expect(screen.queryByTestId('manage-booking')).toBeNull();
+    expect(screen.queryByTestId('review-sheet')).toBeNull();
+    await r.rerender(view(1));
+    expect(screen.getByTestId('review-sheet')).toBeTruthy();
   });
 });

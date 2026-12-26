@@ -65,3 +65,12 @@ describe('contrast', () => {
     }
   });
 });
+
+it('the phone’s clock reads on a black photo behind the booking page’s fade', () => {
+  // The clock ends by the second stop: that white over black is the faintest ground it gets.
+  const alpha = Number(/,([\d.]+)\)$/.exec(color.photoClock.colors[1])?.[1]);
+  const grey = Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, '0');
+  expect(contrastRatio('#000000', `#${grey.repeat(3)}`)).toBeGreaterThanOrEqual(AA_TEXT);
+});

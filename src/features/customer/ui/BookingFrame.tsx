@@ -1,17 +1,21 @@
-import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { RefreshControl, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { holdEndsAt } from '@/features/customer/domain/checkout/paymentFlow';
+import { statusLine, type MoneyBack } from '@/features/customer/domain/bookingMoment';
 import { kindWord, type BookingKind, type MyBooking } from '@/features/customer/domain/myBookings';
 import { useServerNow } from '@/features/customer/hooks/useServerNow';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
 import { HIDDEN_LINE } from '@/features/customer/ui/BookingRow';
-import { chipTone } from '@/features/customer/ui/chipTone';
+import { BookingCover, COVER_HEIGHT, COVER_OVERLAP } from '@/features/customer/ui/BookingCover';
+import { BookingStatus } from '@/features/customer/ui/BookingStatus';
 import { openWeb, WEB_DASHBOARD } from '@/features/customer/ui/links';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
+import { clock } from '@/shared/api/instance';
+import { lagosToday } from '@/shared/lib/lagosDay';
 import { color, layout, space } from '@/shared/theme';
 import {
   Banner,
@@ -19,12 +23,10 @@ import {
   IconButton,
   refreshColors,
   Screen,
-  StatusPill,
+  Skeleton,
   Text,
   useWide,
 } from '@/shared/ui';
-
-const PHOTO_RATIO = 2;
 
 /** P21: where the pending banner's actions go (supplied by the route). */
 export type PayHandlers = {
@@ -45,6 +47,12 @@ type Props = {
   saved?: boolean;
   onBack: () => void;
   onRefresh?: () => Promise<unknown>;
+  /** Under the name: the address or venue. */
+  address?: string | null;
+  /** What was refunded (said beside "Cancelled"). */
+  back?: MoneyBack;
+  /** The first read: the page's own shape, waiting. */
+  loading?: boolean;
   /** Banners under the title (saved data, tickets being issued). */
   notice?: ReactNode;
   /** The primary action, pinned in the thumb zone. */
@@ -54,8 +62,37 @@ type Props = {
   children?: ReactNode;
 };
 
-// C12 shell shared by every kind: back, title (or the kind word, C4), status, the pending-payment
-// banner (C5), the body rows, and the Manage booking section (spec E9).
+/** Back's button and the space around it, under the status bar. */
+const BACK_FOOT = space.s8 + space.s7;
+
+/** The page's shape while it loads: the photo, the name, then the card. */
+function LoadingPage() {
+  const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
+  const insets = useContext(SafeAreaInsetsContext) ?? { top: 0 };
+  return (
+    <View
+      testID="booking-loading"
+      accessible
+      accessibilityLabel="Loading"
+      style={{ gap: space.s5 }}
+    >
+      <View
+        style={{
+          height: insets.top + COVER_HEIGHT - COVER_OVERLAP,
+          marginHorizontal: -gutter,
+          backgroundColor: color.wash,
+        }}
+      />
+      <Skeleton width="70%" height={space.s8} />
+      <Skeleton height={LOADING_CARD} radius="r4" />
+    </View>
+  );
+}
+const LOADING_CARD = 200;
+
+// C12 shell shared by every kind (owner, 2026-12-26, Booking details A): the photo with Back and the
+// status on it, the name (or the kind word, C4) and address, the pending-payment banner (C5), then
+// the page's own card and sections.
 export function BookingFrame({
   booking: b,
   userId = '',
@@ -63,13 +100,23 @@ export function BookingFrame({
   saved = false,
   onBack,
   onRefresh,
+  address = null,
+  back: moneyBack = 'none',
+  loading = false,
   notice,
   footer,
   manage,
   children,
 }: Props) {
   const [refreshing, setRefreshing] = useState(false);
-  const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
+  const today = lagosToday(clock.serverNow());
+  // A photo that won't load leaves the page as if it had none, never a grey block.
+  const [failed, setFailed] = useState<string | null>(null);
+  const own = b?.imageUrl ?? null;
+  const image = own === failed ? null : own;
+  const photo = image !== null || loading;
+  const place = b?.title === null ? HIDDEN_LINE : address;
+  const back = <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />;
   const refresh =
     onRefresh === undefined
       ? undefined
@@ -88,40 +135,42 @@ export function BookingFrame({
         )
       }
       header={
-        <Header
-          title=""
-          left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />}
-        />
+        // Over the photo the button floats; without one it keeps the usual bar.
+        !photo ? (
+          <Header title="" left={back} />
+        ) : (
+          <View style={{ flexDirection: 'row' }}>{back}</View>
+        )
       }
       footer={footer}
+      overlayHeader={photo}
+      // Where the status on the photo reaches Back: the bar turns white before Back can cover it.
+      overlayUntil={COVER_HEIGHT - COVER_OVERLAP - BACK_FOOT}
     >
-      {b !== undefined && b.imageUrl !== null ? (
-        // Expedia's trip pages lead with the place: the listing's photo, edge to edge.
-        <Image
-          testID="booking-photo"
-          source={{ uri: b.imageUrl }}
-          style={{
-            alignSelf: 'stretch',
-            marginHorizontal: -gutter,
-            aspectRatio: PHOTO_RATIO,
-            backgroundColor: color.wash,
+      {image === null ? null : (
+        <BookingCover
+          image={image}
+          onFail={() => {
+            setFailed(image);
           }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          accessible={false}
         />
-      ) : null}
+      )}
+      {loading ? <LoadingPage /> : null}
       {b !== undefined ? (
-        <View style={{ gap: space.s3 }}>
-          <Text variant="display" accessibilityRole="header">
-            {b.title ?? kindWord(b.kind)}
-          </Text>
-          {b.title === null ? (
-            <Text variant="body" tone="textSecondary">
-              {HIDDEN_LINE}
+        <View
+          style={{ gap: space.s5, marginTop: image === null ? 0 : -(COVER_OVERLAP + space.s5) }}
+        >
+          <BookingStatus status={statusLine(b, today, moneyBack)} />
+          <View>
+            <Text variant="titleLg" accessibilityRole="header">
+              {b.title ?? kindWord(b.kind)}
             </Text>
-          ) : null}
-          <StatusPill tone={chipTone(b.tone)} label={b.status} />
+            {place === null ? null : (
+              <Text variant="bodySm" tone="textSecondary">
+                {place}
+              </Text>
+            )}
+          </View>
         </View>
       ) : null}
       {b?.pending === true ? (

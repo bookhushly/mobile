@@ -768,3 +768,26 @@ describe('row thumbnails', () => {
     expect(b.thumbUrl).toBe(server);
   });
 });
+
+it('a friend’s ticket for a multi-day event is not over after the first day', () => {
+  const b = fromReceived(
+    {
+      booking_id: 'b9',
+      from_name: 'Ada',
+      listing: {
+        id: 'l1',
+        title: 'Show',
+        image: null,
+        location: null,
+        event_date: '2026-10-12',
+        event_end_date: '2026-10-14',
+        event_time: null,
+        require_dynamic_ticket: false,
+      },
+      tickets: [],
+    },
+    '2026-10-13',
+  );
+  expect(b.end).toBe('2026-10-14');
+  expect(b.when).not.toBe('past');
+});

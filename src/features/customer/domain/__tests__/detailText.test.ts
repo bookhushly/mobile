@@ -9,6 +9,8 @@ import {
   packagesLine,
   paymentLine,
   paymentWord,
+  moneyBack,
+  directionsTo,
 } from '@/features/customer/domain/detailText';
 
 it('lists ticket packages', () => {
@@ -68,10 +70,10 @@ describe('joinAddress — no repeated place', () => {
 
 describe('paymentLine', () => {
   const row = { payment_status: 'refunded', total_amount: 300000 };
-  it('names a part refund’s amount; a full or unknown one is just Refunded', () => {
+  it('names a part refund’s amount; a full one is Refunded, one with no amount isn’t confirmed', () => {
     expect(paymentLine('hotel', { ...row, refund_amount: 150000 })).toBe('₦150,000 refunded');
     expect(paymentLine('hotel', { ...row, refund_amount: 300000 })).toBe('Refunded');
-    expect(paymentLine('hotel', row)).toBe('Refunded');
+    expect(paymentLine('hotel', row)).toBe('Refund not confirmed');
     expect(
       paymentLine('apartment', { ...row, payment_status: 'partially_refunded', refund_amount: 5 }),
     ).toBe('₦5 refunded');
@@ -101,5 +103,35 @@ describe('paymentWord', () => {
     ['event', 'paid'],
   ] as const)('%s %s is Not paid', (kind, status) => {
     expect(paymentWord(kind, status)).toBe('Not paid');
+  });
+});
+
+describe('moneyBack', () => {
+  const row = (payment_status: string, refund_amount?: number | null) => ({
+    payment_status,
+    total_amount: 1000,
+    refund_amount,
+  });
+  it('goes by the amount: hotels store "refunded" for a part of it too', () => {
+    expect(moneyBack(row('refunded', 250))).toBe('part');
+    expect(moneyBack(row('refunded', 1000))).toBe('full');
+    expect(moneyBack(row('refunded'))).toBe('unconfirmed');
+    expect(moneyBack(row('partially_refunded', null))).toBe('unconfirmed');
+    expect(moneyBack(row('partially_refunded', 250))).toBe('part');
+    expect(moneyBack(row('completed'))).toBe('none');
+  });
+});
+
+describe('directionsTo', () => {
+  it('names the place, so a city alone still finds it', () => {
+    expect(directionsTo('Harbour Suites', 'Ikeja, Lagos')).toBe('Harbour Suites, Ikeja, Lagos');
+    expect(directionsTo('Eko Hotel', 'Eko Hotel, Lagos')).toBe('Eko Hotel, Lagos');
+    expect(directionsTo(null, 'Eko Hotel, Lagos')).toBe('Eko Hotel, Lagos');
+  });
+  it('an online event has nowhere to go', () => {
+    expect(directionsTo(null, 'Lagos', true)).toBeNull();
+    expect(directionsTo(null, 'Online event')).toBeNull();
+    expect(directionsTo(null, 'Virtual Reality Lounge, Lagos')).not.toBeNull();
+    expect(directionsTo('Harbour Suites', null)).toBeNull();
   });
 });

@@ -1,11 +1,12 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Linking } from 'react-native';
 
 import { fromEvent } from '@/features/customer/domain/myBookings';
 import { checkoutStore, type CheckoutEntry } from '@/features/customer/offline/checkoutStore';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
+import { fetchCancelQuote } from '@/features/customer/api/bookingActionsApi';
 import { fetchEventJoinLink } from '@/features/customer/api/eventJoinApi';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import type { WalletEntry } from '@/features/customer/offline/wallet';
@@ -23,19 +24,51 @@ import {
 } from '../../hooks/__tests__/customerTestUtils';
 
 jest.mock('@/features/customer/hooks/useBooking', () => ({ useBooking: jest.fn() }));
+// Whose booking it is: only the name and email are read here.
+jest.mock('@/features/customer/hooks/useProfile', () => ({
+  useProfile: () => ({
+    profile: {
+      id: 'u1',
+      name: 'Ada Obi',
+      email: 'me@example.com',
+      phone: null,
+      state: null,
+      address: null,
+    },
+    loading: false,
+    error: false,
+    refetch: () => Promise.resolve(),
+  }),
+}));
+jest.mock('@/features/customer/api/bookingActionsApi', () => ({ fetchCancelQuote: jest.fn() }));
 jest.mock('@/shared/api/instance', () => ({
   clock: { serverNow: () => Date.parse('2026-10-13T11:00:00Z') },
 }));
 // The section has its own tests (ui/__tests__/BookingActions*); here only where it sits.
 jest.mock('@/features/customer/ui/BookingActions', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { createElement, Fragment } = jest.requireActual<typeof import('react')>('react');
   return {
-    BookingActions: (p: { target: { kind: string }; email: string; reviewRequest?: string }) =>
+    BookingActions: (p: {
+      target: { kind: string };
+      email: string;
+      reviewRequest?: string;
+      reviewInCard?: boolean;
+      reviewTaps?: number;
+      refundNote?: { title: string } | null;
+    }) =>
       createElement(
-        Text,
+        Fragment,
         null,
-        `manage ${p.target.kind} ${p.email}${p.reviewRequest === undefined ? '' : ` review ${p.reviewRequest}`}`,
+        createElement(
+          Text,
+          null,
+          `manage ${p.target.kind} ${p.email}${p.reviewRequest === undefined ? '' : ` review ${p.reviewRequest}`}`,
+          p.reviewInCard === true
+            ? createElement(Text, null, `taps ${String(p.reviewTaps)}`)
+            : null,
+        ),
+        p.refundNote ? createElement(Text, null, p.refundNote.title) : null,
       ),
   };
 });
@@ -126,6 +159,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   Object.assign(mockSwitches, { stays: false, events: false, payments: false });
   await checkoutStore.wipe();
+  jest.mocked(fetchCancelQuote).mockResolvedValue({ ok: true, value: null });
   openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
 });
 
@@ -143,9 +177,12 @@ it('event: date, venue to Maps, packages, tickets and Show tickets', async () =>
   });
   await show('event');
   expect(screen.getByRole('header', { name: 'Afrobeats night' })).toBeTruthy();
-  expect(screen.getByText('Tue 20 Oct · 7:00 pm')).toBeTruthy();
-  expect(screen.getByText('2 × VIP, 1 × Regular')).toBeTruthy();
-  expect(screen.getByLabelText('Payment, ₦45,000, Paid')).toBeTruthy();
+  expect(screen.getByText('Ada, you’re going to Afrobeats night')).toBeTruthy();
+  expect(screen.getByLabelText('Date, Tue 20 Oct · 7:00 pm')).toBeTruthy();
+  expect(screen.getByText('Eko Hotel, Lagos')).toBeTruthy();
+  expect(
+    screen.getByLabelText('Payment, ₦45,000, Paid, 2 × VIP, 1 × Regular · Booked on Thu 1 Oct'),
+  ).toBeTruthy();
   expect(screen.getByLabelText('Ticket 1 · VIP, Seat A12, Valid')).toBeTruthy();
   expect(screen.getByLabelText('Ticket 2 · VIP, Admitted on Tue 20 Oct at 7:42 pm')).toBeTruthy();
   // Sharing is off on the server (404, settled above): no send on the unused ticket.
@@ -154,7 +191,7 @@ it('event: date, venue to Maps, packages, tickets and Show tickets', async () =>
   expect(screen.getByText('manage event me@example.com')).toBeTruthy();
   expect(screen.queryByText('To change or cancel, use bookhushly.com')).toBeNull();
 
-  await fireEvent.press(screen.getByRole('link', { name: 'Venue, Eko Hotel, Lagos' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
   expect(openURL).toHaveBeenCalledWith('https://maps.apple.com/?q=Eko%20Hotel%2C%20Lagos');
   await fireEvent.press(screen.getByRole('button', { name: 'Show tickets' }));
   expect(h.onShowTickets).toHaveBeenCalledWith(ID);
@@ -174,7 +211,10 @@ it('a hidden listing shows the kind word and still opens (C4)', async () => {
   expect(screen.getByRole('header', { name: 'Event' })).toBeTruthy();
   expect(screen.queryByRole('header', { name: 'Booking' })).toBeNull();
   expect(screen.getByText('Details aren’t available right now')).toBeTruthy();
-  expect(screen.getByText('Tue 20 Oct · 10:00 am')).toBeTruthy();
+  expect(screen.getByLabelText('Date, Tue 20 Oct · 10:00 am')).toBeTruthy();
+  // Nowhere to send them, and nothing to open.
+  expect(screen.queryByRole('button', { name: 'Directions' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View event' })).toBeNull();
 });
 
 it('a pending booking points to the website to finish paying', async () => {
@@ -189,7 +229,7 @@ it('a pending booking points to the website to finish paying', async () => {
 it('a hotel booking with no total says only paid or not (no call action either)', async () => {
   loaded({ row: ho({ id: ID, total_amount: null }) });
   await show('hotel');
-  expect(screen.getByLabelText('Payment, Paid')).toBeTruthy();
+  expect(screen.getByLabelText('Payment, Paid, Booked on Thu 1 Oct')).toBeTruthy();
   expect(screen.queryByText(/₦/)).toBeNull();
   expect(screen.queryByRole('button', { name: /call/i })).toBeNull();
 });
@@ -204,12 +244,16 @@ it('hotel: dates with the hotel times, room type, guests, payment and the check-
       'Check-in, Tue 13 Oct · from 2:00 pm. Check-out, Thu 15 Oct · by 12:00 pm',
     ),
   ).toBeTruthy();
-  expect(screen.getByLabelText('Room type, Deluxe')).toBeTruthy();
-  expect(screen.getByLabelText('Guests, 2 adults, 1 child')).toBeTruthy();
-  expect(screen.getByLabelText('Payment, ₦45,000, Paid')).toBeTruthy();
+  expect(screen.getByText('Today’s the day, Ada')).toBeTruthy();
+  expect(screen.getByLabelText('Confirmed, today')).toBeTruthy();
+  expect(screen.getByText('Deluxe')).toBeTruthy();
+  expect(screen.getByLabelText('Three guests, 2 adults, 1 child')).toBeTruthy();
+  expect(screen.getByLabelText('Payment, ₦45,000, Paid, Booked on Thu 1 Oct')).toBeTruthy();
   expect(screen.getByText('₦45,000')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('link', { name: 'Address, Ikeja, Lagos' }));
-  expect(openURL).toHaveBeenCalledWith('https://maps.apple.com/?q=Ikeja%2C%20Lagos');
+  await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
+  expect(openURL).toHaveBeenCalledWith(
+    'https://maps.apple.com/?q=Harbour%20Suites%2C%20Ikeja%2C%20Lagos',
+  );
   await fireEvent.press(screen.getByRole('button', { name: 'Show check-in code' }));
   expect(h.onShowCheckInCode).toHaveBeenCalledWith(ID);
 });
@@ -243,21 +287,21 @@ it('apartment: area, address, dates and nights, times, guests and payment', asyn
   });
   await show('apartment');
   expect(screen.getByRole('header', { name: 'Lekki Loft' })).toBeTruthy();
-  expect(screen.getByLabelText('Area, Lekki, Lagos')).toBeTruthy();
-  expect(screen.getByLabelText('Dates, 20–22 Oct · 2 nights')).toBeTruthy();
+  expect(screen.getByText('5 Admiralty Way, Lekki, Lagos')).toBeTruthy();
+  // Not paid for yet: never "you're all set".
+  expect(screen.getByText('Ada, you chose 2 nights at Lekki Loft')).toBeTruthy();
+  expect(screen.getByLabelText('Not confirmed yet')).toBeTruthy();
   expect(
     screen.getByLabelText(
       'Check-in, Tue 20 Oct · from 3:00 pm. Check-out, Thu 22 Oct · by 11:00 am',
     ),
   ).toBeTruthy();
-  expect(screen.getByLabelText('Guests, 2 guests')).toBeTruthy();
-  expect(screen.getByLabelText('Payment, ₦45,000, Not paid')).toBeTruthy();
+  expect(screen.getByLabelText('Two guests')).toBeTruthy();
+  expect(screen.getByLabelText('Payment, ₦45,000, Not paid, Booked on Sun 20 Sep')).toBeTruthy();
   expect(screen.getByText('Finish paying on bookhushly.com')).toBeTruthy();
-  await fireEvent.press(
-    screen.getByRole('link', { name: 'Address, 5 Admiralty Way, Lekki, Lagos' }),
-  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
   expect(openURL).toHaveBeenCalledWith(
-    'https://maps.apple.com/?q=5%20Admiralty%20Way%2C%20Lekki%2C%20Lagos',
+    'https://maps.apple.com/?q=Lekki%20Loft%2C%205%20Admiralty%20Way%2C%20Lekki%2C%20Lagos',
   );
 });
 
@@ -564,4 +608,163 @@ it('from a review request: asks for the form only once the booking is fresh', as
   loaded({ row: ho({ id: ID }) });
   await r.rerender(view());
   expect(screen.getByText('manage hotel me@example.com review ready')).toBeTruthy();
+});
+
+describe('the page changes with the stay (Booking details A)', () => {
+  const PHOTO = 'https://res.cloudinary.com/x/room';
+  const later = { id: ID, check_in_date: '2026-11-11', check_out_date: '2026-11-18' };
+
+  it('before: the refund deadline from the server, and View hotel', async () => {
+    jest.mocked(fetchCancelQuote).mockResolvedValue({
+      ok: true,
+      value: {
+        paid: 45000,
+        refund: 45000,
+        policy: 'first_night_24h',
+        fullRefundUntil: '2026-11-10T13:00:00.000Z',
+      },
+    });
+    loaded({ row: ho(later) });
+    await show('hotel');
+    expect(screen.getByText('Ada, you’re spending 7 nights at Harbour Suites')).toBeTruthy();
+    expect(screen.getByLabelText('Confirmed, in 29 days')).toBeTruthy();
+    expect(await screen.findByText('Full refund until Tue 10 Nov, 2:00 pm')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'View hotel' }));
+    expect(h.onBookAgain).toHaveBeenCalledWith('hotel', 'ho1');
+  });
+
+  it('a refund line that couldn’t be read says the amount comes first, never an error', async () => {
+    jest.mocked(fetchCancelQuote).mockResolvedValue({ ok: false, error: { kind: 'network' } });
+    loaded({ row: ho(later) });
+    await show('hotel');
+    expect(screen.getByText('You’ll see what you get back before you cancel')).toBeTruthy();
+  });
+
+  it('loads in the page’s own shape', async () => {
+    loaded({});
+    await show('hotel');
+    expect(screen.getByTestId('booking-loading')).toBeTruthy();
+  });
+
+  it('a photo that won’t load leaves the page as if it had none', async () => {
+    const { hotel } = ho();
+    if (hotel === null) throw new Error('the fixture has a hotel');
+    const row = ho({ ...later, hotel: { ...hotel, image_urls: [`${PHOTO}1.jpg`] } });
+    loaded({ row });
+    await show('hotel');
+    await fireEvent(screen.getByTestId('booking-photo'), 'error', { nativeEvent: {} });
+    expect(screen.queryByTestId('booking-photo')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Harbour Suites' })).toBeTruthy();
+  });
+
+  it('part of the money back: the status and the payment say so', async () => {
+    loaded({
+      row: ho({
+        ...later,
+        booking_status: 'cancelled',
+        payment_status: 'refunded',
+        refund_amount: 9000,
+      }),
+    });
+    await show('hotel');
+    expect(screen.getByLabelText('Cancelled, partly refunded')).toBeTruthy();
+    expect(screen.getByText('₦9,000 refunded')).toBeTruthy();
+  });
+
+  it('after the deadline: what comes back now, from the same answer that names the old deadline', async () => {
+    const past = { paid: 45000, policy: 'flexible', fullRefundUntil: '2026-10-12T13:00:00.000Z' };
+    jest
+      .mocked(fetchCancelQuote)
+      .mockResolvedValue({ ok: true, value: { ...past, refund: 22500 } });
+    loaded({ row: ho(later) });
+    await show('hotel');
+    expect(await screen.findByText('You’d get ₦22,500 back if you cancel now')).toBeTruthy();
+  });
+
+  it('an answer from before the deadline never promises the full amount after it', async () => {
+    const past = { paid: 45000, policy: 'flexible', fullRefundUntil: '2026-10-12T13:00:00.000Z' };
+    jest
+      .mocked(fetchCancelQuote)
+      .mockResolvedValue({ ok: true, value: { ...past, refund: 45000 } });
+    loaded({ row: ho(later) });
+    await show('hotel');
+    expect(await screen.findByText('You’ll see what you get back before you cancel')).toBeTruthy();
+  });
+
+  it('never asks for a refund line when nothing can be cancelled', async () => {
+    loaded({ row: ho({ id: ID }) });
+    await show('hotel');
+    expect(fetchCancelQuote).not.toHaveBeenCalled();
+  });
+
+  it('several room photos slide; one is a plain photo; none is just the name', async () => {
+    const room = (image_urls: string[] | null) =>
+      ho({ ...later, room_type: { id: 'rt1', name: 'Deluxe', image_urls } });
+    const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 358, height: 0 } } };
+    loaded({ row: room([`${PHOTO}1.jpg`, `${PHOTO}2.jpg`, 'http://insecure.example/3.jpg']) });
+    await show('hotel');
+    await fireEvent(screen.getByTestId('room-photos'), 'layout', layout);
+    expect(screen.getByLabelText('Deluxe, photo 1 of 2')).toBeTruthy();
+    expect(screen.getByLabelText('Deluxe, photo 2 of 2')).toBeTruthy();
+    loaded({ row: room([`${PHOTO}1.jpg`]) });
+    await show('hotel');
+    await fireEvent(screen.getByTestId('room-photos'), 'layout', layout);
+    expect(screen.getByLabelText('Deluxe, photo')).toBeTruthy();
+    loaded({ row: room(null) });
+    await show('hotel');
+    expect(screen.queryByTestId('room-photos')).toBeNull();
+    expect(screen.getByText('Deluxe')).toBeTruthy();
+  });
+
+  it('after: asks for the review from the card, and offers to book again', async () => {
+    loaded({
+      row: ho({
+        id: ID,
+        booking_status: 'checked_out',
+        check_in_date: '2026-10-08',
+        check_out_date: '2026-10-11',
+      }),
+    });
+    await show('hotel');
+    expect(screen.getByText('How was your stay, Ada?')).toBeTruthy();
+    expect(screen.getByText('taps 0')).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Write a review' }));
+    expect(screen.getByText('taps 1')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Book it again' }));
+    expect(h.onBookAgain).toHaveBeenCalledWith('hotel', 'ho1');
+  });
+
+  it('checked in: which night it is, and Nora one tap away', async () => {
+    loaded({
+      row: ho({
+        ...later,
+        booking_status: 'checked_in',
+        check_in_date: '2026-10-11',
+        check_out_date: '2026-10-18',
+      }),
+    });
+    await show('hotel');
+    expect(screen.getByText('Night 3 of 7')).toBeTruthy();
+    await fireEvent.press(
+      within(screen.getByTestId('booking-moment')).getByRole('button', { name: 'Chat with Nora' }),
+    );
+    expect(h.onHelp).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelled with the money back: says both, and no "all set"', async () => {
+    loaded({
+      row: ho({
+        ...later,
+        booking_status: 'cancelled',
+        payment_status: 'refunded',
+        refund_amount: 45000,
+        total_amount: 45000,
+      }),
+    });
+    await show('hotel');
+    expect(screen.getByLabelText('Cancelled, refunded')).toBeTruthy();
+    expect(screen.getByText('This booking was cancelled')).toBeTruthy();
+    expect(screen.queryByText(/all set/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Directions' })).toBeNull();
+  });
 });

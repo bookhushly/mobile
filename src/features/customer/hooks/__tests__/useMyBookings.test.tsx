@@ -55,6 +55,7 @@ const mockMine = jest.mocked(fetchMyBookings);
 let save: jest.SpiedFunction<typeof wallet.save>;
 let load: jest.SpiedFunction<typeof wallet.load>;
 let mockGen = 0;
+let firstGen = 0;
 const NETWORK = { ok: false as const, error: { kind: 'network' as const } };
 
 function entry(p: Partial<WalletEntry>): WalletEntry {
@@ -86,6 +87,7 @@ beforeEach(() => {
   save = jest.spyOn(wallet, 'save').mockResolvedValue(undefined);
   load = jest.spyOn(wallet, 'load').mockResolvedValue(null);
   mockGen += 10;
+  firstGen = mockGen;
   mockMine.mockResolvedValue(ok({ events: [], hotels: [], apartments: [], received_tickets: [] }));
   jest.spyOn(wallet, 'generation').mockImplementation(() => mockGen);
   db = {
@@ -98,9 +100,9 @@ beforeEach(() => {
 });
 
 // Saves run in the background, so under load an earlier load's save can land in a later test. Each
-// load is stamped with the wallet generation it started in: only this one's saves count.
+// load is stamped with the wallet generation it started in: only this test's saves count.
 function ownSaves() {
-  return save.mock.calls.filter((c) => c[3] === mockGen);
+  return save.mock.calls.filter((c) => Number(c[3]) >= firstGen);
 }
 
 async function run() {
@@ -130,9 +132,9 @@ it('loads the three lists, splits them for Lagos today and saves the wallet', as
   expect(result.current.bookings?.past.map((b) => b.id)).toEqual(['a1']);
 
   await waitFor(() => {
-    expect(save).toHaveBeenCalledTimes(1);
+    expect(ownSaves()).toHaveLength(1);
   });
-  const [user, entries, now] = save.mock.calls[0] ?? [];
+  const [user, entries, now] = ownSaves()[0] ?? [];
   expect(user).toBe(USER);
   expect(now).toBe(NOON);
   const event = entries?.find((e) => e.id === 'e1');
@@ -147,9 +149,9 @@ it('keeps tickets and check-in codes out of the wallet unless they may be shown'
   db.hotels.mockResolvedValue(ok([ho({ payment_status: 'pending' })]));
   const { done } = await run();
   await waitFor(() => {
-    expect(save).toHaveBeenCalled();
+    expect(ownSaves()).not.toHaveLength(0);
   });
-  const entries = save.mock.calls[0]?.[1] ?? [];
+  const entries = ownSaves()[0]?.[1] ?? [];
   const event = entries.find((e) => e.id === 'e1');
   expect(event).toBeDefined();
   expect(event).not.toHaveProperty('tickets');
@@ -185,9 +187,9 @@ it('saves under the wallet generation from when the fetch started', async () => 
   });
   const { done } = await run();
   await waitFor(() => {
-    expect(save).toHaveBeenCalledTimes(1);
+    expect(ownSaves()).toHaveLength(1);
   });
-  expect(save.mock.calls[0]?.[3]).toBe(mockGen - 1);
+  expect(ownSaves()[0]?.[3]).toBe(mockGen - 1);
   await done();
 });
 
@@ -196,7 +198,7 @@ it('never saves the wallet once another account (or none) is signed in', async (
   const { result, done } = await run();
   expect(result.current.bookings?.today).toHaveLength(1);
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-  expect(save).not.toHaveBeenCalled();
+  expect(ownSaves()).toHaveLength(0);
   await done();
 });
 
@@ -315,7 +317,7 @@ it('shows the saved wallet, re-dated for today, when the load fails', async () =
   const { result, done } = await run();
   // Any failed table fails the load: no partial list from the other two.
   expect(result.current.rows).toBeNull();
-  expect(save).not.toHaveBeenCalled();
+  expect(ownSaves()).toHaveLength(0);
   expect(load).toHaveBeenCalledWith(USER);
   expect(result.current.error).toBe(false);
   expect(result.current.saved).toEqual({ savedAt: saved.savedAt });
@@ -896,11 +898,11 @@ describe('/api/bookings/mine on top of the database read', () => {
     const { done } = await run();
     await waitFor(
       () => {
-        expect(save).toHaveBeenCalled();
+        expect(ownSaves()).not.toHaveLength(0);
       },
       { timeout: 5000 },
     );
-    const entries = save.mock.calls[0]?.[1] ?? [];
+    const entries = ownSaves()[0]?.[1] ?? [];
     expect(entries.find((e) => e.id === 'e1')?.tickets?.map((t) => t.id)).toEqual(['t1']);
     expect(entries.find((e) => e.id === 'b9')?.tickets?.map((t) => t.id)).toEqual(['r1']);
     await done();

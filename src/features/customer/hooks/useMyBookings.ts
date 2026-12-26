@@ -121,9 +121,10 @@ export function walletEntries(rows: BookingRows, today: IsoDate): WalletEntry[] 
   return [
     ...rows.events.map((r): WalletEntry => {
       const b = fromEvent(r, today);
+      const online = r.listing?.is_online === 'true' ? { online: true } : {};
       return canShowTickets(r) === 'show'
-        ? { ...b, tickets: ownTickets(ticketsOf(r)), liveOnly: liveOnly(r) }
-        : { ...b, liveOnly: liveOnly(r) };
+        ? { ...b, ...online, tickets: ownTickets(ticketsOf(r)), liveOnly: liveOnly(r) }
+        : { ...b, ...online, liveOnly: liveOnly(r) };
     }),
     ...(rows.received ?? []).map((g): WalletEntry => {
       const r = receivedAsEvent(g);
