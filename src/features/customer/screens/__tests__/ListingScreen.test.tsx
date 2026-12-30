@@ -590,10 +590,11 @@ describe('event', () => {
     show(event());
     await render(<ListingScreen kind="event" {...props} />);
     expect(screen.getByTestId('event-soon')).toHaveTextContent('In 4 days, Ada');
-    expect(screen.getByText('Sat 17 Oct, 7:00 pm')).toBeTruthy();
+    expect(screen.getByText('Saturday 17 October')).toBeTruthy();
+    expect(screen.getByText('Starts at 7:00 pm')).toBeTruthy();
     expect(screen.getByText('Eko Hotel')).toBeTruthy();
     expect(screen.getByText('Lagos')).toBeTruthy();
-    expect(screen.getByText('Eko Live')).toBeTruthy();
+    expect(screen.getByLabelText('Hosted by Eko Live')).toBeTruthy();
     expect(screen.getByText('Early bird until Fri 16 Oct')).toBeTruthy();
     // D12 wording, the web's thresholds (50 by default; ≤ 15 is almost sold out).
     expect(within(screen.getByTestId('ticket-VIP')).getByText('Almost sold out')).toBeTruthy();
@@ -635,11 +636,21 @@ describe('event', () => {
   it('gives the refund deadline of the organiser’s policy, and nothing for a free event', async () => {
     show(event({ refund_policy: 'flexible' }));
     const { rerender } = await render(<ListingScreen kind="event" {...props} />);
+    expect(screen.getByRole('header', { name: 'If your plans change' })).toBeTruthy();
     expect(screen.getByText('Full refund until Fri 16 Oct, 7:00 pm')).toBeTruthy();
     expect(screen.getByText('After that, 50% back until the day of the event')).toBeTruthy();
     show(event({ refund_policy: 'flexible', ticket_packages: [{ ...PKG, price: 0 }] }));
     await rerender(<ListingScreen kind="event" {...props} />);
     expect(screen.queryByTestId('event-refund')).toBeNull();
+  });
+
+  it('opens with the organiser’s first sentence, then the rest', async () => {
+    show(event({ description: 'An evening of live jazz in Lagos. Seated tables all night.' }));
+    await render(<ListingScreen kind="event" {...props} />);
+    expect(screen.getByTestId('description-lead')).toHaveTextContent(
+      'An evening of live jazz in Lagos.',
+    );
+    expect(screen.getByTestId('description')).toHaveTextContent('Seated tables all night.');
   });
 
   it('shows every poster whole and says which one', async () => {
