@@ -159,15 +159,6 @@ export const typeVariants = {
     letterSpacing: -0.58,
     maxScale: 1.15,
   },
-  // An event's name over its own photo (owner, 2026-12-26). Long names use `warmDisplay`.
-  warmHero: {
-    font: 'warm',
-    weight: 700,
-    size: 36,
-    lineHeight: 44,
-    letterSpacing: -0.72,
-    maxScale: 1.15,
-  },
   // Gate result titles: fixed size.
   outcome: {
     font: 'sans',

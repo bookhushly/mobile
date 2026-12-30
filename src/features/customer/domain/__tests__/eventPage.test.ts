@@ -1,10 +1,11 @@
 import {
+  eventCalendar,
   eventOver,
   eventRefund,
   eventSoon,
   fitWhole,
+  introParts,
   isOnlinePlace,
-  specialDay,
   venueParts,
 } from '@/features/customer/domain/eventPage';
 
@@ -48,10 +49,57 @@ it('is over only after its last day', () => {
   expect(eventOver({ ...NYE, event_date: null }, NOW)).toBe(false);
 });
 
-it('names a day everyone knows, for a one-day event only', () => {
-  expect(specialDay(NYE)).toBe('New Year’s Eve');
-  expect(specialDay({ ...NYE, event_date: '2026-12-30T00:00:00' })).toBeNull();
-  expect(specialDay({ ...NYE, event_end_date: '2027-01-02T00:00:00' })).toBeNull();
+describe('eventCalendar', () => {
+  it('has the tile, the day in full and the start', () => {
+    expect(eventCalendar(NYE, NOW)).toEqual({
+      month: 'Dec',
+      day: '31',
+      title: 'Thursday 31 December',
+      sub: 'Starts at 7:00 pm',
+    });
+    expect(eventCalendar({ ...NYE, event_time: '19:00' }, NOW)?.sub).toBe('Starts at 7:00 pm');
+    expect(eventCalendar({ ...NYE, event_time: null }, NOW)?.sub).toBeNull();
+    expect(eventCalendar({ ...NYE, event_date: 'soon' }, NOW)).toBeNull();
+  });
+  it('gives both days of a longer event', () => {
+    expect(eventCalendar({ ...NYE, event_end_date: '2027-01-02T00:00:00' }, NOW)?.title).toBe(
+      'Thu 31 Dec to Sat 2 Jan',
+    );
+  });
+  it('says it started once it has', () => {
+    expect(eventCalendar(NYE, at('2026-12-31T19:00:00+01:00'))?.sub).toBe('Started at 7:00 pm');
+  });
+});
+
+describe('introParts', () => {
+  it('sets the first sentence apart from the rest', () => {
+    expect(
+      introParts('An evening of live jazz with a band. Seated tables, food and drinks.'),
+    ).toEqual({
+      lead: 'An evening of live jazz with a band.',
+      rest: 'Seated tables, food and drinks.',
+    });
+    expect(introParts('A night of live music in Lagos\nDoors at six.')).toEqual({
+      lead: 'A night of live music in Lagos',
+      rest: 'Doors at six.',
+    });
+    expect(introParts('Dance until the new year!')).toEqual({
+      lead: 'Dance until the new year!',
+      rest: null,
+    });
+  });
+  it('never stops at a short form or an initial', () => {
+    expect(introParts('An evening of live music with Dr. Sid and J. Cole. Come early.').lead).toBe(
+      'An evening of live music with Dr. Sid and J. Cole.',
+    );
+    expect(introParts('Gates open for everyone at 7 p.m. Lagos time. Come early.').lead).toBe(
+      'Gates open for everyone at 7 p.m. Lagos time.',
+    );
+  });
+  it('leaves a very long opening as ordinary text', () => {
+    const long = `${'word '.repeat(40)}end. Then more.`;
+    expect(introParts(long)).toEqual({ lead: null, rest: long });
+  });
 });
 
 it('splits a venue into the place and its area', () => {
@@ -116,7 +164,7 @@ describe('eventRefund', () => {
     expect(eventRefund('a_new_policy', NYE, NOW)).toBeNull();
     expect(eventRefund('flexible', NYE, at('2026-12-31T19:00:00+01:00'))).toBeNull();
     // No readable date: the rule in words, without a deadline.
-    expect(eventRefund('flexible', { ...NYE, event_date: null }, NOW)?.after).toContain('24 hours');
+    expect(eventRefund('flexible', { ...NYE, event_date: null }, NOW)?.title).toContain('24 hours');
   });
 });
 
