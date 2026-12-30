@@ -1,4 +1,3 @@
-import { CalendarDays, MapPin, Undo2 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -8,30 +7,22 @@ import {
   ticketTiers,
   type EventStock,
 } from '@/features/customer/domain/discover';
-import {
-  eventOver,
-  eventRefund,
-  isOnlinePlace,
-  specialDay,
-  venueParts,
-} from '@/features/customer/domain/eventPage';
-import {
-  earlyBirdNote,
-  eventDateLine,
-  ticketStockWord,
-} from '@/features/customer/domain/listingDetail';
+import { eventOver, eventRefund, introParts } from '@/features/customer/domain/eventPage';
+import { earlyBirdNote, ticketStockWord } from '@/features/customer/domain/listingDetail';
 import { plainText } from '@/features/customer/domain/plainText';
 import type { EventDetail } from '@/features/customer/schemas/listings';
 import { EVENT_SHEET_OVERLAP } from '@/features/customer/ui/EventHero';
-import { EventFact } from '@/features/customer/ui/EventFact';
-import { openMaps } from '@/features/customer/ui/links';
+import { EventHeading } from '@/features/customer/ui/EventHeading';
 import { spokenNaira } from '@/features/customer/ui/PriceTag';
 import { ReadMoreText } from '@/features/customer/ui/ReadMoreText';
 import { borderWidth, color, layout, radius, space } from '@/shared/theme';
-import { Money, SectionHeader, Text, TextLink, useDensity, useWide } from '@/shared/ui';
+import { Money, SectionHeader, Text, useDensity, useWide } from '@/shared/ui';
 
 type Props = {
   event: EventDetail;
+  title: string;
+  /** "In 5 days, Ada"; null once it is over. */
+  soon: string | null;
   stock: EventStock;
   /** Plain text (never HTML), or null. */
   description: string | null;
@@ -40,7 +31,7 @@ type Props = {
   nowMs: number;
   /** Above everything else on the sheet (the test listing's note). */
   notice?: ReactNode;
-  /** The organiser's row, last. */
+  /** Who hosts it, under the name. */
   organiser: ReactNode;
 };
 
@@ -127,10 +118,21 @@ function TicketRow({ ticket: t }: { ticket: Ticket }) {
 }
 
 /**
- * The white sheet over the event's photo (owner, 2026-12-26, event page F): what it is, the ticket
- * types with their prices, then "Good to know": when, where, your money back, and who runs it.
+ * The white sheet over the event's photo (owner, 2026-12-30, event page H): the name, the host,
+ * when and where; what it is, opening with the organiser's first sentence set large; the ticket
+ * types with their prices; then what comes back if plans change.
  */
-export function EventBody({ event: e, stock, description, free, nowMs, notice, organiser }: Props) {
+export function EventBody({
+  event: e,
+  title,
+  soon,
+  stock,
+  description,
+  free,
+  nowMs,
+  notice,
+  organiser,
+}: Props) {
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const threshold = lowStockThreshold(e.low_stock_threshold);
   const state =
@@ -139,52 +141,8 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
       : STOCK_STATE[stock];
   // A single-tier event's implicit tier isn't a ticket type: its price is in the footer.
   const tiers = ticketTiers(e.ticket_packages);
-  const when = eventDateLine(e);
-  const venue = venueParts(e.location);
   const refund = free ? null : eventRefund(e.refund_policy, e, nowMs);
-  const facts: { key: string; row: ReactNode }[] = [];
-  if (when !== null)
-    facts.push({
-      key: 'when',
-      row: (
-        <EventFact
-          icon={CalendarDays}
-          title={when.replace(' · ', ', ')}
-          sub={specialDay(e)}
-          testID="event-when-line"
-        />
-      ),
-    });
-  if (venue !== null)
-    facts.push({
-      key: 'venue',
-      row: (
-        <EventFact
-          icon={MapPin}
-          title={venue.name}
-          sub={venue.area}
-          action={
-            isOnlinePlace(e.location) ? undefined : (
-              <TextLink
-                label="Directions"
-                accessibilityLabel={`Directions to ${venue.name}, opens Maps`}
-                onPress={() => {
-                  openMaps(e.location?.trim() ?? '');
-                }}
-              />
-            )
-          }
-          testID="event-venue"
-        />
-      ),
-    });
-  if (refund !== null)
-    facts.push({
-      key: 'refund',
-      row: <EventFact icon={Undo2} title={refund.title} sub={refund.after} testID="event-refund" />,
-    });
-  if (organiser !== null && organiser !== undefined)
-    facts.push({ key: 'organiser', row: organiser });
+  const intro = description === null ? null : introParts(description);
   return (
     <View
       testID="event-sheet"
@@ -193,7 +151,8 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
         marginTop: -(EVENT_SHEET_OVERLAP + space.s5),
         marginHorizontal: -gutter,
         paddingHorizontal: gutter,
-        paddingTop: space.s8,
+        paddingTop: space.s7,
+        // Sections sit 40 apart: this, and the 16 above each section's title.
         gap: space.s7,
         borderTopLeftRadius: radius.r4,
         borderTopRightRadius: radius.r4,
@@ -202,8 +161,9 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
       }}
     >
       {notice}
+      <EventHeading event={e} title={title} soon={soon} organiser={organiser} nowMs={nowMs} />
       {state !== undefined ? (
-        <View testID="stock-state" style={{ gap: space.s2 }}>
+        <View testID="stock-state" style={{ gap: space.s2, paddingTop: space.s5 }}>
           <Text variant="title" accessibilityRole="header">
             {state.title}
           </Text>
@@ -212,8 +172,15 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
           </Text>
         </View>
       ) : null}
-      {description !== null ? (
-        <ReadMoreText text={description} variant="subtitle" testID="description" />
+      {intro !== null ? (
+        <View style={{ gap: space.s5, paddingTop: space.s5 }}>
+          {intro.lead === null ? null : (
+            <Text variant="titleLg" testID="description-lead">
+              {intro.lead}
+            </Text>
+          )}
+          {intro.rest === null ? null : <ReadMoreText text={intro.rest} testID="description" />}
+        </View>
       ) : null}
       {tiers.length > 0 ? (
         <View testID="tickets">
@@ -232,31 +199,15 @@ export function EventBody({ event: e, stock, description, free, nowMs, notice, o
           ))}
         </View>
       ) : null}
-      {facts.length > 0 ? (
-        <View testID="good-to-know">
-          <SectionHeader label="Good to know" />
-          <View
-            style={{
-              paddingHorizontal: space.s5,
-              borderWidth: borderWidth.hairline,
-              borderColor: color.border,
-              borderRadius: radius.r4,
-              borderCurve: 'continuous',
-            }}
-          >
-            {facts.map((fact, i) => (
-              <View
-                key={fact.key}
-                style={
-                  i === 0
-                    ? undefined
-                    : { borderTopWidth: borderWidth.hairline, borderTopColor: color.border }
-                }
-              >
-                {fact.row}
-              </View>
-            ))}
-          </View>
+      {refund !== null ? (
+        <View testID="event-refund">
+          <SectionHeader label="If your plans change" />
+          <Text variant="bodyStrong">{refund.title}</Text>
+          {refund.after === null ? null : (
+            <Text variant="bodySm" tone="textSecondary">
+              {refund.after}
+            </Text>
+          )}
         </View>
       ) : null}
     </View>

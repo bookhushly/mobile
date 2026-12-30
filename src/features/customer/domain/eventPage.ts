@@ -1,16 +1,18 @@
 // What an event's page says about when, where and your money back (owner, 2026-12-26, event page
-// F). Pure: the clock is passed in.
+// H). Pure: the clock is passed in.
 import {
   AFTER_SHORT,
   refundPolicyText,
   type RefundNote,
 } from '@/features/customer/domain/refundPolicy';
 import {
+  dayParts,
   daysBetween,
   isIsoDate,
   lagosClock12,
   lagosTime,
   lagosToday,
+  longDate,
   shortDate,
   type IsoDate,
 } from '@/shared/lib/lagosDay';
@@ -53,23 +55,44 @@ export function eventOver(e: When, nowMs: number): boolean {
   return end !== null && daysBetween(lagosToday(nowMs), end) < 0;
 }
 
-// Days with the same date every year; the moving holidays are left out rather than guessed.
-const SPECIAL: ReadonlyMap<string, string> = new Map([
-  ['01-01', 'New Year’s Day'],
-  ['02-14', 'Valentine’s Day'],
-  ['06-12', 'Democracy Day'],
-  ['10-01', 'Independence Day'],
-  ['12-24', 'Christmas Eve'],
-  ['12-25', 'Christmas Day'],
-  ['12-26', 'Boxing Day'],
-  ['12-31', 'New Year’s Eve'],
-]);
-
-/** "New Year’s Eve" for a one-day event on it. */
-export function specialDay(e: When): string | null {
+/** The date as a small calendar and in words, and when it starts; null when it can't be read. */
+export function eventCalendar(
+  e: When,
+  nowMs: number,
+): { month: string; day: string; title: string; sub: string | null } | null {
   const start = dayOf(e.event_date);
-  if (start === null || daysBetween(start, dayOf(e.event_end_date) ?? start) > 0) return null;
-  return SPECIAL.get(start.slice(5)) ?? null;
+  if (start === null) return null;
+  const end = dayOf(e.event_end_date) ?? start;
+  const { month, day } = dayParts(start);
+  const begins = (e.event_time ?? '') === '' ? null : startMs(e);
+  return {
+    month,
+    day,
+    title:
+      daysBetween(start, end) > 0 ? `${shortDate(start)} to ${shortDate(end)}` : longDate(start),
+    sub:
+      begins === null
+        ? null
+        : `${nowMs >= begins ? 'Started' : 'Starts'} at ${lagosClock12(new Date(begins).toISOString())}`,
+  };
+}
+
+/** The longest opening that is still a heading: about four lines on a phone. */
+const LEAD_MAX = 120;
+// A full stop after one of these, or after a single letter, doesn't end the sentence.
+const SHORT_FORM = /(?:^|[\s(.])(?:dr|mr|mrs|ms|st|prof|rev|hon|vs|no|feat|ft|jr|sr|[a-z])\.$/i;
+
+/** The organiser's first sentence, set large, and the rest. No lead when the opening is too long. */
+export function introParts(text: string): { lead: string | null; rest: string | null } {
+  const ends = /[.!?]+(?=\s)|\n|$/g;
+  for (const m of text.matchAll(ends)) {
+    const lead = text.slice(0, m.index + (m[0] === '\n' ? 0 : m[0].length)).trim();
+    if (lead === '' || (m[0] === '.' && SHORT_FORM.test(lead))) continue;
+    if (lead.length > LEAD_MAX) break;
+    const rest = text.slice(m.index + m[0].length).trim();
+    return { lead, rest: rest === '' ? null : rest };
+  }
+  return { lead: null, rest: text };
 }
 
 /** "Terra Kulture, Victoria Island, Lagos" as the place and the area under it. */
@@ -132,7 +155,7 @@ export function eventRefund(
   const free = FREE_HOURS.get(policy);
   if (free === undefined || start === null) {
     const words = refundPolicyText(policy, 'event');
-    return words === null ? null : { title: 'If your plans change', after: words };
+    return words === null ? null : { title: words, after: null };
   }
   const until = start - free * HOUR_MS;
   if (nowMs <= until)

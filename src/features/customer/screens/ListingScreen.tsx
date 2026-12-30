@@ -1,7 +1,6 @@
 import { ArrowLeft } from 'lucide-react-native';
-import { useContext, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, type ScrollView } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import {
   waitlistOffered,
@@ -63,12 +62,15 @@ import {
   Screen,
   Sheet,
   SkeletonRows,
-  useDensity,
   useMotionTier,
 } from '@/shared/ui';
 
 /** Where in-app checkout starts (P22): Select for the listing, or a hotel's room type. */
 export type CheckoutTarget = { kind: ListingKind; listingId: string; roomTypeId?: string };
+
+// An event's poster starts 16 under the round buttons and may be white itself: the white bar is in
+// before it reaches the clock, which sits just above them.
+const EVENT_UNTIL = space.s9;
 
 type Props = {
   kind: ListingKind;
@@ -116,12 +118,6 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
   useSavedNotices(saved);
   const note = useWebNote();
   const [open, setOpen] = useState<Open>(null);
-  // The event's name scrolls away before the white bar comes in; it is in by the time a poster,
-  // which may be white itself, reaches the clock. Header height: the top inset, the round buttons, 8 above and below.
-  const [postersAt, setPostersAt] = useState<number | null>(null);
-  const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
-  const { minTarget } = useDensity();
-  const headerHeight = insetTop + minTarget + space.s3 * 2;
   // The one-time sign-in note, shown on the first tap of the hand-off (U1).
   const [noteOpen, setNoteOpen] = useState(false);
   // A waitlist join found tickets on sale again (409): said once, above the booking that returns.
@@ -307,17 +303,10 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       header={floating}
       footer={footer}
       overlayHeader
-      {...(postersAt !== null ? { overlayUntil: Math.max(0, postersAt - headerHeight) } : {})}
-      {...(kind === 'event' ? { overlayStatus: 'light' as const } : {})}
+      {...(kind === 'event' ? { overlayStatus: 'light' as const, overlayUntil: EVENT_UNTIL } : {})}
     >
       {'event_date' in data ? (
-        <EventHero
-          title={s.title}
-          soon={eventSoon(data, now, firstNameOf(profile?.name))}
-          images={s.images}
-          onOpenPhoto={openPhoto}
-          onPostersAt={setPostersAt}
-        />
+        <EventHero title={s.title} images={s.images} onOpenPhoto={openPhoto} />
       ) : (
         <>
           <Gallery
@@ -377,6 +366,8 @@ export function ListingScreen({ kind, id, userId, onCheckout, onBack, onSignInAg
       ) : (
         <EventBody
           event={data}
+          title={s.title}
+          soon={eventSoon(data, now, firstNameOf(profile?.name))}
           stock={s.stock ?? 'onSale'}
           description={s.description}
           free={s.free}
