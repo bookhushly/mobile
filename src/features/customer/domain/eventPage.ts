@@ -84,12 +84,16 @@ const SHORT_FORM = /(?:^|[\s(.])(?:dr|mr|mrs|ms|st|prof|rev|hon|vs|no|feat|ft|jr
 
 /** The organiser's first sentence, set large, and the rest. No lead when the opening is too long. */
 export function introParts(text: string): { lead: string | null; rest: string | null } {
-  const ends = /[.!?]+(?=\s)|\n|$/g;
-  for (const m of text.matchAll(ends)) {
-    const lead = text.slice(0, m.index + (m[0] === '\n' ? 0 : m[0].length)).trim();
-    if (lead === '' || (m[0] === '.' && SHORT_FORM.test(lead))) continue;
-    if (lead.length > LEAD_MAX) break;
-    const rest = text.slice(m.index + m[0].length).trim();
+  const body = text.trimStart();
+  // Organisers write this, at any length: only the part a lead could fill is searched.
+  const opening = body.slice(0, LEAD_MAX + 2);
+  for (const m of opening.matchAll(/[.!?]+(?=\s)|\n|$/g)) {
+    const end = m.index + m[0].length;
+    if (m[0] === '' && opening.length < body.length) break;
+    const lead = opening.slice(0, end).trim();
+    if (lead === '' || lead.length > LEAD_MAX) break;
+    if (m[0] === '.' && SHORT_FORM.test(lead)) continue;
+    const rest = body.slice(end).trim();
     return { lead, rest: rest === '' ? null : rest };
   }
   return { lead: null, rest: text };

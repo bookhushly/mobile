@@ -100,6 +100,20 @@ describe('introParts', () => {
     const long = `${'word '.repeat(40)}end. Then more.`;
     expect(introParts(long)).toEqual({ lead: null, rest: long });
   });
+  it('reads only the opening, so an enormous description costs nothing', () => {
+    const match = jest.spyOn(String.prototype, 'matchAll');
+    for (const long of [`${'!'.repeat(20_000)}x`, 'a. '.repeat(7_000), `${' '.repeat(20_000)}!x`]) {
+      match.mockClear();
+      introParts(long);
+      expect(match.mock.contexts.every((c) => String(c).length < 130)).toBe(true);
+    }
+    match.mockRestore();
+    const more = 'word '.repeat(4_000).trim();
+    expect(introParts(`\n\nCome and dance! ${more}`)).toEqual({ lead: 'Come and dance!', rest: more });
+    const exact = `${'x'.repeat(119)}.`;
+    expect(introParts(`${exact} More.`)).toEqual({ lead: exact, rest: 'More.' });
+    expect(introParts(`x${exact} More.`).lead).toBeNull();
+  });
 });
 
 it('splits a venue into the place and its area', () => {
