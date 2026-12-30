@@ -60,7 +60,7 @@ Nothing below 14. Sentence case, no uppercase eyebrows. Weights **400 / 500 / 60
 
 **Two typefaces, never a third (owner, 2026-12-23).** Warmth comes from Nunito's curves, trust from Hanken's straighter, steadier forms: use warmth to welcome, and steadiness wherever money or safety is involved.
 
-- **Nunito 700, headings only** (`warmTitle`, `warmTitleLg`, `warmDisplay`, `warmHero`): Welcome, Explore (rail titles, category tiles, promo cards) and the name of a stay or event on its page. `src/shared/theme/__tests__/warmType.test.ts` holds the list of files allowed to use it.
+- **Nunito 700, headings only** (`warmTitle`, `warmTitleLg`, `warmDisplay`): Welcome, Explore (rail titles, category tiles, promo cards) and the name of a stay or event on its page. `src/shared/theme/__tests__/warmType.test.ts` holds the list of files allowed to use it.
 - **Hanken Grotesk everywhere else:** body, forms, prices, dates, buttons, navigation, labels, errors, and every heading on payment, security, logistics, car rental, account and staff screens.
 - **Never** Nunito on a price, in checkout, on a security screen or in body text. No serif, script or decorative fonts.
 
@@ -85,7 +85,6 @@ Nothing below 14. Sentence case, no uppercase eyebrows. Weights **400 / 500 / 60
 | `warmTitle`  | 23/28   | +2   | 700    | −0.23    | Nunito: Explore section titles, half tiles |
 | `warmTitleLg` | 26/32  | +3   | 700    | −0.26    | Nunito: stay names, wide tiles             |
 | `warmDisplay` | 29/36  | +4   | 700    | −0.58    | Nunito: Welcome headline, promo cards, long event names |
-| `warmHero`   | 36/44   | +6   | 700    | −0.72    | Nunito: an event's name on its own page    |
 | `display`    | 29/36   | +4   | 600    | −0.58    | page titles (every page), review score     |
 | `displayLg`  | 41/48   | +7   | 600    | −0.82    |                                            |
 | `hero`       | 66/72   | +11  | 600    | −1.32    | onboarding only                            |
