@@ -10,7 +10,7 @@ const cwd = jest.requireActual<{ cwd(): string }>('process').cwd();
 const WARM_FILES = [
   'features/auth/components/WelcomeSlides.tsx',
   'features/customer/ui/CategoryTiles.tsx',
-  'features/customer/ui/EventHero.tsx',
+  'features/customer/ui/EventHeading.tsx',
   'features/customer/ui/PromoCard.tsx',
   'features/customer/ui/Rail.tsx',
   'features/customer/ui/StayOverview.tsx',
@@ -23,7 +23,7 @@ it('warm headings are used only on the welcoming screens', () => {
     .readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     .filter((p) => p.endsWith('.tsx') && !p.includes('__tests__'))
     .filter((p) =>
-      /['"]warm(Title|TitleLg|Display|Hero)['"]/.test(fs.readFileSync(`${SRC}/${p}`, 'utf8')),
+      /['"]warm(Title|TitleLg|Display)['"]/.test(fs.readFileSync(`${SRC}/${p}`, 'utf8')),
     )
     .sort();
   expect(found).toEqual(WARM_FILES);
