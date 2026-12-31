@@ -170,7 +170,8 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
     listFailed: activity.isError && listed === undefined,
     canWithdraw: withdraw.isError ? undefined : withdraw.data,
     settled: !activity.isPending && !withdraw.isPending,
-    vendor: isVendorWallet(apiErrorOf(activity.error)),
+    // Either read says it: the list alone may be the one that failed.
+    vendor: seen?.balance.vendor === true || isVendorWallet(apiErrorOf(activity.error)),
     trying: balance.isFetching,
     hasMore: activity.hasNextPage && status === 'ready',
     loadingMore: activity.isFetchingNextPage,

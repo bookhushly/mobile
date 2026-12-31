@@ -61,7 +61,7 @@ export function SentWithdrawal({ sent, name, entries, left, now, onDone, onDetai
   const gutter = useWide() ? layout.tabletGutter : layout.phoneGutter;
   const { heading, line, steps, good } = sentView(sent, { name, now, earlier: sent.earlier });
   const [only] = sent.parts;
-  useAnnounce(`${heading}. ${formatNaira(sent.amount)}`);
+  useAnnounce(`${heading}. ${formatNaira(sent.amount)}`, true);
   useEffect(() => {
     if (good) successHaptic();
   }, [good]);

@@ -2,7 +2,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { CreditCard, Landmark } from 'lucide-react-native';
 import { useIsFocused } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { amountText, readAmount } from '@/features/customer/domain/balance/amount';
 import {
@@ -21,7 +21,7 @@ import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { useWithdraw, type Refused } from '@/features/customer/hooks/useWithdraw';
 import { useWithdrawOptions } from '@/features/customer/hooks/useWithdrawOptions';
 import type { ActivityPage, BankAccount, CanWithdraw } from '@/features/customer/schemas/balance';
-import { FactRow } from '@/features/customer/ui/FactRow';
+import { FactRow, type FactRowProps } from '@/features/customer/ui/FactRow';
 import { HelpRow } from '@/features/customer/ui/HelpRow';
 import { AmountField } from '@/features/customer/ui/wallet/AmountField';
 import { BackButton } from '@/features/customer/ui/wallet/BackButton';
@@ -32,8 +32,8 @@ import { SentWithdrawal } from '@/features/customer/ui/wallet/SentWithdrawal';
 import { StateCard } from '@/features/customer/ui/wallet/StateCard';
 import { WalletLost } from '@/features/customer/ui/wallet/WalletLost';
 import { formatNaira } from '@/shared/lib/formatNaira';
-import { space } from '@/shared/theme';
-import { Button, Header, Screen, SectionHeader, Skeleton, Text } from '@/shared/ui';
+import { largeTextScale, space } from '@/shared/theme';
+import { Button, Header, Screen, SectionHeader, Skeleton, Text, useAnnounce } from '@/shared/ui';
 
 type Props = {
   userId: string;
@@ -58,6 +58,22 @@ type FormProps = {
   onContinue: (split: Split) => void;
 };
 
+/** One place money goes, with how much. At large text the amount is under the name. */
+function PlaceRow({
+  amount,
+  ...row
+}: Pick<FactRowProps, 'icon' | 'title' | 'sub' | 'ruled'> & { amount: number }) {
+  const large = useWindowDimensions().fontScale >= largeTextScale;
+  const size = <Text variant="bodyStrong">{formatNaira(amount)}</Text>;
+  return (
+    <FactRow
+      {...row}
+      {...(large ? { below: size } : { right: size })}
+      spoken={[formatNaira(amount), row.title, row.sub].filter((w) => w != null).join(', ')}
+    />
+  );
+}
+
 function AmountForm({ can, bank, stuck, refused, now, ...on }: FormProps) {
   // Everything, unless they say otherwise: it is what most people come here for.
   const [typed, setTyped] = useState<string | null>(null);
@@ -65,6 +81,7 @@ function AmountForm({ can, bank, stuck, refused, now, ...on }: FormProps) {
   const amount = readAmount(text);
   const { toBank, toSource, problem } = splitFor(can, amount, now);
   const { words, wrong } = amountHint(can, problem);
+  useAnnounce(refused === null ? null : `We didn’t send it. ${refused.words}`);
   return (
     <Screen
       scroll
@@ -113,7 +130,7 @@ function AmountForm({ can, bank, stuck, refused, now, ...on }: FormProps) {
         <View>
           <SectionHeader label="Where it goes" />
           {toBank > 0 ? (
-            <FactRow
+            <PlaceRow
               icon={Landmark}
               title={
                 bank === null
@@ -125,12 +142,12 @@ function AmountForm({ can, bank, stuck, refused, now, ...on }: FormProps) {
                     })
               }
               sub="Usually there within minutes"
-              right={<Text variant="bodyStrong">{formatNaira(toBank)}</Text>}
+              amount={toBank}
               ruled={toSource.length > 0}
             />
           ) : null}
           {toSource.map((part, i) => (
-            <FactRow
+            <PlaceRow
               key={i}
               icon={part.source === 'card' ? CreditCard : Landmark}
               title={placeName({ destination: 'source', source: part.source, last4: part.last4 })}
@@ -139,7 +156,7 @@ function AmountForm({ can, bank, stuck, refused, now, ...on }: FormProps) {
                   ? 'You added this by card, so it goes back there'
                   : 'You added this from there, so it goes back'
               }
-              right={<Text variant="bodyStrong">{formatNaira(part.amount)}</Text>}
+              amount={part.amount}
               ruled={i < toSource.length - 1}
             />
           ))}

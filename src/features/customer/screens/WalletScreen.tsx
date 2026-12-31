@@ -10,6 +10,7 @@ import {
   walletState,
   type WalletAction,
 } from '@/features/customer/domain/balance/walletState';
+import { coverAmounts } from '@/features/customer/domain/balance/amount';
 import { asOf } from '@/features/customer/domain/balance/entryWords';
 import type { Category } from '@/features/customer/domain/discover';
 import { useBalance } from '@/features/customer/hooks/useBalance';
@@ -133,6 +134,8 @@ export function WalletScreen(p: Props) {
     void view.refresh();
   };
   const empty = status === 'ready' && entries?.length === 0 && wallet?.balance === 0;
+  // Hiding the balance covers the amounts in the card's words too.
+  const say = (words: string) => (hidden === false ? words : coverAmounts(words));
   const back = offline ? 'once you’re back online' : 'once we can reach it';
 
   return (
@@ -223,7 +226,7 @@ export function WalletScreen(p: Props) {
         ) : null}
         {state === null ? null : (
           <>
-            <StateCard heading={state.heading} line={state.line} steps={state.steps}>
+            <StateCard heading={say(state.heading)} line={say(state.line)} steps={state.steps}>
               {state.action === null ? null : (
                 <Button variant="tonal" label={state.action.label} onPress={p.onBank} />
               )}

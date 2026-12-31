@@ -98,3 +98,9 @@ describe('serverThumb', () => {
     expect(serverThumb('https://cdn.test/a.jpg', null)).toBeNull();
   });
 });
+
+it('gives the server’s own thumbnail at the width asked for', () => {
+  const sent =
+    'https://bookhushly.com/_next/image?url=https%3A%2F%2Fa.supabase.co%2Fx.jpg&w=256&q=75';
+  expect(thumbnailUrl(sent, 1200)).toBe(sent.replace('w=256', 'w=1200'));
+});

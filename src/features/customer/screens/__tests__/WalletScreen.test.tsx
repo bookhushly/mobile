@@ -257,3 +257,17 @@ it('an approved vendor is sent to their earnings', async () => {
   await fireEvent.press(await screen.findByRole('button', { name: 'Go to Account' }));
   expect(h.onAccount).toHaveBeenCalledTimes(1);
 });
+
+it('a hidden balance isn’t told by the card under it either', async () => {
+  useBalanceHidden.setState({ hidden: true });
+  answers({ can: { ...CAN, enabled: false } });
+  await open();
+  expect(await screen.findByText(/^Your ₦•••••• is safe here, Ada/)).toBeTruthy();
+  expect(screen.queryByText(/₦52,500 is safe/)).toBeNull();
+});
+
+it('never shows a vendor’s earnings as a wallet, also when the list can’t be read', async () => {
+  answers({ wallet: wallet({ known: null, vendor: true }), entries: DOWN });
+  await open();
+  expect(await screen.findByText('Your money is in your earnings')).toBeTruthy();
+});

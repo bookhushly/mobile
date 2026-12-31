@@ -12,7 +12,8 @@ import { plainKv } from '@/shared/platform/storage';
 // key after signing back in could send the money twice.
 
 const KEY = 'bh.intents';
-const record = z.record(z.string(), z.string().regex(/^[A-Za-z0-9_-]{8,100}$/));
+const record = z.record(z.string(), z.unknown());
+const keptKey = z.string().regex(/^[A-Za-z0-9_-]{8,100}$/);
 
 export function createIntentStore(kv: KeyValue, newKey: () => string) {
   // One at a time: two reads at once would each write back without the other's key.
@@ -28,7 +29,14 @@ export function createIntentStore(kv: KeyValue, newKey: () => string) {
     if (raw === null) return {};
     try {
       const p = record.safeParse(JSON.parse(raw));
-      return p.success ? p.data : {};
+      if (!p.success) return {};
+      // One at a time: a damaged entry never takes the others' keys with it.
+      return Object.fromEntries(
+        Object.entries(p.data).flatMap(([name, v]) => {
+          const key = keptKey.safeParse(v);
+          return key.success ? [[name, key.data]] : [];
+        }),
+      );
     } catch {
       return {};
     }

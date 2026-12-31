@@ -3,7 +3,7 @@ import { TextInput, useWindowDimensions, View } from 'react-native';
 import { tidyAmount } from '@/features/customer/domain/balance/amount';
 import { borderWidth, color, space, typeVariants } from '@/shared/theme';
 import { fontFamily } from '@/shared/theme/fonts';
-import { Text } from '@/shared/ui';
+import { Text, useAnnounce } from '@/shared/ui';
 
 const type = typeVariants.displayLg;
 
@@ -17,6 +17,7 @@ type Props = {
 /** The amount, large and in the middle, with its commas put in while it is typed. */
 export function AmountField({ value, onChange, hint, wrong }: Props) {
   const scale = Math.min(useWindowDimensions().fontScale, type.maxScale);
+  useAnnounce(wrong ? hint : null);
   return (
     <View style={{ alignItems: 'center', gap: space.s3 }}>
       <Text variant="bodySm" tone="textSecondary">
