@@ -91,7 +91,8 @@ function Ticket({ card, title, image }: CardProps) {
           style={{
             position: 'absolute',
             top: space.s3,
-            right: space.s3,
+            // The side the next ticket leaves in view; the right corner of a full fan leaves the screen.
+            left: space.s3,
             paddingHorizontal: space.s3,
             borderRadius: radius.rFull,
             backgroundColor: color.event.accent,

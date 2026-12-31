@@ -26,8 +26,8 @@ const dayOf = (s: string | null): IsoDate | null => {
   return isIsoDate(d) ? d : null;
 };
 
-/** "In 5 days, Ada"; null once it is over, or when the date can't be read. */
-export function eventSoon(e: When, nowMs: number, firstName: string | null): string | null {
+/** Days until it starts, or `now` between its days; null once over, or when the date can't be read. */
+export function eventIn(e: When, nowMs: number): number | 'now' | null {
   const start = dayOf(e.event_date);
   if (start === null) return null;
   const begins = startMs(e);
@@ -38,8 +38,15 @@ export function eventSoon(e: When, nowMs: number, firstName: string | null): str
   // Once it has started, the page says so itself; when it ends today isn't known.
   const timed = (e.event_time ?? '') !== '';
   if (days === 0 && end === start && timed && begins !== null && nowMs >= begins) return null;
+  return days < 0 ? 'now' : days;
+}
+
+/** "In 5 days, Ada"; null when there is nothing to count down to. */
+export function eventSoon(e: When, nowMs: number, firstName: string | null): string | null {
+  const days = eventIn(e, nowMs);
+  if (days === null) return null;
   const soon =
-    days < 0
+    days === 'now'
       ? 'On now'
       : days === 0
         ? 'Today'

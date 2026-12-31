@@ -9,6 +9,7 @@ import { actionFacts, type ActionTarget } from '@/features/customer/ui/actionTar
 import { cardActions } from '@/features/customer/ui/cardActions';
 import type { PayHandlers } from '@/features/customer/ui/BookingFrame';
 import type { CardAction } from '@/features/customer/ui/MomentCard';
+import { useOffline } from '@/features/customer/ui/useOffline';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 
 type Args = {
@@ -38,6 +39,7 @@ export function useMomentCard(a: Args): {
   const { profile } = useProfile(a.userId);
   const reviewed = useReviewedSet(a.userId);
   const nowMs = useServerMinute();
+  const offline = useOffline();
   const said = bookingMoment(b, {
     today,
     firstName: firstNameOf(profile?.name),
@@ -74,6 +76,7 @@ export function useMomentCard(a: Args): {
             },
       onReview: ask ? a.onReview : undefined,
       onHelp: a.onHelp,
+      offline,
     }),
   };
 }

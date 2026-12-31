@@ -31,6 +31,8 @@ export const NEED_HELP = 'Need help?';
 /** The website's published support line (Contact, Help, Terms and Privacy). */
 export const SUPPORT_PHONE = '02013309098';
 export const CALL_SUPPORT = 'Call 0201 330 9098';
+/** On a button, where the number doesn't fit. */
+export const CALL_SUPPORT_SHORT = 'Call support';
 export const SUPPORT_EMAIL = 'support@bookhushly.com';
 export const EMAIL_SUPPORT = `Or email ${SUPPORT_EMAIL}`;
 /** Under the greeting, and above the composer until the first message is sent. */
