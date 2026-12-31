@@ -2,7 +2,23 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { SecurityRequest } from '@/features/customer/schemas/security';
 import { SecurityRequestScreen } from '@/features/customer/screens/SecurityRequestScreen';
+import type { WalletWay } from '@/features/customer/hooks/useWalletWay';
 
+const mockWay = jest.fn<WalletWay, unknown[]>();
+jest.mock('@/features/customer/hooks/useWalletWay', () => ({
+  useWalletWay: (...asked: unknown[]) => mockWay(...asked),
+}));
+const WAY: WalletWay = {
+  choice: null,
+  picked: 'card',
+  pick: jest.fn(),
+  step: null,
+  hasMoney: false,
+  settled: true,
+  updating: false,
+  credited: null,
+  add: jest.fn(),
+};
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 const mockOne = jest.fn();
 const mockActions = jest.fn();
@@ -18,6 +34,8 @@ jest.mock('@/features/customer/hooks/useCarPayment', () => ({
   useRfqPayment: () => ({
     state: { kind: 'idle' },
     pay: jest.fn(),
+    payWithWallet: jest.fn(),
+    unsure: false,
     checkAgain: jest.fn(),
     paymentOpen: jest.fn(() => Promise.resolve('clear')),
   }),
@@ -88,6 +106,7 @@ function show(r: SecurityRequest) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWay.mockReturnValue(WAY);
   actions = {
     busy: null,
     select: jest.fn(),
@@ -102,6 +121,7 @@ const screenFor = () => (
     userId="u1"
     id="s1"
     onBack={jest.fn()}
+    onAddMoney={jest.fn()}
     onSeeQuotes={jest.fn()}
     onAskAgain={jest.fn()}
   />

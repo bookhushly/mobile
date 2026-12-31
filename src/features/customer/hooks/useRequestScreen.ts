@@ -7,6 +7,7 @@ import { useRfqActions, useRfqReview } from '@/features/customer/hooks/useCarAct
 import { usePayOnOpen, useRfqPayment } from '@/features/customer/hooks/useCarPayment';
 import { useRfqRequest } from '@/features/customer/hooks/useCarRequests';
 import { useFocusRefetch } from '@/features/customer/hooks/useFocusRefetch';
+import { useWalletWay } from '@/features/customer/hooks/useWalletWay';
 import { useServiceCharge } from '@/features/customer/hooks/useCheckoutData';
 import { chargeEstimate, payableTotal } from '@/features/customer/domain/checkout/reviewText';
 import { CAR_TRY_AGAIN, carRefusedWords } from '@/features/customer/ui/car/carActionWords';
@@ -28,7 +29,8 @@ export function useRequestScreen<R extends RfqRow, B>(
   id: string,
 ) {
   const q = useRfqRequest(kind, userId, id);
-  useFocusRefetch(useIsFocused(), q);
+  const isFocused = useIsFocused();
+  useFocusRefetch(isFocused, q);
   const r = q.request;
   const actions = useRfqActions(kind, userId, id);
   const review = useRfqReview(kind, userId, id);
@@ -49,6 +51,16 @@ export function useRequestScreen<R extends RfqRow, B>(
         : est === null
           ? null
           : `Includes a ${est.label.toLowerCase()} of ${formatNaira(est.amount)}.`;
+  // Not until the whole price is known: the wallet pays exactly what is on the screen.
+  const way = useWalletWay(
+    userId,
+    { type: kind.requestType, id },
+    {
+      total: r?.status === 'matched' && charge.data !== undefined ? payTotal : null,
+      name: null,
+      unsure: pay.unsure,
+    },
+  );
   const [cancelling, setCancelling] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -64,15 +76,44 @@ export function useRequestScreen<R extends RfqRow, B>(
   const takePayOnOpen = usePayOnOpen((s) => s.take);
   const matched = r?.status === 'matched';
   const startPay = pay.pay;
+  // Someone with money in their wallet chooses first; for everyone else the checkout opens.
+  const chooses = way.choice !== null && way.choice.state !== 'off' && way.hasMoney;
+  const priced = charge.data !== undefined || charge.isError;
+  // Only while they are looking at it: a slow read must not open a payment page over something
+  // else, and leaving forgets that it was asked for.
   useEffect(() => {
-    if (asked && matched && takePayOnOpen(id)) startPay();
-  }, [asked, matched, id, takePayOnOpen, startPay]);
+    if (!isFocused || cancelling) return;
+    if (asked && matched && way.settled && priced && takePayOnOpen(id) && !chooses) startPay();
+  }, [
+    isFocused,
+    cancelling,
+    asked,
+    matched,
+    way.settled,
+    priced,
+    chooses,
+    id,
+    takePayOnOpen,
+    startPay,
+  ]);
+  useEffect(() => {
+    if (!isFocused) return;
+    return () => {
+      takePayOnOpen(id);
+    };
+  }, [isFocused, id, takePayOnOpen]);
+  const payNow = () => {
+    // Pressed before the wallet was read: it isn't opened a second time by itself.
+    takePayOnOpen(id);
+    if (way.step?.action === 'pay' && payTotal !== null) pay.payWithWallet(payTotal);
+    else startPay();
+  };
 
   const confirmDone = async () => {
     setProblem(null);
     const out = await actions.confirmDone();
     if (out.kind === 'tryAgain') setProblem(CAR_TRY_AGAIN);
-    else if (out.kind === 'refused') setProblem(carRefusedWords(out.code));
+    else if (out.kind === 'refused') setProblem(carRefusedWords(out.code, kind.name));
   };
 
   const cancel = async (reason: string) => {
@@ -140,6 +181,8 @@ export function useRequestScreen<R extends RfqRow, B>(
     actions,
     review,
     pay,
+    way,
+    payNow,
     payTotal,
     payNote,
     payOpen,

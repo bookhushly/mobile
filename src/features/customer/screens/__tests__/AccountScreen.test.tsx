@@ -115,6 +115,7 @@ function withWallet(over: Partial<Balance> | null) {
   };
   jest.mocked(useWalletBalance).mockReturnValue({
     wallet: over === null ? null : wallet,
+    seen: null,
     reading: false,
   });
 }

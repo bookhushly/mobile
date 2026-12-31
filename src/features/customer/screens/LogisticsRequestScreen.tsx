@@ -16,6 +16,7 @@ import type { LogisticsRequest } from '@/features/customer/schemas/logistics';
 import { ReviewSheet } from '@/features/customer/ui/ReviewSheet';
 import { CarCancelSheet } from '@/features/customer/ui/car/CarCancelSheet';
 import { PayFooter } from '@/features/customer/ui/car/PayFooter';
+import { RequestPayMethod } from '@/features/customer/ui/car/RequestPayMethod';
 import { RequestFooter } from '@/features/customer/ui/car/RequestFooter';
 import { RequestLoadError } from '@/features/customer/ui/car/RequestLoadError';
 import { RfqStatusView } from '@/features/customer/ui/car/RfqStatusView';
@@ -36,6 +37,8 @@ type Props = {
   userId: string;
   id: string;
   onBack: () => void;
+  /** Add money for this, then come back to Pay. */
+  onAddMoney: () => void;
   onSeeQuotes: () => void;
   /** "Ask again": the flow, already filled in. */
   onAskAgain: () => void;
@@ -70,7 +73,14 @@ function askAgain(r: LogisticsRequest, today: string) {
 }
 
 // Designs L2 and L3: the shared status screen until it's paid, then tracking.
-export function LogisticsRequestScreen({ userId, id, onBack, onSeeQuotes, onAskAgain }: Props) {
+export function LogisticsRequestScreen({
+  userId,
+  id,
+  onBack,
+  onAddMoney,
+  onSeeQuotes,
+  onAskAgain,
+}: Props) {
   const v = useRequestScreen(LOGISTICS_KIND, userId, id);
   const { q, r, actions, review, pay } = v;
   const startDraft = useLogisticsDraft((s) => s.start);
@@ -146,7 +156,13 @@ export function LogisticsRequestScreen({ userId, id, onBack, onSeeQuotes, onAskA
           state={pay.state}
           amount={v.payTotal}
           note={v.payNote}
-          onPay={pay.pay}
+          wallet={v.way.step}
+          waiting={v.way.updating}
+          onPay={v.payNow}
+          onAdd={() => {
+            v.way.add();
+            onAddMoney();
+          }}
           onCheckAgain={pay.checkAgain}
           cancel={cancelLink}
         />
@@ -249,6 +265,7 @@ export function LogisticsRequestScreen({ userId, id, onBack, onSeeQuotes, onAskA
             }}
           />
         )}
+        {stage === 'chosen' ? <RequestPayMethod way={v.way} state={pay.state} /> : null}
         {tracking ? (
           <View style={{ gap: space.s3 }}>
             <Text variant="title" accessibilityRole="header">

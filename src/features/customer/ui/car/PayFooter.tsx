@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import type { CarPayState } from '@/features/customer/hooks/useCarPayment';
+import type { WalletStep } from '@/features/customer/domain/checkout/walletChoice';
 import { formatNaira } from '@/shared/lib/formatNaira';
 import { space } from '@/shared/theme';
 import { Banner, Button, Text } from '@/shared/ui';
@@ -21,7 +22,12 @@ type Props = {
   amount: number | null;
   /** How the amount is made up, or that the payment page will say. */
   note: string | null;
+  /** The wallet is picked: what its button does. */
+  wallet: WalletStep | null;
+  /** The balance is being read again after money came in. */
+  waiting: boolean;
   onPay: () => void;
+  onAdd: () => void;
   onCheckAgain: () => void;
   /** Cancel, when it's allowed (never while a payment may be under way). */
   cancel: ReactNode;
@@ -29,8 +35,24 @@ type Props = {
 
 /** A chosen quote's footer: where the payment stands, the total above (owner's rule: never in
  * the button), then Pay (or Check again). */
-export function PayFooter({ state, amount, note, onPay, onCheckAgain, cancel }: Props) {
-  const words = state.kind === 'error' ? state.words : PAY_WORDS[state.kind];
+export function PayFooter({
+  state,
+  amount,
+  note,
+  wallet,
+  waiting,
+  onPay,
+  onAdd,
+  onCheckAgain,
+  cancel,
+}: Props) {
+  const words =
+    state.kind === 'error'
+      ? state.words
+      : state.kind === 'refunded' && state.wallet !== undefined
+        ? `This was cancelled, and your money is ${state.wallet === 'back' ? 'back in' : 'on its way back to'} your wallet.`
+        : PAY_WORDS[state.kind];
+  const idle = state.kind === 'idle' || state.kind === 'failed' || state.kind === 'error';
   return (
     <View style={{ gap: space.s3 }}>
       {words === undefined ? null : <Banner tone="neutral" message={words} />}
@@ -44,6 +66,11 @@ export function PayFooter({ state, amount, note, onPay, onCheckAgain, cancel }: 
               {note}
             </Text>
           )}
+          {wallet === null || !idle ? null : (
+            <Text variant="bodySm" tone="textSecondary" testID="car-pay-wallet">
+              {wallet.note}
+            </Text>
+          )}
         </View>
       )}
       {state.kind === 'refunded' ? null : state.kind === 'notYet' ? (
@@ -53,12 +80,17 @@ export function PayFooter({ state, amount, note, onPay, onCheckAgain, cancel }: 
           onPress={onCheckAgain}
           testID="car-check-again"
         />
+      ) : wallet?.action === 'add' && idle && !waiting ? (
+        <Button label={`Add ${formatNaira(wallet.amount)}`} onPress={onAdd} testID="car-pay-add" />
       ) : (
         <Button
           label="Pay"
           accessibilityLabel={amount === null ? 'Pay' : `Pay ${formatNaira(amount)}`}
           loading={
-            state.kind === 'starting' || state.kind === 'inBrowser' || state.kind === 'checking'
+            waiting ||
+            state.kind === 'starting' ||
+            state.kind === 'inBrowser' ||
+            state.kind === 'checking'
           }
           disabled={state.kind === 'paid'}
           onPress={onPay}

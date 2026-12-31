@@ -57,6 +57,15 @@ export default function PayRoute() {
       onHelp={() => {
         router.push('/help/chat');
       }}
+      onAddMoney={() => {
+        router.push({
+          pathname: '/wallet/add',
+          params: { for: `${params.kind}:${params.bookingId}` },
+        });
+      }}
+      onWallet={() => {
+        router.replace('/wallet');
+      }}
       onDone={() => {
         router.dismissTo('/explore');
       }}

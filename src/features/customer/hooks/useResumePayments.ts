@@ -35,7 +35,9 @@ export function useResumePayments(userId: string): void {
     const live = () => on;
     const rerun = () => again;
 
-    const settleOne = async (reference: string): Promise<'paid' | 'failed' | 'unknown'> => {
+    const settleOne = async (
+      reference: string,
+    ): Promise<'paid' | 'failed' | 'refunded' | 'unknown'> => {
       const v = await verifyPayment(api, reference);
       const s = await paymentState(api, reference);
       return settleVerdict(v.ok ? v.value : null, s.ok ? s.value : null);
@@ -50,13 +52,15 @@ export function useResumePayments(userId: string): void {
         const { reference } = e.payment;
         const verdict = await settleOne(reference);
         if (!live()) return;
-        if (verdict !== 'paid' && verdict !== 'failed') continue;
-        // Paid drops the entry; failed keeps it, payment cleared, for Try again (R8).
-        if (verdict === 'paid') await checkoutStore.drop(userId, e.kind, e.bookingId, reference);
+        if (verdict === 'unknown') continue;
+        // Paid or sent back drops the entry; failed keeps it, payment cleared, for Try again (R8).
+        if (verdict !== 'failed') await checkoutStore.drop(userId, e.kind, e.bookingId, reference);
         else await checkoutStore.clearPayment(userId, e.kind, e.bookingId, reference);
         void qc.invalidateQueries({ queryKey: customerKeys.bookings(userId) });
         refreshTrips(userId);
         void qc.invalidateQueries({ queryKey: customerKeys.booking(userId, e.kind, e.bookingId) });
+        if (verdict === 'refunded')
+          void qc.invalidateQueries({ queryKey: customerKeys.money(userId) });
         if (verdict === 'paid')
           void qc.invalidateQueries({ queryKey: customerKeys.wallet(userId) });
       }

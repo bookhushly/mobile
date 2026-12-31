@@ -12,7 +12,8 @@ import { err, ok } from '@/shared/lib/result';
 import { plainKv } from '@/shared/platform/storage';
 import { Text } from '@/shared/ui';
 
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 jest.mock('@/shared/platform/usePreventCapture');
 jest.mock('@/shared/api/instance', () => ({
   api: {},
@@ -109,7 +110,7 @@ function holds(spendable: number) {
     }),
   );
 }
-async function show() {
+async function show(payFor: Parameters<typeof AddScreen>[0]['payFor'] = null) {
   const h = {
     onBack: jest.fn(),
     onDone: jest.fn(),
@@ -122,6 +123,7 @@ async function show() {
   const view = await render(
     <AddScreen
       userId="u1"
+      payFor={payFor}
       {...h}
       renderWallet={(about, onAdd) => (
         <Pressable onPress={onAdd}>
@@ -324,4 +326,59 @@ it('keeps what they typed when a try after an unfinished one is refused', async 
   await press('Add ₦10,000');
   expect(await screen.findByText('That’s five today.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Add ₦10,000' })).toBeTruthy();
+});
+
+describe('for a booking', () => {
+  it('starts with what is missing, and goes back once the server says it is in', async () => {
+    const onCredited = jest.fn();
+    api.startTopup.mockResolvedValue(ok(started({ amount: 8000 })));
+    api.getTopup.mockResolvedValue(ok(started({ amount: 8000, status: 'credited' })));
+    await show({ short: 8000, onCredited });
+    expect(await screen.findByText('Your booking is ₦8,000 more than you have.')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: '₦20,000' })).toBeNull();
+    await press('Add ₦8,000');
+    await waitFor(() => {
+      expect(onCredited.mock.calls).toEqual([[8000]]);
+    });
+    expect(screen.queryByText('It’s in your wallet, Ada')).toBeNull();
+  });
+
+  it('with another page open on top, it is noted but nothing is closed', async () => {
+    const onCredited = jest.fn();
+    api.startTopup.mockResolvedValue(ok(started({ amount: 8000 })));
+    api.getTopup.mockResolvedValue(ok(started({ amount: 8000, status: 'credited' })));
+    const h = await show({ short: 8000, onCredited });
+    await screen.findByRole('button', { name: 'Add ₦8,000' });
+    open.mockImplementationOnce(() => {
+      mockFocused = false;
+      return Promise.resolve('back');
+    });
+    await press('Add ₦8,000');
+    await waitFor(() => {
+      expect(onCredited).toHaveBeenCalledTimes(1);
+    });
+    expect(h.onBack).not.toHaveBeenCalled();
+    mockFocused = true;
+  });
+
+  it('coming back without paying doesn’t say it is in', async () => {
+    const onCredited = jest.fn();
+    await show({ short: 8000, onCredited });
+    await press('Add ₦8,000');
+    await screen.findByText(/^Wallet: We’re confirming/);
+    expect(onCredited).not.toHaveBeenCalled();
+  });
+
+  it('short by less than the least they can add', async () => {
+    await show({ short: 400, onCredited: jest.fn() });
+    expect(await screen.findByRole('button', { name: 'Add ₦1,000' })).toBeTruthy();
+    expect(screen.getByText(/The least you can add is ₦1,000/)).toBeTruthy();
+  });
+
+  it('a wallet that can’t take enough leads back to the booking', async () => {
+    const h = await show({ short: 600000, onCredited: jest.fn() });
+    expect(await screen.findByText('Your wallet can’t take enough for this booking')).toBeTruthy();
+    await press('Back to my booking');
+    expect(h.onBack).toHaveBeenCalledTimes(1);
+  });
 });

@@ -12,7 +12,8 @@ export type PayWordsState =
   | 'stillChecking'
   | 'holdEnded'
   | 'pendingElsewhere'
-  | 'cancelled';
+  | 'cancelled'
+  | 'refunded';
 
 export type PayStep = {
   at: 'done' | 'waiting' | 'next';
@@ -35,15 +36,24 @@ type Facts = {
   firstName: string | null;
   /** Paystack says a payment is still clearing (V4). */
   clearing: boolean;
+  /** The payment being checked, or sent back, is from their wallet. */
+  wallet?: boolean;
+  /** Sent back, and not there yet. */
+  pending?: boolean;
   /** A start error's own words, and whether trying again is what it offers. */
   start?: { words: string; again: boolean };
 };
 
 const named = (s: string, first: string | null) => (first === null ? s : `${s}, ${first}`);
 
-function steps(event: boolean, waiting: string, sub: string): readonly PayStep[] {
+function steps(
+  event: boolean,
+  waiting: string,
+  sub: string,
+  paid = 'You went to Paystack to pay',
+): readonly PayStep[] {
   return [
-    { at: 'done', title: 'You went to Paystack to pay', sub: null },
+    { at: 'done', title: paid, sub: null },
     { at: 'waiting', title: waiting, sub },
     {
       at: 'next',
@@ -56,6 +66,15 @@ function steps(event: boolean, waiting: string, sub: string): readonly PayStep[]
 const NONE = { icon: null, line: null, steps: [], help: null } as const;
 const SLOW = 'A bank transfer or USSD can take a few minutes';
 
+/** Why they are back on the page: nothing was taken, and something isn't as it was shown. */
+export const noticeWords = (words: string): PayWords => ({
+  ...NONE,
+  icon: 'warning',
+  ...split(words),
+});
+/** Good news that takes the heading's place. */
+export const helloWords = (title: string, line: string): PayWords => ({ ...NONE, title, line });
+
 /** "Couldn’t start payment. Check again." → the heading, and the rest under it. */
 function split(words: string): { title: string; line: string | null } {
   const [first = words, ...rest] = words.split(/(?<=\.)\s+/);
@@ -65,6 +84,23 @@ function split(words: string): { title: string; line: string | null } {
     line: line === '' ? null : line.endsWith('.') ? line : `${line}.`,
   };
 }
+
+/** The money is already out of their wallet, so this only says it isn't confirmed yet. */
+const confirming = ({ event, firstName }: Facts, long: boolean): PayWords => ({
+  icon: null,
+  title: named(
+    long ? 'We’re still confirming your booking' : 'We’re confirming your booking',
+    firstName,
+  ),
+  line: 'You’ve paid from your wallet, and you won’t be charged again.',
+  steps: steps(
+    event,
+    'We’re confirming your booking',
+    long ? 'It’s taking longer than usual' : 'This is usually quick',
+    'You paid from your wallet',
+  ),
+  help: long ? 'If you’re worried about your money' : null,
+});
 
 export function payWords(state: PayWordsState, f: Facts): PayWords {
   const { event, firstName: first } = f;
@@ -98,6 +134,7 @@ export function payWords(state: PayWordsState, f: Facts): PayWords {
       };
     }
     case 'checking':
+      if (f.wallet === true) return confirming(f, false);
       return {
         ...NONE,
         title: named('We’re checking your payment', first),
@@ -107,6 +144,7 @@ export function payWords(state: PayWordsState, f: Facts): PayWords {
     case 'unconfirmed':
     case 'stillChecking':
     case 'pendingElsewhere': {
+      if (f.wallet === true) return confirming(f, true);
       const help = 'If you’re worried about your money';
       if (f.clearing)
         return {
@@ -130,6 +168,22 @@ export function payWords(state: PayWordsState, f: Facts): PayWords {
         line: 'If you paid, it’ll show in Bookings. Please don’t pay again yet.',
         steps: steps(event, 'Waiting for Paystack’s answer', SLOW),
         help,
+      };
+    }
+    case 'refunded': {
+      const back =
+        f.wallet === true
+          ? f.pending === true
+            ? 'your money is on its way back to your wallet'
+            : 'your money is back in your wallet'
+          : f.pending === true
+            ? 'your money is on its way back to you'
+            : 'your money was sent back to you';
+      return {
+        ...NONE,
+        title: named('This booking wasn’t paid', first),
+        line: `It was cancelled, and ${back}.`,
+        help: 'If you’re worried about your money',
       };
     }
     // Only when Paystack itself says failed or reversed (V1), so it may say "you weren't charged".

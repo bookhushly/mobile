@@ -17,6 +17,9 @@ export default function LogisticsRequestRoute() {
         if (router.canGoBack()) router.back();
         else router.replace('/bookings');
       }}
+      onAddMoney={() => {
+        router.push({ pathname: '/wallet/add', params: { for: `logistics:${id}` } });
+      }}
       onSeeQuotes={() => {
         router.push({ pathname: '/logistics/[id]/quotes', params: { id } });
       }}

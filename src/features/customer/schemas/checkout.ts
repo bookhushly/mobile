@@ -115,9 +115,25 @@ export const initialized = z.object({
 });
 export type Initialized = z.infer<typeof initialized>;
 
+// ── POST /api/wallet/pay ─────────────────────────────────────────────────────────────────────────
+
+export const walletPaid = z.discriminatedUnion('success', [
+  // `processing`: the money is taken and the booking is still being confirmed.
+  z.object({ success: z.literal(true), payment: z.object({ reference: id, status: z.string() }) }),
+  // Cancelled while it was being paid for: the money goes back to the wallet.
+  z.object({ success: z.literal(false), refunded: z.literal(true), status: z.string() }),
+]);
+export type WalletPaid = z.infer<typeof walletPaid>;
+
 // ── POST /api/payment/check-status ───────────────────────────────────────────────────────────────
 
-const statusPayment = z.object({ reference: id, status: z.string(), created_at: z.string() });
+const statusPayment = z.object({
+  reference: id,
+  status: z.string(),
+  created_at: z.string(),
+  /** `wallet` for one paid from the customer's wallet. */
+  provider: z.string().nullish(),
+});
 
 export const checkStatus = z.union([
   z.object({ hasPaid: z.literal(true), payment: statusPayment }),

@@ -19,6 +19,7 @@ import { ReviewSheet } from '@/features/customer/ui/ReviewSheet';
 import { BookedView } from '@/features/customer/ui/car/BookedView';
 import { CarCancelSheet } from '@/features/customer/ui/car/CarCancelSheet';
 import { PayFooter } from '@/features/customer/ui/car/PayFooter';
+import { RequestPayMethod } from '@/features/customer/ui/car/RequestPayMethod';
 import { RequestFooter } from '@/features/customer/ui/car/RequestFooter';
 import { RequestLoadError } from '@/features/customer/ui/car/RequestLoadError';
 import { StatusView } from '@/features/customer/ui/car/StatusView';
@@ -32,12 +33,21 @@ type Props = {
   userId: string;
   id: string;
   onBack: () => void;
+  /** Add money for this, then come back to Pay. */
+  onAddMoney: () => void;
   onSeeQuotes: () => void;
   /** "Ask again": the flow, already filled in. */
   onAskAgain: () => void;
 };
 
-export function CarRequestScreen({ userId, id, onBack, onSeeQuotes, onAskAgain }: Props) {
+export function CarRequestScreen({
+  userId,
+  id,
+  onBack,
+  onAddMoney,
+  onSeeQuotes,
+  onAskAgain,
+}: Props) {
   const v = useRequestScreen(CAR_KIND, userId, id);
   const { q, r, actions, review, pay } = v;
   const startDraft = useCarDraft((s) => s.start);
@@ -111,7 +121,13 @@ export function CarRequestScreen({ userId, id, onBack, onSeeQuotes, onAskAgain }
           state={pay.state}
           amount={v.payTotal}
           note={v.payNote}
-          onPay={pay.pay}
+          wallet={v.way.step}
+          waiting={v.way.updating}
+          onPay={v.payNow}
+          onAdd={() => {
+            v.way.add();
+            onAddMoney();
+          }}
           onCheckAgain={pay.checkAgain}
           cancel={cancelLink}
         />
@@ -207,6 +223,7 @@ export function CarRequestScreen({ userId, id, onBack, onSeeQuotes, onAskAgain }
             onChange={setChange}
           />
         )}
+        {stage === 'chosen' ? <RequestPayMethod way={v.way} state={pay.state} /> : null}
         {booked ? (
           <View style={{ gap: space.s3 }}>
             <Text variant="title" accessibilityRole="header">
