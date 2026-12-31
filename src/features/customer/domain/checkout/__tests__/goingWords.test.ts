@@ -12,6 +12,11 @@ it.each([
   expect(goingLine('Lagos Jazz Night', on(day), NOW)).toBe(words);
 });
 
+it('says an event that runs for days is on now', () => {
+  const run = { ...on('2026-12-25'), event_end_date: '2026-12-28' };
+  expect(goingLine('Lagos Jazz Night', run, NOW)).toBe('Lagos Jazz Night is on now');
+});
+
 it('says only the name before the day is known', () => {
   expect(goingLine('Lagos Jazz Night', null, NOW)).toBe('Lagos Jazz Night');
   expect(goingLine('', on('2026-12-31'), NOW)).toBe('');

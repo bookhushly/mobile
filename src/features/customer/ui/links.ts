@@ -2,6 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform } from 'react-native';
 
 import { mapsUrl } from '@/features/customer/domain/detailText';
+import { SUPPORT_PHONE } from '@/features/customer/ui/noraWords';
 
 // C5: pending bookings are paid for on the web (payment in the app is 4c).
 export const WEB_DASHBOARD = 'https://bookhushly.com/dashboard/customer';
@@ -17,6 +18,10 @@ export function openWeb(url: string): void {
  */
 export function openExternal(url: string): void {
   void Linking.openURL(url).catch(() => undefined);
+}
+
+export function callSupport(): void {
+  openExternal(`tel:${SUPPORT_PHONE}`);
 }
 
 export function openMaps(query: string): void {

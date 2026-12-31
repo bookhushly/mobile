@@ -335,6 +335,7 @@ it('offline, the saved copy shows with its tickets and a saved-data banner', asy
   expect(
     screen.getByText('Showing saved details — last updated 10:42 am. Pull to refresh.'),
   ).toBeTruthy();
+  expect(screen.getByTestId('booking-need-help')).toBeTruthy();
   expect(screen.getByLabelText('Ticket 1 · Regular, Valid')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Show tickets' }));
   expect(h.onShowTickets).toHaveBeenCalledWith(ID);
@@ -749,6 +750,30 @@ describe('the page changes with the stay (Booking details A)', () => {
       within(screen.getByTestId('booking-moment')).getByRole('button', { name: 'Chat with Nora' }),
     );
     expect(h.onHelp).toHaveBeenCalledTimes(1);
+  });
+
+  it('offline during a stay, both ways to get help are a phone call', async () => {
+    onlineManager.setOnline(false);
+    const call = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    loaded({
+      row: ho({
+        ...later,
+        booking_status: 'checked_in',
+        check_in_date: '2026-10-11',
+        check_out_date: '2026-10-18',
+      }),
+    });
+    await show('hotel');
+    expect(screen.queryByText('Chat with Nora')).toBeNull();
+    await fireEvent.press(
+      within(screen.getByTestId('booking-moment')).getByRole('button', { name: 'Call support' }),
+    );
+    expect(call).toHaveBeenCalledWith('tel:02013309098');
+    expect(
+      within(screen.getByTestId('booking-need-help')).getByText('Call 0201 330 9098'),
+    ).toBeTruthy();
+    call.mockRestore();
+    onlineManager.setOnline(true);
   });
 
   it('cancelled with the money back: says both, and no "all set"', async () => {

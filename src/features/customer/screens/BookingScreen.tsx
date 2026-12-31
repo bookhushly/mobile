@@ -70,6 +70,7 @@ function settle<R>(
         onRefresh={b.refetch}
         onShowTickets={h.onShowTickets}
         onShowCheckInCode={h.onShowCheckInCode}
+        onHelp={h.onHelp}
       />
     );
   return (

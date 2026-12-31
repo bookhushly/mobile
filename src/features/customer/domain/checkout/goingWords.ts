@@ -1,14 +1,17 @@
-import { eventSoon } from '@/features/customer/domain/eventPage';
+import { eventIn } from '@/features/customer/domain/eventPage';
 
 // After paying for an event (owner, 2026-12-26): the page is about going, not about the payment.
 
-type When = Parameters<typeof eventSoon>[0];
+type When = Parameters<typeof eventIn>[0];
 
 /** "Lagos Jazz Night is in 5 days"; the name alone when the day can't be said. */
 export function goingLine(title: string, e: When | null, nowMs: number): string {
-  const soon = e === null ? null : eventSoon(e, nowMs, null);
-  if (soon === null || title === '') return title;
-  return `${title} is ${soon.charAt(0).toLowerCase()}${soon.slice(1)}`;
+  const days = e === null ? null : eventIn(e, nowMs);
+  if (days === null || title === '') return title;
+  if (days === 'now') return `${title} is on now`;
+  if (days === 0) return `${title} is today`;
+  if (days === 1) return `${title} is tomorrow`;
+  return `${title} is in ${String(days)} days`;
 }
 
 export type GoingTicket = { type: string; place: string };

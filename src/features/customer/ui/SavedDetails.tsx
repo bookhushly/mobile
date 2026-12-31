@@ -8,6 +8,7 @@ import type { WalletEntry } from '@/features/customer/offline/wallet';
 import { BookingFrame } from '@/features/customer/ui/BookingFrame';
 import { cardActions } from '@/features/customer/ui/cardActions';
 import { MomentCard } from '@/features/customer/ui/MomentCard';
+import { NeedHelpRow } from '@/features/customer/ui/NeedHelpRow';
 import { savedAtLabel } from '@/features/customer/ui/savedAt';
 import { TicketList } from '@/features/customer/ui/TicketList';
 import { lagosToday } from '@/shared/lib/lagosDay';
@@ -22,6 +23,7 @@ type Props = {
   onRefresh: () => Promise<unknown>;
   onShowTickets: (bookingId: string) => void;
   onShowCheckInCode: (bookingId: string) => void;
+  onHelp: () => void;
 };
 
 // C9/C17: the network load failed, so the saved copy shows: dates, place, tickets, check-in code.
@@ -33,6 +35,7 @@ export function SavedDetails({
   onRefresh,
   onShowTickets,
   onShowCheckInCode,
+  onHelp,
 }: Props) {
   const place = e.place;
   const nowMs = useServerMinute();
@@ -90,6 +93,7 @@ export function SavedDetails({
         })}
       />
       {e.kind === 'event' ? <TicketList tickets={tickets} today={today} /> : null}
+      <NeedHelpRow onPress={onHelp} />
     </BookingFrame>
   );
 }

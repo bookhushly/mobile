@@ -1,8 +1,8 @@
 import { MessageCircle, Phone } from 'lucide-react-native';
 
 import { FactRow } from '@/features/customer/ui/FactRow';
-import { openExternal } from '@/features/customer/ui/links';
-import { CALL_SUPPORT, CHAT_WITH_NORA, SUPPORT_PHONE } from '@/features/customer/ui/noraWords';
+import { callSupport } from '@/features/customer/ui/links';
+import { CALL_SUPPORT, CHAT_WITH_NORA } from '@/features/customer/ui/noraWords';
 import { useOffline } from '@/features/customer/ui/useOffline';
 
 type Props = {
@@ -21,9 +21,7 @@ export function HelpRow({ sub, offlineSub = sub, onChat, testID }: Props) {
         icon={Phone}
         title={CALL_SUPPORT}
         sub={offlineSub}
-        onPress={() => {
-          openExternal(`tel:${SUPPORT_PHONE}`);
-        }}
+        onPress={callSupport}
         testID={testID}
       />
     );
