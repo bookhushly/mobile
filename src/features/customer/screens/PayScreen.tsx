@@ -6,12 +6,24 @@ import { BackHandler } from 'react-native';
 
 import { rowPayState, type FlowState } from '@/features/customer/domain/checkout/paymentFlow';
 import type { StartErrorAction } from '@/features/customer/domain/checkout/paymentStatus';
+import { firstNameOf } from '@/features/customer/domain/bookingMoment';
+import {
+  payWords,
+  ticketStub,
+  type PayWordsState,
+} from '@/features/customer/domain/checkout/payWords';
+import { eventRefund } from '@/features/customer/domain/eventPage';
+import { useListing } from '@/features/customer/hooks/useListing';
+import { useProfile } from '@/features/customer/hooks/useProfile';
+import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import {
   chargeEstimate,
+  payableTotal,
   priceLines,
   reviewSummary,
   startAgainTarget,
+  type BookingRow,
   type StartAgain,
 } from '@/features/customer/domain/checkout/reviewText';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
@@ -24,11 +36,14 @@ import { NoticeScreen } from '@/features/customer/screens/NoticeScreen';
 import { BookedDone } from '@/features/customer/ui/checkout/BookedDone';
 import type { CrossSellItem } from '@/features/customer/domain/trips/trips';
 import { TripCrossSell } from '@/features/customer/ui/trips/TripCrossSell';
-import { PayReview } from '@/features/customer/ui/checkout/PayReview';
-import { PayStates } from '@/features/customer/ui/checkout/PayStates';
+import { PayCancel, PayFooter, PayReview } from '@/features/customer/ui/checkout/PayReview';
+import { PayPage } from '@/features/customer/ui/checkout/PayPage';
+import { PaySheet } from '@/features/customer/ui/checkout/PaySheet';
+import { PayStateFooter } from '@/features/customer/ui/checkout/PayStates';
+import type { PayTicketFacts } from '@/features/customer/ui/checkout/PayTicket';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
 import { lagosClock12 } from '@/shared/lib/lagosDay';
-import { ErrorState, Header, Screen, SkeletonRows } from '@/shared/ui';
+import { Button, ErrorState, formatNaira, SkeletonRows, Text } from '@/shared/ui';
 
 type Props = {
   /** Null when the route params are off-shape. */
@@ -48,6 +63,8 @@ type Props = {
   onViewTickets: (bookingId: string) => void;
   onViewBooking: (kind: PayKind, bookingId: string) => void;
   onDone: () => void;
+  /** Nora, from a payment that went wrong or is taking long. */
+  onHelp: () => void;
   /** The trip suggestions after a booking: book another kind, or open or plan a trip. */
   onCrossSell: (item: CrossSellItem) => void;
   onTrip: (tripId: string | null) => void;
@@ -85,6 +102,41 @@ const CANCEL_WORDS: Record<Exclude<ReviewCancel, 'cancelled'>, string> = {
 /** G5: web's free route can answer before the tickets exist. */
 const TICKETS_PREPARING = 'Your tickets are being prepared — they’ll appear in Bookings shortly';
 const TICKETS_RECHECK_MS = 5000;
+
+/** What the page says: a cancelled booking is never paid for (A2b). */
+function shownState(step: FlowState['step'], cancelled: boolean): PayWordsState {
+  if (cancelled) return 'cancelled';
+  switch (step) {
+    case 'checking':
+    case 'failed':
+    case 'unconfirmed':
+    case 'stillChecking':
+    case 'holdEnded':
+    case 'pendingElsewhere':
+    case 'startError':
+      return step;
+    case 'review':
+    case 'starting':
+    case 'inBrowser':
+    case 'done':
+      return 'review';
+  }
+}
+
+/** The ticket's stub: which tickets and what each cost, or the room and guests. */
+function stubOf(
+  row: BookingRow | null | undefined,
+  extra: string | null,
+  total: number | null,
+): { what: string | null; sub: string | null } {
+  const stub =
+    row != null && 'ticket_details' in row ? ticketStub(row.ticket_details, total ?? 0) : null;
+  if (stub === null) return { what: extra, sub: null };
+  return {
+    what: stub.title,
+    sub: stub.each === null ? stub.sub : `${formatNaira(stub.each)} each`,
+  };
+}
 
 /** Leaving is blocked: a payment is being started or checked (P6). */
 const BUSY: ReadonlySet<FlowState['step']> = new Set(['starting', 'inBrowser', 'checking']);
@@ -140,6 +192,7 @@ function Pay({
   onViewTickets,
   onViewBooking,
   onDone,
+  onHelp,
   onCrossSell,
   onTrip,
 }: Props & { booking: { kind: PayKind; id: string } }) {
@@ -160,11 +213,19 @@ function Pay({
   });
   const { leave } = p;
   const chargeQ = useServiceCharge(kind);
+  const { profile } = useProfile(userId);
+  // What comes back if they cancel, from the event's own policy: the server's quote only answers
+  // for a paid booking.
+  const eventId = row != null && 'listing' in row ? (row.listing?.id ?? null) : null;
+  const event = useListing('event', eventId).data;
+  const minute = useServerMinute();
+  const refund = event == null ? null : eventRefund(event.refund_policy, event, minute);
   const step = p.state.step;
   // Free events land here registered (web /free writes 'completed'). `?free=1` is only a hint:
   // Done waits for the row to say paid, and anything else is reviewed like any booking. A row
   // that already reads paid (paid elsewhere, or settled meanwhile) is Done the same way (A2b).
-  const freeEvent = free && kind === 'event';
+  const isEvent = kind === 'event';
+  const freeEvent = free && isEvent;
   const rowPaid = rowState === 'paid';
   /** Cancel booking is running or ran: the removal that follows must not cancel again. */
   const left = useRef(false);
@@ -257,41 +318,10 @@ function Pay({
       />
     );
   }
-  // A2b: a cancelled booking is never paid for. Nothing is interrupted while a payment is busy.
-  if (rowState === 'cancelled' && !busy) {
-    return (
-      <PayStates
-        state="cancelled"
-        onTryAgain={p.retry}
-        onCheckAgain={p.checkAgain}
-        onBookings={onBookings}
-        onStartAgain={startAgain}
-        onBack={onBack}
-      />
-    );
-  }
-  if (
-    step === 'checking' ||
-    step === 'failed' ||
-    step === 'unconfirmed' ||
-    step === 'stillChecking' ||
-    step === 'holdEnded' ||
-    step === 'pendingElsewhere'
-  ) {
-    return (
-      <PayStates
-        state={step}
-        onTryAgain={p.retry}
-        onCheckAgain={p.checkAgain}
-        onBookings={onBookings}
-        onStartAgain={startAgain}
-        onBack={onBack}
-      />
-    );
-  }
-
   const total = entry?.total ?? (typeof row?.total_amount === 'number' ? row.total_amount : null);
-  if (total === null || (freeEvent && row === undefined)) {
+  const shown = shownState(step, rowState === 'cancelled' && !busy);
+  const settled = shown !== 'review' && shown !== 'startError';
+  if (!settled && (total === null || (freeEvent && row === undefined))) {
     if (row === null) {
       return (
         <NoticeScreen
@@ -303,7 +333,7 @@ function Pay({
       );
     }
     return (
-      <Screen header={<Header title="Review and pay" />}>
+      <PayPage ticket={null} testID="pay-loading" onBack={onBack} footer={null}>
         {b.error ? (
           <ErrorState
             title="Couldn’t load this booking"
@@ -315,69 +345,143 @@ function Pay({
         ) : (
           <SkeletonRows count={4} />
         )}
-      </Screen>
+      </PayPage>
     );
   }
 
+  const ticket: PayTicketFacts | null =
+    summary.title === ''
+      ? null
+      : {
+          event: isEvent,
+          title: summary.title,
+          when: summary.when,
+          place: summary.place,
+          image: summary.image,
+          ...stubOf(row, summary.extra, total),
+          total,
+        };
   const failure = p.state.step === 'startError' ? p.state : null;
+  const words = payWords(shown, {
+    event: isEvent,
+    firstName: firstNameOf(profile?.name),
+    clearing: p.providerPending,
+    ...(failure === null
+      ? {}
+      : { start: { words: failure.words, again: failure.action === 'tryAgain' } }),
+  });
+  const sheet = <PaySheet words={words} working={shown === 'checking'} onHelp={onHelp} />;
+
+  if (shown !== 'review' && shown !== 'startError')
+    return (
+      <PayPage
+        ticket={ticket}
+        testID={`pay-${shown}`}
+        onBack={shown === 'checking' ? null : onBack}
+        footer={
+          shown === 'checking' ? null : (
+            <PayStateFooter
+              state={shown}
+              onTryAgain={p.retry}
+              onCheckAgain={p.checkAgain}
+              onBookings={onBookings}
+              onStartAgain={startAgain}
+            />
+          )
+        }
+      >
+        {sheet}
+      </PayPage>
+    );
+
+  // Never here: the loading page above covers it.
+  if (total === null) return null;
   const charge = chargeEstimate(total, chargeQ.data ?? null);
+  // P7: only a booking leaving would cancel is offered it. G1: the checks and the cancel run
+  // here; back and swipe stay silent.
+  const cancel =
+    p.willCancelOnLeave || cancelling ? (
+      <PayCancel
+        cancelling={cancelling}
+        error={cancelError}
+        disabled={busy}
+        onCancel={() => {
+          if (cancelling) return;
+          left.current = true;
+          setCancelling(true);
+          setCancelError(null);
+          void p.cancelNow().then((r) => {
+            setCancelling(false);
+            if (r === 'cancelled') {
+              sentNotice.note(userId, 'Booking cancelled');
+              onBookings();
+              return;
+            }
+            left.current = false;
+            setCancelError(CANCEL_WORDS[r]);
+          });
+        }}
+      />
+    ) : cancelError === null ? null : (
+      <Text variant="bodySm" accessibilityLiveRegion="polite" testID="pay-cancel-error">
+        {cancelError}
+      </Text>
+    );
+  if (failure !== null) {
+    const again = startErrorButton(failure.action, startAgain, p.checkAgain) ?? {
+      label: 'Go to Bookings',
+      onPress: onBookings,
+    };
+    return (
+      <PayPage
+        ticket={ticket}
+        testID="pay-start-error"
+        onBack={onBack}
+        footer={<Button {...again} disabled={cancelling} />}
+      >
+        {sheet}
+        {cancel}
+      </PayPage>
+    );
+  }
   return (
-    <PayReview
-      summary={summary}
-      email={guestEmail}
-      price={priceLines(kind, entry?.pricing ?? null)}
-      total={total}
-      charge={charge}
-      // Events have no hold (P8), whatever the hook says.
-      holdUntil={
-        kind === 'event' || p.holdEndsAt === null
-          ? null
-          : lagosClock12(new Date(p.holdEndsAt).toISOString())
+    <PayPage
+      ticket={ticket}
+      testID="pay-review"
+      onBack={busy ? null : onBack}
+      footer={
+        <PayFooter
+          payable={payableTotal(total, charge)}
+          starting={busy}
+          // The label must carry the charge: Pay waits for the estimate (or its failure).
+          canPay={p.canPay && !chargeQ.isPending && !cancelling}
+          payInApp={CHECKOUT_PAYMENTS_ENABLED}
+          onPay={p.pay}
+        />
       }
-      starting={busy}
-      // The label must carry the charge: Pay waits for the estimate (or its failure).
-      canPay={p.canPay && !chargeQ.isPending && !cancelling}
-      chargeUnknown={chargeQ.isError}
-      // Offline (paused) or retrying after a failure: say why Pay is waiting.
-      chargeChecking={
-        chargeQ.fetchStatus === 'paused' || (chargeQ.isPending && chargeQ.failureCount > 0)
-      }
-      payInApp={CHECKOUT_PAYMENTS_ENABLED}
-      providerPending={p.providerPending}
-      startError={
-        failure === null
-          ? null
-          : {
-              words: failure.words,
-              action: startErrorButton(failure.action, startAgain, p.checkAgain),
-            }
-      }
-      onPay={p.pay}
-      // P7: only a booking leaving would cancel is offered as Cancel booking; else Not now.
-      // G1: the checks and the cancel run here, with a spinner; back and swipe stay silent.
-      onCancel={
-        p.willCancelOnLeave || cancelling
-          ? () => {
-              if (cancelling) return;
-              left.current = true;
-              setCancelling(true);
-              setCancelError(null);
-              void p.cancelNow().then((r) => {
-                setCancelling(false);
-                if (r === 'cancelled') {
-                  sentNotice.note(userId, 'Booking cancelled');
-                  onBookings();
-                  return;
-                }
-                left.current = false;
-                setCancelError(CANCEL_WORDS[r]);
-              });
-            }
-          : null
-      }
-      cancelling={cancelling}
-      cancelError={cancelError}
-      onBack={onBack}
-    />
+    >
+      {sheet}
+      <PayReview
+        event={isEvent}
+        email={guestEmail}
+        price={priceLines(kind, entry?.pricing ?? null)}
+        total={total}
+        charge={charge}
+        chargeUnknown={chargeQ.isError}
+        // Offline (paused) or retrying after a failure: say why Pay is waiting.
+        chargeChecking={
+          chargeQ.fetchStatus === 'paused' || (chargeQ.isPending && chargeQ.failureCount > 0)
+        }
+        refund={refund}
+        // Events have no hold (P8), whatever the hook says.
+        holdUntil={
+          isEvent || p.holdEndsAt === null
+            ? null
+            : lagosClock12(new Date(p.holdEndsAt).toISOString())
+        }
+        clearing={p.providerPending}
+      />
+      {cancel}
+    </PayPage>
   );
 }

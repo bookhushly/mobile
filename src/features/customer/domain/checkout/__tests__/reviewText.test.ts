@@ -175,6 +175,7 @@ describe('reviewSummary', () => {
       title: 'Harbour Suites',
       when: '24–27 Oct · 3 nights',
       extra: 'Deluxe king · 2 adults, 1 child',
+      place: 'Lagos, Lagos',
       image: null,
     });
   });
@@ -200,6 +201,7 @@ describe('reviewSummary', () => {
       title: 'Harbour Suites',
       when: '24–25 Oct · 1 night',
       extra: 'Twin · 1 guest',
+      place: null,
       image: null,
     });
   });
@@ -217,7 +219,7 @@ describe('reviewSummary', () => {
         undefined,
         TODAY,
       ),
-    ).toEqual({ title: 'Jazz', when: 'Fri 30 Oct', extra: '3 tickets', image: null });
+    ).toEqual({ title: 'Jazz', when: 'Fri 30 Oct', extra: '3 tickets', place: null, image: null });
   });
   it('apartment guests', () => {
     expect(reviewSummary('apartment', null, aptRow, TODAY).extra).toBe('3 guests');

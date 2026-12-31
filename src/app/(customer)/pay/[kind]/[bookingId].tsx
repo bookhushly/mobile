@@ -54,6 +54,9 @@ export default function PayRoute() {
       onViewBooking={(kind, id) => {
         router.replace({ pathname: '/my-booking/[kind]/[id]', params: { kind, id } });
       }}
+      onHelp={() => {
+        router.push('/help/chat');
+      }}
       onDone={() => {
         router.dismissTo('/explore');
       }}
