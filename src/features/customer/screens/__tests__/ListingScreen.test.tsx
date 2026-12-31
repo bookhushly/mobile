@@ -586,7 +586,7 @@ describe('apartment prices and reviews', () => {
 });
 
 describe('event', () => {
-  it('shows date, venue, organizer, tickets with early bird and the price range', async () => {
+  it('shows date, venue, organizer, tickets and the price range, and never a price the checkout won’t charge', async () => {
     show(event());
     await render(<ListingScreen kind="event" {...props} />);
     expect(screen.getByTestId('event-soon')).toHaveTextContent('In 4 days, Ada');
@@ -595,14 +595,14 @@ describe('event', () => {
     expect(screen.getByText('Eko Hotel')).toBeTruthy();
     expect(screen.getByText('Lagos')).toBeTruthy();
     expect(screen.getByLabelText('Hosted by Eko Live')).toBeTruthy();
-    expect(screen.getByText('Early bird until Fri 16 Oct')).toBeTruthy();
+    expect(screen.queryByText(/Early bird/)).toBeNull();
     // D12 wording, the web's thresholds (50 by default; ≤ 15 is almost sold out).
     expect(within(screen.getByTestId('ticket-VIP')).getByText('Almost sold out')).toBeTruthy();
     expect(within(screen.getByTestId('ticket-Regular')).getByText('Few tickets left')).toBeTruthy();
     // K4: tiers at different prices lead with the lowest.
     const bar = within(screen.getByTestId('footer-summary'));
     expect(bar.getByText('Tickets from')).toBeTruthy();
-    expect(bar.getByLabelText('7,000 naira')).toBeTruthy();
+    expect(bar.getByLabelText('10,000 naira')).toBeTruthy();
     await fireEvent.press(screen.getByText('Get tickets on bookhushly.com'));
     await fireEvent.press(screen.getByText('Continue'));
     expect(openBrowserAsync).toHaveBeenCalledWith(`https://bookhushly.com/services/${ID}`);

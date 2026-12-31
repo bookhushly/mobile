@@ -7,7 +7,6 @@ import { color, radius, space } from '@/shared/theme';
 import { formatNaira, IconButton, Text, useDensity } from '@/shared/ui';
 
 const STUB = 90;
-const TALL = 164;
 
 type Props = {
   name: string;
@@ -44,7 +43,6 @@ export function TicketCard({
     <View
       testID={`ticket-${name}`}
       style={{
-        minHeight: count === null ? undefined : TALL,
         flexDirection: 'row',
         borderRadius: radius.r4,
         borderCurve: 'continuous',
@@ -94,6 +92,8 @@ export function TicketCard({
               width: STUB,
               alignItems: 'center',
               justifyContent: 'center',
+              // Three targets one above the other: the gap keeps + and − from being hit for the count.
+              gap: d.targetGap,
               paddingVertical: space.s3,
             }}
           >

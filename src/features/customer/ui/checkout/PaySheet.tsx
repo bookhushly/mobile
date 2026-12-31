@@ -1,9 +1,8 @@
-import { Circle, CircleAlert, CircleCheck, Clock, MessageCircle } from 'lucide-react-native';
+import { Circle, CircleAlert, CircleCheck, Clock } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import type { PayStep, PayWords } from '@/features/customer/domain/checkout/payWords';
-import { FactRow } from '@/features/customer/ui/FactRow';
-import { CHAT_WITH_NORA } from '@/features/customer/ui/noraWords';
+import { HelpRow } from '@/features/customer/ui/HelpRow';
 import { borderWidth, color, iconSize, space } from '@/shared/theme';
 import { Icon, Spinner, Text, useAnnounce } from '@/shared/ui';
 
@@ -96,15 +95,7 @@ export function PaySheet({ words, working = false, onHelp }: Props) {
         </View>
       </View>
       {words.steps.length === 0 ? null : <Steps steps={words.steps} working={working} />}
-      {words.help === null ? null : (
-        <FactRow
-          icon={MessageCircle}
-          title={CHAT_WITH_NORA}
-          sub={words.help}
-          onPress={onHelp}
-          testID="pay-help"
-        />
-      )}
+      {words.help === null ? null : <HelpRow sub={words.help} onChat={onHelp} testID="pay-help" />}
     </>
   );
 }

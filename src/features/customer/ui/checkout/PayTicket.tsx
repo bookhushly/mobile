@@ -6,7 +6,7 @@ import Svg, { Line, Path } from 'react-native-svg';
 import { ticketPath } from '@/features/customer/domain/checkout/payWords';
 import { fitWhole } from '@/features/customer/domain/eventPage';
 import { spokenNaira } from '@/features/customer/ui/PriceTag';
-import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
+import { usePosterPhoto, usePosterPixels } from '@/features/customer/ui/usePosterPhoto';
 import { useStacked } from '@/features/customer/ui/useStacked';
 import { borderWidth, color, radius, space } from '@/shared/theme';
 import { formatNaira, Text } from '@/shared/ui';
@@ -30,10 +30,10 @@ export type PayTicketFacts = {
 };
 
 function Photo({ uri, event }: { uri: string; event: boolean }) {
-  const { ratio, failed, ...photo } = usePosterPhoto(
-    uri,
-    PixelRatio.getPixelSizeForLayoutSize(PHOTO.width),
-  );
+  // An event's poster was already loaded on its own page; a stay's photo is only seen small.
+  const poster = usePosterPixels();
+  const small = PixelRatio.getPixelSizeForLayoutSize(PHOTO.width);
+  const { ratio, failed, ...photo } = usePosterPhoto(uri, event ? poster : small);
   if (failed) return null;
   const size = event
     ? fitWhole(ratio ?? PHOTO.width / PHOTO.height, PHOTO)

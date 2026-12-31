@@ -258,8 +258,7 @@ describe('detail rows', () => {
         price: 10000,
         total: 100,
         remaining: 40,
-        early_bird_price: 8000,
-        early_bird_end: '2026-10-20T00:00:00Z',
+        // The website doesn't charge the early-bird price yet, so the app never shows one.
         max_per_order: 4,
       },
     ]);

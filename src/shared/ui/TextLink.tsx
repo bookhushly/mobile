@@ -11,14 +11,18 @@ type Props = {
   size?: 'sm' | 'md' | 'lg';
   /** Inside a line of text: no side padding, so it spaces like a word; the target widens via hitSlop. */
   inline?: boolean;
-  /** `onInverse`: white, for a link over a photo or dark surface. */
-  tone?: 'link' | 'onInverse';
+  /**
+   * `onInverse`: white, for a link over a photo or dark surface. `quiet`: ink, for a way out we
+   * don't push (cancelling).
+   */
+  tone?: 'link' | 'onInverse' | 'quiet';
   accessibilityLabel?: string;
   /** Nothing to do right now (e.g. "Mark all as read" with none unread). */
   disabled?: boolean;
   testID?: string;
 };
 
+const TONE = { link: 'linkText', onInverse: 'onInverse', quiet: 'textPrimary' } as const;
 const VARIANT = { sm: 'labelSm', md: 'label', lg: 'linkLg' } as const;
 
 // Standalone link; the 48 pt target comes from the box, not from the text itself.
@@ -49,8 +53,8 @@ export function TextLink({
     >
       <Text
         variant={VARIANT[size]}
-        tone={disabled ? 'textMuted' : tone === 'onInverse' ? 'onInverse' : 'linkText'}
-        // Violet 700 and underlined: the underline marks a link without relying on hue.
+        tone={disabled ? 'textMuted' : TONE[tone]}
+        // Underlined: it marks a link without relying on hue.
         style={{ textDecorationLine: 'underline' }}
       >
         {label}
