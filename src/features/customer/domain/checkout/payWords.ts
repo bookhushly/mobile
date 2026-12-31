@@ -76,6 +76,15 @@ export function payWords(state: PayWordsState, f: Facts): PayWords {
         line: event ? 'Check your tickets, then pay.' : 'Check your dates, then pay.',
       };
     case 'startError': {
+      // An earlier payment may still land: never "you weren't charged", never a plain Try again.
+      if (f.clearing)
+        return {
+          icon: 'warning',
+          title: named('Your earlier payment is still going through', first),
+          line: 'We couldn’t check it just now. Paying again could charge you twice.',
+          steps: [],
+          help: 'If you’re worried about your money',
+        };
       const help = 'If it keeps happening';
       if (f.start !== undefined && !f.start.again)
         return { icon: 'warning', steps: [], help, ...split(f.start.words) };
@@ -137,7 +146,9 @@ export function payWords(state: PayWordsState, f: Facts): PayWords {
         ...NONE,
         icon: 'warning',
         title: named('We’re no longer holding these dates', first),
-        line: 'Start again to book them.',
+        line: f.clearing
+          ? 'Your payment may still go through. Check Bookings before you book them again.'
+          : 'Start again to book them.',
       };
     case 'cancelled':
       return {

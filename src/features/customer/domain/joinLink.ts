@@ -8,7 +8,7 @@ import type { IsoDate } from '@/shared/lib/lagosDay';
 // The link is private: it is kept in memory only (never the wallet, a log or analytics). Pure.
 
 /** `category_data->>is_online` comes back as text; a boolean is tolerated. */
-const isOnline = (v: unknown) => v === true || v === 'true';
+export const isOnline = (v: unknown) => v === true || v === 'true';
 
 // Web `lib/listings/stream-url.js` eventBookingIsSettled, value for value.
 const PAID_PAYMENT = new Set(['completed', 'paid', 'success', 'successful']);

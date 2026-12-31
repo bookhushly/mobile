@@ -109,6 +109,7 @@ export function TicketCard({
               accessibilityRole="button"
               accessibilityLabel={`${name}, ${String(count.value)} chosen`}
               accessibilityHint="Type a number"
+              accessibilityLiveRegion="polite"
               onPress={onAsk}
               testID={`count-${name}`}
               style={{

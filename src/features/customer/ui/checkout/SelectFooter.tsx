@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import type { CreateState } from '@/features/customer/hooks/useCreateBooking';
 import type { ChargeNote } from '@/features/customer/hooks/useSelectTotal';
 import { RateLimitWait } from '@/features/customer/ui/RateLimitWait';
+import { useStacked } from '@/features/customer/ui/useStacked';
 import { space } from '@/shared/theme';
 import { Button, Text, useAnnounce } from '@/shared/ui';
 
@@ -81,6 +82,7 @@ export function SelectFooter({
 }: Props) {
   const sending =
     create.phase === 'sending' || (create.phase === 'busy' && create.words === undefined);
+  const stacked = useStacked() && amount !== null;
   const unsure = create.phase === 'unsure';
   const fetching = gettingDetails && blocked === null;
   const charge =
@@ -125,8 +127,15 @@ export function SelectFooter({
           {problem}
         </Text>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
-        <View style={{ flex: 1, gap: space.s2 }}>
+      {/* Beside the button, large money would break mid-number (as in ListingFooter). */}
+      <View
+        style={
+          stacked
+            ? { gap: space.s5 }
+            : { flexDirection: 'row', alignItems: 'center', gap: space.s5 }
+        }
+      >
+        <View style={stacked ? { gap: space.s2 } : { flex: 1, gap: space.s2 }}>
           <View testID="select-estimate" accessible>
             {blocked !== null ? (
               <Text variant="bodySm" tone="dangerFg">
@@ -155,7 +164,7 @@ export function SelectFooter({
             </Text>
           ) : null}
         </View>
-        <View style={{ flexShrink: 0, maxWidth: '60%' }}>
+        <View style={stacked ? undefined : { flexShrink: 0, maxWidth: '60%' }}>
           <Button
             label="Continue"
             loading={sending || fetching}

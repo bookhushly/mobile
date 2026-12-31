@@ -12,7 +12,8 @@ import {
   ticketStub,
   type PayWordsState,
 } from '@/features/customer/domain/checkout/payWords';
-import { eventRefund } from '@/features/customer/domain/eventPage';
+import { isOnline } from '@/features/customer/domain/joinLink';
+import { eventRefund, isOnlinePlace } from '@/features/customer/domain/eventPage';
 import { useListing } from '@/features/customer/hooks/useListing';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useServerMinute } from '@/features/customer/hooks/useServerNow';
@@ -33,6 +34,11 @@ import { sentNotice } from '@/features/customer/hooks/sentNotice';
 import { usePayment, type ReviewCancel, type PayKind } from '@/features/customer/hooks/usePayment';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
 import { NoticeScreen } from '@/features/customer/screens/NoticeScreen';
+import { goingLine, goingTickets } from '@/features/customer/domain/checkout/goingWords';
+import { webListingUrl } from '@/features/customer/domain/discover';
+import { shareListing } from '@/features/customer/ui/ListingActions';
+import { openMaps } from '@/features/customer/ui/links';
+import { EventDone } from '@/features/customer/ui/checkout/EventDone';
 import { BookedDone } from '@/features/customer/ui/checkout/BookedDone';
 import type { CrossSellItem } from '@/features/customer/domain/trips/trips';
 import { TripCrossSell } from '@/features/customer/ui/trips/TripCrossSell';
@@ -128,13 +134,18 @@ function stubOf(
   row: BookingRow | null | undefined,
   extra: string | null,
   total: number | null,
+  prices: readonly number[],
 ): { what: string | null; sub: string | null } {
   const stub =
     row != null && 'ticket_details' in row ? ticketStub(row.ticket_details, total ?? 0) : null;
   if (stub === null) return { what: extra, sub: null };
   return {
     what: stub.title,
-    sub: stub.each === null ? stub.sub : `${formatNaira(stub.each)} each`,
+    // Only a price the event really has: after a promo code the total no longer divides into one.
+    sub:
+      stub.each === null || !prices.includes(stub.each)
+        ? stub.sub
+        : `${formatNaira(stub.each)} each`,
   };
 }
 
@@ -219,7 +230,12 @@ function Pay({
   const eventId = row != null && 'listing' in row ? (row.listing?.id ?? null) : null;
   const event = useListing('event', eventId).data;
   const minute = useServerMinute();
-  const refund = event == null ? null : eventRefund(event.refund_policy, event, minute);
+  // The policy they booked under, kept on the booking; the event's own may have changed since.
+  const booked = row != null && 'listing' in row ? row.refund_policy : undefined;
+  const refund =
+    event == null
+      ? null
+      : eventRefund(booked === undefined ? event.refund_policy : booked, event, minute);
   const step = p.state.step;
   // Free events land here registered (web /free writes 'completed'). `?free=1` is only a hint:
   // Done waits for the row to say paid, and anything else is reviewed like any booking. A row
@@ -299,17 +315,51 @@ function Pay({
     onStartAgain(startAgainTarget(kind, entry, row));
   };
 
-  if (done) {
+  if (done && isEvent) {
+    const l = row != null && 'listing' in row ? row.listing : null;
+    const place = l?.location?.trim() ?? '';
     return (
-      <BookedDone
-        isEvent={kind === 'event'}
+      <EventDone
+        firstName={firstNameOf(profile?.name)}
         title={summary.title}
-        when={summary.when}
+        line={goingLine(summary.title, l, minute)}
+        image={summary.image}
+        tickets={
+          row != null && 'ticket_details' in row
+            ? goingTickets(row.tickets, row.ticket_details)
+            : []
+        }
         note={ticketsPreparing ? TICKETS_PREPARING : null}
         email={guestEmail}
         onView={() => {
-          if (kind === 'event') onViewTickets(id);
-          else onViewBooking(kind, id);
+          onViewTickets(id);
+        }}
+        onDone={onDone}
+        onShare={
+          l === null
+            ? null
+            : () => {
+                shareListing(summary.title, webListingUrl('event', l.id));
+              }
+        }
+        onDirections={
+          place === '' || isOnlinePlace(place) || isOnline(l?.is_online)
+            ? null
+            : () => {
+                openMaps(place);
+              }
+        }
+      />
+    );
+  }
+  if (done) {
+    return (
+      <BookedDone
+        title={summary.title}
+        when={summary.when}
+        email={guestEmail}
+        onView={() => {
+          onViewBooking(kind, id);
         }}
         onDone={onDone}
         extra={
@@ -358,14 +408,19 @@ function Pay({
           when: summary.when,
           place: summary.place,
           image: summary.image,
-          ...stubOf(row, summary.extra, total),
+          ...stubOf(row, summary.extra, total, [
+            ...(event?.ticket_packages ?? []).map((t) => t.price),
+            ...(typeof event?.price === 'number' ? [event.price] : []),
+          ]),
           total,
         };
   const failure = p.state.step === 'startError' ? p.state : null;
+  // Unless the server has just said it is paid.
+  const clearing = p.providerPending && failure?.action !== 'paid';
   const words = payWords(shown, {
     event: isEvent,
     firstName: firstNameOf(profile?.name),
-    clearing: p.providerPending,
+    clearing,
     ...(failure === null
       ? {}
       : { start: { words: failure.words, again: failure.action === 'tryAgain' } }),
@@ -382,6 +437,7 @@ function Pay({
           shown === 'checking' ? null : (
             <PayStateFooter
               state={shown}
+              clearing={clearing}
               onTryAgain={p.retry}
               onCheckAgain={p.checkAgain}
               onBookings={onBookings}
@@ -428,7 +484,12 @@ function Pay({
       </Text>
     );
   if (failure !== null) {
-    const again = startErrorButton(failure.action, startAgain, p.checkAgain) ?? {
+    const again = startErrorButton(
+      // Both ask again first; while money may be on its way, only one of them says so.
+      clearing && failure.action === 'tryAgain' ? 'checkAgain' : failure.action,
+      startAgain,
+      p.checkAgain,
+    ) ?? {
       label: 'Go to Bookings',
       onPress: onBookings,
     };

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, ScrollView } from 'react-native';
 
 import type { FlowState } from '@/features/customer/domain/checkout/paymentFlow';
 import { useBooking } from '@/features/customer/hooks/useBooking';
@@ -39,10 +39,14 @@ jest.mock('@/shared/config/features', () => ({
   },
 }));
 const mockOpenWeb = jest.fn();
+const mockOpenMaps = jest.fn();
 jest.mock('@/features/customer/ui/links', () => ({
   WEB_DASHBOARD: 'https://bookhushly.com/dashboard/customer',
   openWeb: (url: string) => {
     mockOpenWeb(url);
+  },
+  openMaps: (query: string) => {
+    mockOpenMaps(query);
   },
 }));
 type Removal = { preventDefault: jest.Mock };
@@ -213,7 +217,7 @@ async function renderPay(
   opts: { free?: boolean; fromSelect?: boolean } = {},
 ) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await render(
+  const tree = () => (
     <QueryClientProvider client={qc}>
       <PayScreen
         booking={{ kind, id: ID }}
@@ -223,8 +227,10 @@ async function renderPay(
         email="signed.in@example.com"
         {...handlers}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = await render(tree());
+  return () => view.rerender(tree());
 }
 
 function removeScreen(): Removal {
@@ -384,17 +390,41 @@ it('a payment open elsewhere offers Check again', async () => {
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
 });
 
-it('done shows View tickets for an event', async () => {
+it('an event Done is about going: the tickets, the day, and Show my tickets', async () => {
   setRow(EVENT_ROW);
   setPayment({ step: 'done', reference: 'r1' });
   await renderPay('event');
-  expect(screen.getByText('You’re booked')).toBeTruthy();
-  expect(screen.getByText('Confirmation sent to s•••n@example.com')).toBeTruthy();
+  expect(screen.getByText('You’re going, Ada!')).toBeTruthy();
+  expect(screen.getByText('Lagos Jazz Night is in 9 days')).toBeTruthy();
+  expect(
+    screen.getByLabelText('Your tickets: VIP, Ticket 1 of 2; VIP, Ticket 2 of 2'),
+  ).toBeTruthy();
   expect(mockCue).toHaveBeenCalledWith('success');
-  await fireEvent.press(screen.getByRole('button', { name: 'View tickets' }));
+  // No place on this event: nothing to get directions to.
+  expect(screen.queryByRole('button', { name: 'Directions' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show my tickets' }));
   expect(handlers.onViewTickets).toHaveBeenCalledWith(ID);
-  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
   expect(handlers.onDone).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['Terra Kulture, Victoria Island', null, true],
+  ['Online', null, false],
+  ['Zoom', 'true', false],
+])('Directions for an event at %s', async (location, isOnline, shown) => {
+  setRow(
+    eventBookingRow.parse({
+      ...EVENT_ROW,
+      payment_status: 'completed',
+      listing: { ...EVENT_ROW.listing, location, is_online: isOnline },
+    }),
+  );
+  await renderPay('event');
+  expect(screen.queryByRole('button', { name: 'Directions' }) !== null).toBe(shown);
+  if (!shown) return;
+  await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
+  expect(mockOpenMaps).toHaveBeenCalledWith(location);
 });
 
 it('a row that reads paid while Checking is Done, with its buttons and Back free (G4)', async () => {
@@ -427,7 +457,7 @@ it('an event Done with no tickets yet says they are being prepared and reads the
   try {
     setRow(FREE_ROW_NO_TICKETS);
     await renderPay('event', { free: true });
-    expect(screen.getByText('You’re booked')).toBeTruthy();
+    expect(screen.getByText(/You’re going/)).toBeTruthy();
     expect(screen.getByTestId('booked-note')).toHaveTextContent(
       'Your tickets are being prepared — they’ll appear in Bookings shortly',
     );
@@ -458,7 +488,7 @@ it('an event Done with its tickets has no preparing line', async () => {
     }),
   );
   await renderPay('event');
-  expect(screen.getByText('You’re booked')).toBeTruthy();
+  expect(screen.getByText(/You’re going/)).toBeTruthy();
   expect(screen.queryByTestId('booked-note')).toBeNull();
 });
 
@@ -666,7 +696,7 @@ const FREE_ROW = eventBookingRow.parse({
 it('free=1 shows Done once the row says paid, and never cancels on leaving', async () => {
   setRow(FREE_ROW);
   await renderPay('event', { free: true });
-  expect(screen.getByText('You’re booked')).toBeTruthy();
+  expect(screen.getByText(/You’re going/)).toBeTruthy();
   expect(mockCue).toHaveBeenCalledWith('success');
   expect(mockDrop).toHaveBeenCalledWith('u1', 'event', ID);
   removeScreen();
@@ -676,7 +706,7 @@ it('free=1 shows Done once the row says paid, and never cancels on leaving', asy
 it('free=1 waits for the row before saying anything', async () => {
   setRow(undefined);
   await renderPay('event', { free: true });
-  expect(screen.queryByText('You’re booked')).toBeNull();
+  expect(screen.queryByText(/You’re going/)).toBeNull();
   expect(screen.queryByTestId('pay-button')).toBeNull();
   expect(mockCue).not.toHaveBeenCalled();
   expect(mockDrop).not.toHaveBeenCalled();
@@ -687,7 +717,7 @@ it.each(['pending', 'failed'] as const)(
   async (status) => {
     setRow(eventBookingRow.parse({ ...EVENT_ROW, payment_status: status }));
     await renderPay('event', { free: true });
-    expect(screen.queryByText('You’re booked')).toBeNull();
+    expect(screen.queryByText(/You’re going/)).toBeNull();
     expect(screen.getByTestId('pay-button')).toBeTruthy();
     expect(mockDrop).not.toHaveBeenCalled();
     expect(mockCue).not.toHaveBeenCalled();
@@ -697,7 +727,7 @@ it.each(['pending', 'failed'] as const)(
 it('free=1 on a null payment status is reviewed, never booked', async () => {
   setRow(eventBookingRow.parse({ ...EVENT_ROW, payment_status: null }));
   await renderPay('event', { free: true });
-  expect(screen.queryByText('You’re booked')).toBeNull();
+  expect(screen.queryByText(/You’re going/)).toBeNull();
   expect(mockDrop).not.toHaveBeenCalled();
 });
 
@@ -705,7 +735,7 @@ it('free=1 on a booking not on this account reads Booking not found', async () =
   setRow(null);
   await renderPay('event', { free: true });
   expect(screen.getByText('Booking not found')).toBeTruthy();
-  expect(screen.queryByText('You’re booked')).toBeNull();
+  expect(screen.queryByText(/You’re going/)).toBeNull();
   expect(mockDrop).not.toHaveBeenCalled();
 });
 
@@ -741,15 +771,85 @@ it('nothing offers to cancel when leaving would not; Back is the way out', async
   expect(pay.leave).not.toHaveBeenCalled();
 });
 
+const JAZZ = {
+  refund_policy: 'flexible',
+  event_date: '2026-10-30T00:00:00',
+  event_end_date: null,
+  event_time: '18:00:00',
+  ticket_packages: [{ name: 'VIP', price: 10000 }],
+};
+
+it('after a promo code, no price is called “each”: the event never had it', async () => {
+  setRow(eventBookingRow.parse({ ...EVENT_ROW, total_amount: 18000 }));
+  mockListing.data = JAZZ;
+  await renderPay('event');
+  expect(screen.getByText('2 VIP tickets')).toBeTruthy();
+  expect(screen.queryByText(/each/)).toBeNull();
+});
+
+it('what comes back follows the policy they booked under, not the event’s new one', async () => {
+  setRow(eventBookingRow.parse({ ...EVENT_ROW, refund_policy: 'non_refundable' }));
+  mockListing.data = JAZZ;
+  await renderPay('event');
+  expect(screen.getByText('No refunds')).toBeTruthy();
+  expect(screen.queryByText(/Full refund/)).toBeNull();
+});
+
+it('a failed check while money may be on its way warns, and offers only to check again', async () => {
+  setPayment(
+    { step: 'startError', words: 'Couldn’t start payment. Try again', action: 'tryAgain' },
+    { providerPending: true },
+  );
+  await renderPay('hotel');
+  expect(screen.getByText('Your earlier payment is still going through, Ada')).toBeTruthy();
+  expect(screen.queryByText(/weren’t charged/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+  expect(pay.checkAgain).toHaveBeenCalledTimes(1);
+});
+
+it('a hold that ended while money may be on its way leads to Bookings, not to paying again', async () => {
+  setPayment({ step: 'holdEnded' }, { providerPending: true });
+  await renderPay('hotel');
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Go to Bookings' }));
+  expect(handlers.onBookings).toHaveBeenCalledTimes(1);
+});
+
+it('VoiceOver hears that the payment worked, and the button never scrolls away', async () => {
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation();
+  setRow(EVENT_ROW);
+  setPayment({ step: 'done', reference: 'r1' });
+  await renderPay('event');
+  expect(say).toHaveBeenCalledWith('You’re going, Ada! Lagos Jazz Night is in 9 days');
+  expect(
+    within(screen.getByTestId('booked-footer')).getByRole('button', { name: 'Show my tickets' }),
+  ).toBeTruthy();
+  say.mockRestore();
+});
+
+it('on a short screen, a new state scrolls its words into view', async () => {
+  const size = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1 });
+  const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation();
+  const tree = await renderPay('hotel');
+  await fireEvent(screen.getByTestId('pay-review'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 480, width: 320, height: 300 } },
+  });
+  expect(scrollTo).not.toHaveBeenCalled();
+  setPayment({ step: 'failed', reference: 'r1' });
+  await tree();
+  expect(screen.getByTestId('pay-failed')).toBeTruthy();
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 232 }));
+  scrollTo.mockRestore();
+  size.mockRestore();
+});
+
 it('an event reads as its ticket: which tickets, what each cost, and what comes back', async () => {
   setRow(EVENT_ROW);
   setCharge({ data: null });
-  mockListing.data = {
-    refund_policy: 'flexible',
-    event_date: '2026-10-30T00:00:00',
-    event_end_date: null,
-    event_time: '18:00:00',
-  };
+  mockListing.data = JAZZ;
   await renderPay('event');
   expect(screen.getByText('Nearly yours, Ada')).toBeTruthy();
   expect(screen.getByText('2 VIP tickets')).toBeTruthy();

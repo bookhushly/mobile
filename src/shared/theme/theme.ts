@@ -85,7 +85,18 @@ export const color = {
   },
   coverPill: palette.coverPill,
   /** The blurred event photo behind an event's pages: its base, its tint and its accent text. */
-  event: { base: palette.eventNight, tint: palette.eventTint, accent: palette.eventGold },
+  event: {
+    base: palette.eventNight,
+    tint: palette.eventTint,
+    accent: palette.eventGold,
+    confetti: [
+      palette.eventGold,
+      palette.confettiPink,
+      palette.confettiViolet,
+      palette.white,
+      palette.confettiGreen,
+    ],
+  },
   status: {
     neutral: { bg: palette.wash, fg: palette.neutral, solid: palette.neutral },
     success: { bg: palette.successWash, fg: palette.successInk, solid: palette.success },

@@ -10,6 +10,8 @@ export type PayStateKind = Exclude<PayWordsState, 'review' | 'startError'>;
 
 type Props = {
   state: Exclude<PayStateKind, 'checking'>;
+  /** An earlier payment may still land: a hold that ended leads to Bookings, not to paying again. */
+  clearing?: boolean;
   /** Failed: back to Review, where Pay needs a fresh tap (A1d). */
   onTryAgain: () => void;
   onCheckAgain: () => void;
@@ -20,6 +22,7 @@ type Props = {
 /** One main button for each state (the states rule), and Bookings where the answer may turn up. */
 export function PayStateFooter({
   state,
+  clearing = false,
   onTryAgain,
   onCheckAgain,
   onBookings,
@@ -40,7 +43,9 @@ export function PayStateFooter({
     unconfirmed: { label: 'Check again', onPress: onCheckAgain },
     stillChecking: { label: 'Check again', onPress: onCheckAgain },
     pendingElsewhere: { label: 'Check again', onPress: onCheckAgain },
-    holdEnded: { label: 'Start again', onPress: onStartAgain },
+    holdEnded: clearing
+      ? { label: 'Go to Bookings', onPress: onBookings }
+      : { label: 'Start again', onPress: onStartAgain },
     cancelled: { label: 'Go to Bookings', onPress: onBookings },
   }[state];
   const waiting = state === 'unconfirmed' || state === 'stillChecking' || state === 'failed';

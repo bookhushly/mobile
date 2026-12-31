@@ -9,7 +9,7 @@ import { HowManySheet } from '@/features/customer/ui/checkout/HowManySheet';
 import { MAX_TICKETS_LINE } from '@/features/customer/ui/checkout/selectWords';
 import { TicketCard } from '@/features/customer/ui/checkout/TicketCard';
 import { space } from '@/shared/theme';
-import { Icon, ListRow, Text } from '@/shared/ui';
+import { announce, Icon, ListRow, Text } from '@/shared/ui';
 
 /** Past this, tapping + is a chore: the page offers to type the number. */
 const MANY = 10;
@@ -117,9 +117,13 @@ export function EventTickets({
             description={l.description}
             stock={soldOut ? 'Sold out' : low && !closed ? `${String(l.remaining)} left` : null}
             vip={isVip(l.name) && !soldOut && !closed}
-            count={soldOut || closed ? null : { value, max: capOf(l, value, total) }}
+            // Sold out while they were choosing: they can still take it off.
+            count={
+              closed || (soldOut && value === 0) ? null : { value, max: capOf(l, value, total) }
+            }
             onChange={(n) => {
               onQty(l.name, n);
+              announce(`${l.name}, ${String(n)} chosen`);
             }}
             onAsk={() => {
               ask(l);

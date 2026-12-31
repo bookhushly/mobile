@@ -71,6 +71,7 @@ export function QuestionFields({
                   <ListRow
                     key={o}
                     title={o}
+                    numberOfLines={4}
                     checked={answers[q.id] === o}
                     onPress={() => {
                       onAnswer(q.id, o);

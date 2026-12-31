@@ -7,7 +7,7 @@ import { ChoiceChips } from '@/features/customer/ui/car/ChoiceChips';
 import { ticketsWord } from '@/features/customer/ui/checkout/selectWords';
 import { borderWidth, color, space, typeVariants } from '@/shared/theme';
 import { fontFamily } from '@/shared/theme/fonts';
-import { Button, formatNaira, IconButton, Sheet, Text } from '@/shared/ui';
+import { announce, Button, formatNaira, IconButton, Sheet, Text } from '@/shared/ui';
 
 const BIG = typeVariants.displayLg;
 
@@ -95,7 +95,9 @@ export function HowManySheet({
           placeholder="0"
           placeholderTextColor={color.textMuted}
           onChangeText={(t) => {
-            setN(typedCount(t, max));
+            const typed = typedCount(t, max);
+            setN(typed);
+            if (Number(t.replace(/\D/g, '')) > max) announce(`You can get up to ${String(max)}`);
           }}
           maxFontSizeMultiplier={BIG.maxScale}
           testID="how-many-input"

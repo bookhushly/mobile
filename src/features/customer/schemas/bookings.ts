@@ -6,7 +6,7 @@ import { isIsoDate } from '@/shared/lib/lagosDay';
 // the booking's own `total_amount` and `refund_amount`, shown on its details screen; neither is ever
 // saved to the wallet.
 export const EVENT_BOOKING_COLUMNS =
-  'id, status, payment_status, total_amount, refund_amount, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket, is_online:category_data->>is_online ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
+  'id, status, payment_status, total_amount, refund_amount, refund_policy, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket, is_online:category_data->>is_online ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
 export const HOTEL_BOOKING_COLUMNS =
   'id, check_in_date, check_out_date, adults, children, payment_status, total_amount, refund_amount, booking_status, checked_in, checked_in_at, checked_out_at, check_in_code, created_at, hotel:hotel_id ( id, name, city, state, address, image_urls, check_in_time, check_out_time ), room_type:room_type_id ( id, name, image_urls )';
 export const APARTMENT_BOOKING_COLUMNS =
@@ -77,6 +77,8 @@ export const eventBookingRow = z.object({
   payment_status: z.enum(['pending', 'completed', 'failed', 'refunded']).nullable(),
   total_amount: money,
   refund_amount: money.optional(),
+  /** The event's policy when they booked; the server refunds by it. `/mine` doesn't send it. */
+  refund_policy: z.string().nullable().optional().catch(undefined),
   booking_date: isoDate,
   booking_time: clock,
   guests: z.number().int().nullable(),
