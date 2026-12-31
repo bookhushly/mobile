@@ -5,8 +5,9 @@ import * as money from '@/features/customer/api/balanceApi';
 import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
 import { makeQueryClient, wrapper } from '@/features/customer/hooks/__tests__/customerTestUtils';
 import { balanceStore } from '@/features/customer/offline/balanceStore';
-import type { Activity, Balance, CanWithdraw } from '@/features/customer/schemas/balance';
+import type { Activity, Balance, CanAdd, CanWithdraw } from '@/features/customer/schemas/balance';
 import { WalletScreen } from '@/features/customer/screens/WalletScreen';
+import { card, type WalletCard } from '@/features/customer/domain/balance/walletState';
 import type { ApiError } from '@/shared/lib/errors';
 import { err, ok } from '@/shared/lib/result';
 
@@ -61,6 +62,17 @@ const CAN: CanWithdraw = {
   identity_verified: true,
   bank_usable_from: null,
 };
+const ADD: CanAdd = {
+  enabled: false,
+  min: 1000,
+  max: 200000,
+  left_today: 5,
+  room: 500000,
+  methods: ['card'],
+  identity_verified: true,
+  vendor: false,
+  card_blocked: false,
+};
 const DOWN: ApiError = { kind: 'network' };
 
 function answers(
@@ -69,6 +81,7 @@ function answers(
     entries?: Activity[] | ApiError;
     can?: CanWithdraw | ApiError;
     next?: string | null;
+    add?: CanAdd | ApiError;
   } = {},
 ) {
   const say = <T extends object>(v: T | ApiError) =>
@@ -79,10 +92,12 @@ function answers(
     Array.isArray(list) ? ok({ data: list, next: o.next ?? null }) : err(list),
   );
   api.withdrawOptions.mockResolvedValue(say<CanWithdraw>(o.can ?? CAN));
+  api.addOptions.mockResolvedValue(say<CanAdd>(o.add ?? ADD));
 }
 
-async function open() {
+async function open(about?: WalletCard) {
   const h = {
+    onAdd: jest.fn(),
     onBack: jest.fn(),
     onWithdraw: jest.fn(),
     onBank: jest.fn(),
@@ -92,7 +107,9 @@ async function open() {
     onAccount: jest.fn(),
   };
   const qc = makeQueryClient();
-  await render(<WalletScreen userId="u1" {...h} />, { wrapper: wrapper(qc) });
+  await render(<WalletScreen userId="u1" {...(about ? { about } : {})} {...h} />, {
+    wrapper: wrapper(qc),
+  });
   return { ...h, qc };
 }
 
@@ -256,4 +273,23 @@ it('an approved vendor is sent to their earnings', async () => {
   const h = await open();
   await fireEvent.press(await screen.findByRole('button', { name: 'Go to Account' }));
   expect(h.onAccount).toHaveBeenCalledTimes(1);
+});
+
+it('offers adding money only once it is open', async () => {
+  answers({ add: { ...ADD, enabled: true } });
+  const h = await open();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add money' }));
+  expect(h.onAdd).toHaveBeenCalledTimes(1);
+});
+
+it('says what is happening to money being added in place of its own news, unless it can’t be read', async () => {
+  const about = card('We’re confirming your ₦20,000, Ada', 'This is usually quick.');
+  await open(about);
+  expect(await screen.findByText('We’re confirming your ₦20,000, Ada')).toBeTruthy();
+  expect(screen.queryByText('Your refund is here, Ada')).toBeNull();
+  await screen.unmount();
+  answers({ wallet: DOWN, entries: DOWN });
+  await open(about);
+  expect(await screen.findByText('We can’t reach your wallet, Ada')).toBeTruthy();
+  expect(screen.queryByText('We’re confirming your ₦20,000, Ada')).toBeNull();
 });

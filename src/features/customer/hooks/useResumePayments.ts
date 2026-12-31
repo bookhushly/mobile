@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { paymentState, verifyPayment } from '@/features/customer/api/checkoutApi';
 import { settleVerdict } from '@/features/customer/domain/checkout/paymentStatus';
+import { resumeTopups } from '@/features/customer/hooks/topupEnd';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { isPayScreenOpen } from '@/features/customer/hooks/openPayScreens';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
@@ -20,6 +21,8 @@ import { api } from '@/shared/api/instance';
  * (Paystack `failed`/`reversed`). Paid drops the entry, failed clears its payment, each only while
  * the entry still holds that reference (A4); anything else is left for the next pass. It never
  * initialises.
+ *
+ * Then the top-ups started on this phone, the same way (`topupEnd.ts`).
  */
 export function useResumePayments(userId: string): void {
   const qc = useQueryClient();
@@ -70,6 +73,7 @@ export function useResumePayments(userId: string): void {
         do {
           again = false;
           await pass().catch(() => undefined);
+          await resumeTopups(qc, userId, live).catch(() => undefined);
         } while (rerun() && live());
       } finally {
         running = false;

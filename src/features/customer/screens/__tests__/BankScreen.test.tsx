@@ -148,7 +148,7 @@ it('asks for no account while withdrawals are off, or before we know who they ar
 it('sends them to confirm who they are first', async () => {
   answers(null, { identity_verified: false });
   await open();
-  expect(await screen.findByText('First, confirm it’s you')).toBeTruthy();
+  expect(await screen.findByText('First, your NIN')).toBeTruthy();
 });
 
 it('tries the bank list again when it can’t be read', async () => {

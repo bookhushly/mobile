@@ -20,9 +20,13 @@ export const customerKeys = {
   activity: (u: string) => ['customer', u, 'money', 'activity'] as const,
   activityEntry: (u: string, id: string) => ['customer', u, 'money', 'activity', id] as const,
   withdrawOptions: (u: string) => ['customer', u, 'money', 'withdraw'] as const,
+  addOptions: (u: string) => ['customer', u, 'money', 'add'] as const,
   bankAccount: (u: string) => ['customer', u, 'money', 'bank'] as const,
   /** The banks to choose from: the same for everyone, and no part of their money. */
   banks: (u: string) => ['customer', u, 'banks'] as const,
+  /** One top-up while it is watched, and the wallet as it was read once that was in. */
+  topup: (u: string, id: string) => ['customer', u, 'topup', id] as const,
+  afterTopup: (u: string, id: string) => ['customer', u, 'topup', id, 'after'] as const,
   profile: (u: string) => ['customer', u, 'profile'] as const,
   /** The offline wallet as read from disk; only loaded when a network load has failed. */
   wallet: (u: string) => ['customer', u, 'wallet'] as const,

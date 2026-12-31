@@ -10,7 +10,7 @@ import { useWithdrawOptions } from '@/features/customer/hooks/useWithdrawOptions
 import { HelpRow } from '@/features/customer/ui/HelpRow';
 import { BackButton } from '@/features/customer/ui/wallet/BackButton';
 import { BankForm } from '@/features/customer/ui/wallet/BankForm';
-import { IdentityCard } from '@/features/customer/ui/wallet/IdentityCard';
+import { IdentityForm } from '@/features/customer/ui/wallet/IdentityForm';
 import { StateCard } from '@/features/customer/ui/wallet/StateCard';
 import { WalletLost } from '@/features/customer/ui/wallet/WalletLost';
 import { space } from '@/shared/theme';
@@ -54,7 +54,16 @@ export function BankScreen({ userId, onBack, onHelp, onSignIn }: Props) {
   const saved = account.data;
   const step = bankStep({ account: saved, can: options.data, now });
   if (step.show === 'identity')
-    return page(<IdentityCard checking={options.isFetching} onDone={refresh} />);
+    return (
+      <IdentityForm
+        why="We check it once, so your money only ever goes to you."
+        checking={options.isFetching}
+        onVerified={refresh}
+        onBack={onBack}
+        onHelp={onHelp}
+        onSignIn={onSignIn}
+      />
+    );
   if (step.show === 'stopped')
     return page(<StateCard heading={step.state.heading} line={step.state.line} />);
   if (saved === null || changing) {
