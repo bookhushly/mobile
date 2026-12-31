@@ -11,6 +11,7 @@ type Props = {
   target: ActionTarget;
   today: IsoDate;
   onTransferred: () => void;
+  onSeeWallet: () => void;
   reviewRequest?: 'waiting' | 'ready' | undefined;
   /** "Write a review" on the page's card. */
   reviewTaps: number;

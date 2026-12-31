@@ -5,7 +5,7 @@ import { errorFromResponse, isRetryable, type ApiError } from '@/shared/lib/erro
 import { log } from '@/shared/lib/log';
 import { err, ok, type Result } from '@/shared/lib/result';
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A path without its query (a search can carry what someone typed). */
 const bare = (path: string) => path.split('?')[0] ?? path;

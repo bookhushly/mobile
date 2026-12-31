@@ -11,6 +11,7 @@ import type { NotificationRow as Row } from '@/features/customer/schemas/notific
 import { NotificationRow } from '@/features/customer/ui/NotificationRow';
 import { relativeTime } from '@/features/customer/ui/relativeTime';
 import { clock } from '@/shared/api/instance';
+import type { WalletPage } from '@/shared/push/pushTarget';
 import { space } from '@/shared/theme';
 import {
   Banner,
@@ -44,6 +45,8 @@ type Props = {
   onOpenSupport: (conversationId: string | null) => void;
   /** A listing page (the waitlist and follow notifications link `/services/{id}`). */
   onOpenListing: (kind: ListingKind, id: string) => void;
+  /** Money in or out of the wallet: the wallet, or the bank account it goes to. */
+  onOpenWallet: (page: WalletPage) => void;
 };
 
 // Spec C13; Mobbin §5.
@@ -55,6 +58,7 @@ export function NotificationsScreen({
   onOpenShare,
   onOpenSupport,
   onOpenListing,
+  onOpenWallet,
 }: Props) {
   const notes = useNotifications(userId);
   const my = useMyBookings(userId);
@@ -105,6 +109,7 @@ export function NotificationsScreen({
     else if (target.kind === 'ticketShare') onOpenShare(target.shareId);
     else if (target.kind === 'support') onOpenSupport(target.conversationId);
     else if (target.kind === 'listing') onOpenListing(target.listingKind, target.id);
+    else if (target.kind === 'wallet') onOpenWallet(target.page);
     else onOpenTab(target.tab);
   };
   const markAll = () => {

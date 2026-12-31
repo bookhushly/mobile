@@ -80,6 +80,7 @@ async function open() {
     onOpenShare: jest.fn(),
     onOpenSupport: jest.fn(),
     onOpenListing: jest.fn(),
+    onOpenWallet: jest.fn(),
   };
   await render(
     <QueryClientProvider client={qc}>
@@ -204,6 +205,24 @@ it('a waitlist or follow notification (/services/{id}) opens the event page', as
   const h = await open();
   await fireEvent.press(await screen.findByRole('button', { name: /^Unread, Tickets are back/ }));
   expect(h.onOpenListing).toHaveBeenCalledWith('event', id);
+  expect(h.onOpenTab).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['/dashboard/customer/wallet', 'home'],
+  ['/dashboard/customer/wallet/bank', 'bank'],
+])('a wallet notification (%s) opens the wallet', async (link, page) => {
+  show([
+    note('w', {
+      type: 'system',
+      title: 'Your money is on its way',
+      link,
+      created_at: '2026-10-13T10:00:00Z',
+    }),
+  ]);
+  const h = await open();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Unread, Your money/ }));
+  expect(h.onOpenWallet).toHaveBeenCalledWith(page);
   expect(h.onOpenTab).not.toHaveBeenCalled();
 });
 

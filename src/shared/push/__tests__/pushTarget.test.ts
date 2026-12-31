@@ -34,6 +34,22 @@ describe('pushTarget (web lib/push/dispatch.js data)', () => {
     },
   );
 
+  it('a wallet link opens the wallet, before the booking it may name, and only for a customer', () => {
+    const link = '/dashboard/customer/wallet';
+    expect(pushTarget({ link }, 'customer')).toEqual({ kind: 'wallet', page: 'home' });
+    expect(
+      pushTarget({ link: `${link}/bank`, booking_type: 'hotel', booking_id: UUID }, 'customer'),
+    ).toEqual({ kind: 'wallet', page: 'bank' });
+    expect(pushTarget({ link: `https://bookhushly.com${link}/x9` }, 'customer')).toEqual({
+      kind: 'wallet',
+      page: 'home',
+    });
+    expect(pushTarget({ link: '/dashboard/customer/wallets' }, 'customer')).toEqual({
+      kind: 'inbox',
+    });
+    expect(pushTarget({ link }, 'vendor')).toBeNull();
+  });
+
   it('eventIdOf reads a path or an absolute URL, never another page', () => {
     expect(eventIdOf(null, `https://bookhushly.com/services/${UUID}?x=1`)).toBe(UUID);
     expect(eventIdOf(undefined, `/services/${UUID}/`)).toBe(UUID);

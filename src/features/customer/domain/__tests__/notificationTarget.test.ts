@@ -259,3 +259,22 @@ describe('review requests and Explore', () => {
     });
   });
 });
+
+describe('the wallet', () => {
+  it.each(['/dashboard/customer/wallet', 'https://bookhushly.com/dashboard/customer/wallet?x=1'])(
+    'opens from %s, whatever booking it names',
+    (link) => {
+      expect(notificationTarget(n({ link }), bookings)).toEqual({ kind: 'wallet', page: 'home' });
+      expect(notificationTarget(n({ link, data: { booking_id: 'zz' } }), null)).toEqual({
+        kind: 'wallet',
+        page: 'home',
+      });
+    },
+  );
+  it('opens its bank account page, and the wallet for a page the app does not have', () => {
+    const to = (page: string) =>
+      notificationTarget(n({ link: `/dashboard/customer/wallet/${page}` }), bookings);
+    expect(to('bank')).toEqual({ kind: 'wallet', page: 'bank' });
+    expect(to('something-new')).toEqual({ kind: 'wallet', page: 'home' });
+  });
+});

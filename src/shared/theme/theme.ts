@@ -97,6 +97,14 @@ export const color = {
       palette.confettiGreen,
     ],
   },
+  /** The wallet's photo header, and the small bank card in its list. */
+  wallet: {
+    base: palette.ink,
+    tint: palette.walletTint,
+    bar: palette.walletBar,
+    chip: palette.cardChip,
+    amountIn: palette.success,
+  },
   status: {
     neutral: { bg: palette.wash, fg: palette.neutral, solid: palette.neutral },
     success: { bg: palette.successWash, fg: palette.successInk, solid: palette.success },

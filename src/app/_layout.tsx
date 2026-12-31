@@ -20,6 +20,8 @@ import '@/features/customer/offline/recentSearches';
 import '@/features/customer/offline/actionMarks';
 // And the checkout entries (4c P5, B1): guest emails and payment links, cleared on every sign-out.
 import '@/features/customer/offline/checkoutStore';
+// And the last balance, kept for when there is no connection.
+import '@/features/customer/offline/balanceStore';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import { authScreensAllowed, resolveRoute, shouldDropPending } from '@/features/mode/domain/route';
 import { useBrowseChoice } from '@/features/mode/hooks/useBrowseChoice';
@@ -88,6 +90,9 @@ function openPush(t: NonNullable<PushTarget>): void {
       return;
     case 'event':
       router.push({ pathname: '/listing/[kind]/[id]', params: { kind: 'event', id: t.id } });
+      return;
+    case 'wallet':
+      router.push(t.page === 'bank' ? '/wallet/bank' : '/wallet');
       return;
     case 'vendorRequest':
       router.push({ pathname: '/vendor/request/[id]', params: { id: t.id } });
