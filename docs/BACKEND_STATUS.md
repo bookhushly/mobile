@@ -426,6 +426,11 @@ Everything else in this section is history: fixed items are marked below. Items 
 
 - (Settled by the owner, 2026-12-26: the rule, not a gap.) No event booking can be cancelled on the day of the event, whatever its policy. `app/api/bookings/event/[id]/cancel/route.js` answers 409 `event_passed` from 00:00 Lagos time on that day (web #326, live since 2026-12-30). The app says "Can’t be cancelled on the day", and `refundPolicyText` ends with it for flexible, moderate and strict events.
 
+**New ask (2026-12-31, the early-bird price; owner approved charging it)**
+
+- The website shows `early_bird_price` until `early_bird_end` (`lib/checkout/event-pricing.js`), but `priceTicketSelection` (`lib/events/ticket-selection.js`, behind `/create` and `/free`) charges `price`. Until it charges the early-bird price, the app's `ticketPackage` schema leaves both fields out. Once live: bring them back and use `effectivePackagePrice` on Choose tickets too. **Still showing:** an Explore or Search card uses `listings.price`, which the event editor saves as the lowest early-bird price.
+- To check: the website also takes `discount_percentage` off an event's total on the page, and the create route doesn't read it.
+
 **Payout identity (2026-12-22, web #297, #298, #300; no app change needed)**
 
 42. ~~Vendors approved before 2026-12-17 have `vendors.nin_verified = false` and can't redo KYC, so auto payouts skip them.~~ **Done:** Admin → Payouts has **Re-check NIN** (web #297), which re-verifies the NIN with QoreID and stores only the registry's name. Hardened in #298 and #300: it refuses when the registry name differs from the locked name on file, and a name change needs the admin to confirm the exact name shown. `vendors.nin` is now locked against client updates (`20261222140000`, applied 2026-12-22). Auto payouts need: approved, not suspended, `nin_verified`, a default `user_bank_accounts` row whose Paystack-resolved name matches the NIN name, balance ≥ ₦5,000, and no 72 h bank-change cool-down. As of 2026-12-22 no production vendor meets them (all ₦0, no default bank account, none `nin_verified`). The app shows the payout account and never starts a withdrawal (§2c A1).
