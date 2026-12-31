@@ -15,12 +15,12 @@ import { useMotionTier } from '@/shared/ui';
 
 /** Where each piece comes to rest, as parts of the screen, clear of the words and buttons. */
 const PIECES: readonly { x: number; y: number; turn: number; shape: 'bar' | 'tall' | 'dot' }[] = [
-  { x: 0.05, y: 0.22, turn: 49, shape: 'bar' },
+  { x: 0.05, y: 0.28, turn: 49, shape: 'bar' },
   { x: 0.04, y: 0.41, turn: -23, shape: 'dot' },
   { x: 0.11, y: 0.51, turn: -23, shape: 'bar' },
   { x: 0.06, y: 0.61, turn: 44, shape: 'tall' },
-  { x: 0.91, y: 0.21, turn: -34, shape: 'dot' },
-  { x: 0.85, y: 0.29, turn: 67, shape: 'tall' },
+  { x: 0.91, y: 0.25, turn: -34, shape: 'dot' },
+  { x: 0.85, y: 0.3, turn: 67, shape: 'tall' },
   { x: 0.93, y: 0.38, turn: 31, shape: 'tall' },
   { x: 0.86, y: 0.49, turn: -30, shape: 'bar' },
   { x: 0.92, y: 0.58, turn: 65, shape: 'tall' },
