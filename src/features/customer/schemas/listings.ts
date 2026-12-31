@@ -289,8 +289,9 @@ export const ticketPackage = z.object({
   total: optionalNum,
   remaining: optionalNum,
   description: z.string().nullish(),
-  early_bird_price: optionalNum,
-  early_bird_end: z.string().nullish(),
+  // `early_bird_price` and `early_bird_end` are left out until the website's checkout charges them
+  // (it charges `price`): never show a price nobody can pay. Bring both back once it does, and use
+  // `effectivePackagePrice` on Choose tickets too.
   is_single_tier: z.boolean().nullish(),
   max_per_order: optionalNum,
 });

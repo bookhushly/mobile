@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
+import { posterPixels, usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
 
 const load = (width: number, height: number) =>
   ({ source: { width, height } }) as Parameters<ReturnType<typeof usePosterPhoto>['onLoad']>[0];
@@ -33,4 +33,10 @@ it('fails only once there is nothing left to try', async () => {
   }
   expect(result.current.source.uri).toBe(URI);
   expect(result.current.failed).toBe(true);
+});
+
+it('asks for one size of poster, whatever way the phone is held, and never a huge one', () => {
+  expect(posterPixels({ width: 390, height: 844 }, 3)).toBe(1080);
+  expect(posterPixels({ width: 844, height: 390 }, 3)).toBe(1080);
+  expect(posterPixels({ width: 360, height: 720 }, 2)).toBe(720);
 });

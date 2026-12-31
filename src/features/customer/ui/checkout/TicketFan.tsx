@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
-import { PixelRatio, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -10,7 +10,7 @@ import Animated, {
 
 import { fanOf, type FanCard } from '@/features/customer/domain/checkout/ticketPicks';
 import { fitWhole } from '@/features/customer/domain/eventPage';
-import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
+import { usePosterPhoto, usePosterPixels } from '@/features/customer/ui/usePosterPhoto';
 import { borderWidth, color, motion, radius, space } from '@/shared/theme';
 import { Text, useMotionTier } from '@/shared/ui';
 
@@ -35,10 +35,7 @@ type CardProps = { card: FanCard; title: string; image: string | null };
 
 function Ticket({ card, title, image }: CardProps) {
   const still = useMotionTier() === 'none';
-  const { ratio, failed, ...photo } = usePosterPhoto(
-    image ?? '',
-    PixelRatio.getPixelSizeForLayoutSize(CARD.width),
-  );
+  const { ratio, failed, ...photo } = usePosterPhoto(image ?? '', usePosterPixels());
   const size = fitWhole(ratio ?? CARD.width / CARD.height, CARD);
   const shift = useSharedValue(card.shift);
   const tilt = useSharedValue(card.tilt);

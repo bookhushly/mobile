@@ -119,6 +119,7 @@ export function PayCancel({ onCancel, cancelling, error, disabled }: CancelProps
       )}
       <TextLink
         label={cancelling ? 'Cancelling…' : 'Cancel this booking'}
+        tone="quiet"
         disabled={cancelling || disabled}
         onPress={onCancel}
         testID="pay-cancel"

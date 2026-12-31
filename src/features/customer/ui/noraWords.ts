@@ -28,6 +28,9 @@ export const LOAD_FAILED_MESSAGE = 'Check your connection and try again.';
 export const SIGNED_OUT_HEADING = 'Sign in to chat with Nora';
 export const CHAT_WITH_NORA = 'Chat with Nora';
 export const NEED_HELP = 'Need help?';
+/** The website's published support line (Contact, Help, Terms and Privacy). */
+export const SUPPORT_PHONE = '02013309098';
+export const CALL_SUPPORT = 'Call 0201 330 9098';
 export const SUPPORT_EMAIL = 'support@bookhushly.com';
 export const EMAIL_SUPPORT = `Or email ${SUPPORT_EMAIL}`;
 /** Under the greeting, and above the composer until the first message is sent. */

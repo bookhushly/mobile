@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
-import { PixelRatio, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -11,7 +11,7 @@ import Animated, {
 
 import type { GoingTicket } from '@/features/customer/domain/checkout/goingWords';
 import { fitWhole } from '@/features/customer/domain/eventPage';
-import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
+import { usePosterPhoto, usePosterPixels } from '@/features/customer/ui/usePosterPhoto';
 import { color, motion, radius, space } from '@/shared/theme';
 import { SuccessMark, Text, useMotionTier } from '@/shared/ui';
 
@@ -46,10 +46,7 @@ function Card({ ticket, title, image, lie, delay, stamped }: CardProps) {
   const run = useMotionTier() === 'full';
   const { height } = useWindowDimensions();
   const poster = posterFor(height);
-  const { ratio, failed, ...photo } = usePosterPhoto(
-    image ?? '',
-    PixelRatio.getPixelSizeForLayoutSize(poster.width),
-  );
+  const { ratio, failed, ...photo } = usePosterPhoto(image ?? '', usePosterPixels());
   const size = fitWhole(ratio ?? PORTRAIT, poster);
   const away = useSharedValue(run ? 1 : 0);
   const stamp = useSharedValue(run ? 0 : 1);

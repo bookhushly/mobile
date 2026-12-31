@@ -3,7 +3,6 @@ import { Ticket } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  PixelRatio,
   Pressable,
   useWindowDimensions,
   View,
@@ -12,7 +11,7 @@ import {
 } from 'react-native';
 
 import { fitWhole } from '@/features/customer/domain/eventPage';
-import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
+import { usePosterPhoto, usePosterPixels } from '@/features/customer/ui/usePosterPhoto';
 import { color, layout, radius, space } from '@/shared/theme';
 import { Icon, Text, useWide } from '@/shared/ui';
 
@@ -34,7 +33,7 @@ type PhotoProps = {
 };
 
 function WholePhoto({ uri, label, box, onPress, onRatio, testID }: PhotoProps) {
-  const pixels = PixelRatio.getPixelSizeForLayoutSize(box.width);
+  const pixels = usePosterPixels();
   const { ratio, failed, ...photo } = usePosterPhoto(uri, pixels, onRatio);
   const size = fitWhole(ratio ?? POSTER, box);
   // Its place while it loads, and what stands there if it never does.

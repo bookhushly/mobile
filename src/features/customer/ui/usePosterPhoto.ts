@@ -1,7 +1,21 @@
 import type { ImageLoadEventData } from 'expo-image';
 import { useState } from 'react';
+import { PixelRatio, useWindowDimensions } from 'react-native';
 
 import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
+
+/** Sharp enough for a poster as wide as the phone; past this only the download grows. */
+const WIDEST = 1080;
+
+/** How wide a copy of a poster to ask for: the same on every screen, so it downloads once. */
+export function posterPixels(window: { width: number; height: number }, scale: number): number {
+  return Math.min(WIDEST, Math.round(Math.min(window.width, window.height) * scale));
+}
+
+/** An event's poster width everywhere it is shown whole, large or small. */
+export function usePosterPixels(): number {
+  return posterPixels(useWindowDimensions(), PixelRatio.get());
+}
 
 /**
  * An event photo and its own shape. The resized copy is tried first, then the original; after both
