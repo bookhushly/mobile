@@ -96,6 +96,7 @@ A single `useMotionTier()` hook; **every animation reads it**.
 | 13  | Onboarding                    | Lottie (Rive if accepted)  | 2–3 s         | static                | full          |
 | 14  | Bottom sheets                 | spring                     | 300 ms        | fade                  | full, reduced |
 | 15  | Toast/banner                  | slide + fade               | 200 ms        | fade                  | all           |
+| 16  | Tickets gather (Choose tickets) | translate + rotate + fade, max 5 | 300 ms | still, in place     | full          |
 
 Assets: LottieFiles library (**check each licence individually — terms unverified**) or custom After Effects/Bodymovin in brand violet `#7C3AED` to the §2 spec; commission 3–5 assets.
 

@@ -1,9 +1,10 @@
+import { ChevronRight, Tag } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { PromoState } from '@/features/customer/hooks/usePromo';
 import { space } from '@/shared/theme';
-import { Button, formatNaira, Input, Stack, Text, TextLink } from '@/shared/ui';
+import { Button, formatNaira, Icon, Input, ListRow, Stack, Text, TextLink } from '@/shared/ui';
 
 type Props = {
   state: PromoState;
@@ -13,13 +14,15 @@ type Props = {
   amount: number | null;
   onApply: (code: string) => void;
   onRemove: () => void;
+  /** Closed, a row with an icon (events) instead of a link. */
+  row?: boolean;
 };
 
 const CODE_MAX = 40;
 
 // Spec P9: "Add a promo code" opens a field; a valid code reads "−₦X", an invalid one the
 // server's words. The server re-checks it at create.
-export function PromoRow({ state, stale, amount, onApply, onRemove }: Props) {
+export function PromoRow({ state, stale, amount, onApply, onRemove, row = false }: Props) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
 
@@ -41,6 +44,18 @@ export function PromoRow({ state, stale, amount, onApply, onRemove }: Props) {
   }
 
   if (!open && state.phase !== 'applied') {
+    if (row)
+      return (
+        <ListRow
+          title="Add a promo code"
+          leading={<Icon as={Tag} size="md" />}
+          trailing={<Icon as={ChevronRight} size="md" tone="textMuted" />}
+          onPress={() => {
+            setOpen(true);
+          }}
+          testID="promo-open"
+        />
+      );
     return (
       <TextLink
         label="Add a promo code"

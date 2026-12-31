@@ -20,6 +20,7 @@ type Props = {
   phoneRef: GuestRefs['phone'];
   /** Events send a name only for a free registration, so a paid order doesn't ask for it. */
   showName?: boolean;
+  title?: string;
 };
 
 const NAME_MAX = 100;
@@ -35,11 +36,12 @@ export function GuestFields({
   emailRef,
   phoneRef,
   showName = true,
+  title = 'Your details',
 }: Props) {
   return (
     <Stack gap="s5" testID="guest-fields">
       <Text variant="title" accessibilityRole="header">
-        Your details
+        {title}
       </Text>
       {showName ? (
         <Input

@@ -25,6 +25,7 @@ import {
 import type { CustomQuestion } from '@/features/customer/schemas/checkout';
 import { SelectScreen } from '@/features/customer/screens/SelectScreen';
 
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 // The native status bar, mounted under the 429 test's fake timers, leaves the next test hanging on
 // Node 22 (CI). Select's tests don't assert on it.
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
@@ -334,13 +335,13 @@ describe('events', () => {
     given(PAID);
     await open('event');
     expect(await screen.findByTestId('max-tickets')).toHaveTextContent(
-      'Up to 20 tickets per booking',
+      /Up to 20 tickets per booking/,
     );
     await press('Increase Regular', 15);
     await press('Increase VIP', 5);
     expect(screen.getByLabelText('Increase VIP')).toBeDisabled();
     expect(screen.getByLabelText('Increase Regular')).toBeDisabled();
-    expect(screen.getByTestId('select-estimate')).toHaveTextContent('20 tickets · ₦200,000');
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent('20 tickets₦200,000');
   });
 
   it('required question blocks continue with its message', async () => {
@@ -372,7 +373,7 @@ describe('events', () => {
     await screen.findByTestId('tickets');
     expect(screen.queryByTestId('promo-open')).toBeNull();
     await press('Increase Entry', 2);
-    expect(screen.getByTestId('select-estimate')).toHaveTextContent('2 tickets · Free');
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent('2 ticketsFree');
     await fireEvent.press(continueButton());
     expect(screen.getByText('Enter your name')).toBeTruthy();
     expect(submit).not.toHaveBeenCalled();
@@ -409,7 +410,9 @@ describe('events', () => {
     given(PAID);
     await open('event');
     await screen.findByTestId('tickets');
-    expect(screen.getByTestId('select-estimate')).toHaveTextContent('Choose tickets');
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent(
+      'Nothing chosen yetFrom ₦5,000',
+    );
     await fireEvent.press(continueButton());
     expect(screen.getByTestId('select-problem')).toHaveTextContent('Choose at least one ticket');
     expect(submit).not.toHaveBeenCalled();
@@ -442,8 +445,84 @@ describe('events', () => {
     await open('event');
     await screen.findByTestId('tickets');
     await press('Increase Regular');
+    await fireEvent.press(screen.getByTestId('guest-edit'));
     expect(screen.queryByTestId('guest-name')).toBeNull();
     expect(screen.getByTestId('guest-email')).toBeTruthy();
+  });
+
+  it('their details are a summary until Edit, and stay open while they are changed', async () => {
+    given(PAID);
+    await open('event');
+    expect(await screen.findByTestId('guest-summary')).toHaveTextContent(
+      /Ada Obi.*ada@example\.com.*0803 123 4567/,
+    );
+    expect(screen.queryByTestId('guest-fields')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Edit your details'));
+    await fireEvent.changeText(screen.getByTestId('guest-email'), 'ada@');
+    await fireEvent.changeText(screen.getByTestId('guest-email'), 'ada@work.ng');
+    expect(screen.getByTestId('guest-email')).toHaveDisplayValue('ada@work.ng');
+    await press('Increase Regular');
+    await fireEvent.press(continueButton());
+    expect(submit.mock.calls[0]?.[0]).toMatchObject({ guest: { email: 'ada@work.ng' } });
+  });
+
+  it('speaks to them, and their tickets gather at the top', async () => {
+    given(PAID);
+    await open('event');
+    expect(await screen.findByText('How many of you are going, Ada?')).toBeTruthy();
+    expect(screen.getByLabelText('No tickets chosen yet')).toBeTruthy();
+    await press('Increase Regular', 2);
+    await press('Increase VIP');
+    expect(screen.getByLabelText('Your tickets so far: 3 tickets')).toBeTruthy();
+    expect(screen.getAllByTestId('fan-ticket')).toHaveLength(3);
+  });
+
+  it('tapping the count takes a typed number, never past the most allowed', async () => {
+    given(PAID);
+    await open('event');
+    await screen.findByTestId('tickets');
+    await press('Increase VIP', 5);
+    await fireEvent.press(screen.getByTestId('count-Regular'));
+    await fireEvent.changeText(screen.getByTestId('how-many-input'), '12');
+    expect(screen.getByTestId('how-many-total')).toHaveTextContent('₦60,000');
+    await fireEvent.changeText(screen.getByTestId('how-many-input'), '200');
+    expect(screen.getByTestId('how-many-max')).toHaveTextContent(/the most you can get/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose 15 tickets' }));
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent('20 tickets₦200,000');
+  });
+
+  it('closing How many keeps the count; the next opening starts from it', async () => {
+    given(PAID);
+    await open('event');
+    await screen.findByTestId('tickets');
+    await press('Increase Regular', 2);
+    await fireEvent.press(screen.getByTestId('max-tickets'));
+    await fireEvent.press(screen.getByRole('radio', { name: '10' }));
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent('2 tickets₦10,000');
+    await fireEvent.press(screen.getByTestId('count-Regular'));
+    expect(screen.getByTestId('how-many-input')).toHaveDisplayValue('2');
+  });
+
+  it('a choice question is chips under its own heading, and its answer is sent', async () => {
+    mockDb.eventQuestions.mockResolvedValue([
+      {
+        id: 'q1',
+        label: 'How did you hear about it?',
+        type: 'select',
+        options: ['Instagram', 'A friend'],
+        required: true,
+      },
+    ]);
+    given(PAID);
+    await open('event');
+    expect(await screen.findByText('The organiser would like to know')).toBeTruthy();
+    await press('Increase Regular');
+    await fireEvent.press(continueButton());
+    expect(screen.getByText('Answer this question')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'A friend' }));
+    await fireEvent.press(continueButton());
+    expect(submit.mock.calls[0]?.[0]).toMatchObject({ answers: { q1: 'A friend' } });
   });
 
   it('a refusal re-reads the listing once for fresh stock (P11)', async () => {
@@ -475,7 +554,7 @@ describe('events', () => {
     await fireEvent.press(screen.getByTestId('promo-apply'));
     expect(await screen.findByTestId('promo-applied')).toBeTruthy();
     // Still paid: the free route ignores promos (P19 amended).
-    expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticket · ₦5,000');
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticket₦5,000');
     expect(screen.getByTestId('select-problem')).toHaveTextContent(
       'This code makes your order free, which can’t be booked in the app yet. Remove the code or book on bookhushly.com.',
     );
@@ -593,7 +672,7 @@ describe('browsing without an account', () => {
       await openAs('event');
       await screen.findByTestId('questions');
       await press('Increase Regular');
-      expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticket · ₦5,000');
+      expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticket₦5,000');
       expect(screen.getByTestId('question-q1')).toBeTruthy();
       expect(screen.queryByTestId('guest-fields')).toBeNull();
     });
@@ -666,7 +745,7 @@ describe('browsing without an account', () => {
       await openAs('event');
       await screen.findByTestId('tickets');
       await press('Increase Entry');
-      expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticket · Free');
+      expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticketFree');
       await fireEvent.press(continueButton());
       expect(reason()).toBe('book');
       expect(submit).not.toHaveBeenCalled();
@@ -792,7 +871,7 @@ describe('browsing without an account', () => {
       await screen.findByTestId('tickets');
       await press('Increase Regular');
       await applyPromo(1000, 4000);
-      await estimateIs('1 ticket · ₦4,400');
+      await estimateIs('1 ticket₦4,400');
       expect(serviceCharge).toHaveBeenCalledWith(expect.anything(), 'event');
     });
 
@@ -802,7 +881,7 @@ describe('browsing without an account', () => {
       await openAs('event');
       await screen.findByTestId('tickets');
       await press('Increase Entry');
-      await estimateIs('1 ticket · Free');
+      await estimateIs('1 ticketFree');
       expect(screen.queryByTestId('charge-checking')).toBeNull();
       expect(screen.queryByTestId('charge-unknown')).toBeNull();
     });
@@ -863,7 +942,7 @@ describe('browsing without an account', () => {
 
     it.each([
       ['hotel', HOTEL, ROOM, '2 nights · about ₦120,000'],
-      ['event', PAID, null, '1 ticket · ₦5,000'],
+      ['event', PAID, null, '1 ticket₦5,000'],
     ] as const)(
       '%s: a failed charge read says so beside the total',
       async (kind, data, room, line) => {
@@ -892,7 +971,7 @@ describe('browsing without an account', () => {
       expect(screen.getByTestId('charge-checking')).toHaveTextContent(
         'Checking the service charge…',
       );
-      expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticket · ₦5,000');
+      expect(screen.getByTestId('select-estimate')).toHaveTextContent('1 ticket₦5,000');
     });
 
     it('nothing chosen yet: no charge words', async () => {
@@ -984,7 +1063,7 @@ describe('browsing without an account', () => {
 
       signedIn = READY;
       await user();
-      expect(screen.getByTestId('select-estimate')).toHaveTextContent('2 tickets · ₦10,000');
+      expect(screen.getByTestId('select-estimate')).toHaveTextContent('2 tickets₦10,000');
     });
 
     it('fills contact fields from the profile after sign-in (hotel)', async () => {
@@ -1017,7 +1096,7 @@ describe('browsing without an account', () => {
       await screen.findByTestId('tickets');
       await press('Increase Regular');
       await user();
-      expect(screen.getByTestId('guest-email')).toHaveDisplayValue('ada@example.com');
+      expect(screen.getByTestId('guest-summary')).toHaveTextContent(/ada@example\.com/);
       await fireEvent.press(continueButton());
       expect(submit.mock.calls[0]?.[0]).toMatchObject({ qty: { Regular: 1 } });
     });
