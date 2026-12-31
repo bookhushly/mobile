@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { View } from 'react-native';
 
 import { pictureFor } from '@/features/customer/domain/balance/entryWords';
+import { thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import type { Activity } from '@/features/customer/schemas/balance';
 import { color, radius, space } from '@/shared/theme';
 import { Text } from '@/shared/ui';
@@ -16,7 +17,7 @@ export function EntryPicture({ entry }: { entry: Activity }) {
   if ('photo' in picture)
     return (
       <Image
-        source={{ uri: picture.photo }}
+        source={{ uri: thumbnailUrl(picture.photo) ?? picture.photo }}
         recyclingKey={entry.id}
         contentFit="cover"
         accessible={false}

@@ -54,3 +54,12 @@ it('starts again from rubbish on disk', async () => {
   await kv.set('bh.intents', '<html>');
   expect((await createIntentStore(kv, keys()).open('u1', WHAT)).isNew).toBe(true);
 });
+
+it('a damaged entry doesn’t take the other keys with it', async () => {
+  const kv = memoryKv();
+  await kv.set('bh.intents', JSON.stringify({ 'u1:withdraw:40000': 'key-kept-01', 'u1:x': 7 }));
+  expect(await createIntentStore(kv, keys()).open('u1', WHAT)).toEqual({
+    key: 'key-kept-01',
+    isNew: false,
+  });
+});

@@ -24,7 +24,7 @@ import { StateCard } from '@/features/customer/ui/wallet/StateCard';
 import { VendorAway } from '@/features/customer/ui/wallet/VendorAway';
 import { WalletLost } from '@/features/customer/ui/wallet/WalletLost';
 import { space } from '@/shared/theme';
-import { Header, Screen, Skeleton } from '@/shared/ui';
+import { Header, Screen, Skeleton, Text, useAnnounce } from '@/shared/ui';
 
 type Props = {
   userId: string;
@@ -40,9 +40,19 @@ type Props = {
   renderWallet: (about: WalletCard, onAdd: () => void) => ReactNode;
 };
 
-const Loading = ({ label, onBack }: { label: string; onBack: () => void }) => (
+/** `words`: also on screen, for someone who has just paid. */
+const Loading = ({
+  label,
+  words = false,
+  onBack,
+}: {
+  label: string;
+  words?: boolean;
+  onBack: () => void;
+}) => (
   <Screen scroll header={<Header title="Add money" left={<BackButton onPress={onBack} />} />}>
     <View accessible accessibilityLabel={label} style={{ gap: space.s7 }}>
+      {words ? <Text variant="bodyStrong">{label}</Text> : null}
       <Skeleton height={64} />
       <Skeleton height={48} radius="rFull" />
       <Skeleton height={80} radius="r4" />
@@ -130,7 +140,12 @@ function Returned({ flow, watched, ...p }: Props & { flow: Flow; watched: Watche
   const { profile } = useProfile(p.userId);
   const name = profile?.name.trim().split(/\s+/)[0] ?? null;
   const { view, loading } = useTopup(p.userId, watched, name, useIsFocused());
-  if (loading) return <Loading label="Checking your payment" onBack={p.onBack} />;
+  // "Added" says it itself, with the amount.
+  useAnnounce(
+    loading || view.show === 'added' ? null : `${view.card.heading}. ${view.card.line}`,
+    true,
+  );
+  if (loading) return <Loading label="Checking your payment" words onBack={p.onBack} />;
   switch (view.show) {
     case 'added':
       return (

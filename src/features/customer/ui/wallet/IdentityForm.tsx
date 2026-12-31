@@ -28,6 +28,7 @@ import {
   useAnnounce,
   useDensity,
 } from '@/shared/ui';
+import { usePreventCapture } from '@/shared/platform/usePreventCapture';
 import { FieldError } from '@/shared/ui/FieldError';
 
 const NIN_DIGITS = 11;
@@ -96,6 +97,8 @@ function StatePick({
   );
 }
 
+const MISSED = 'Some details are missing or need another look';
+
 /** One check of who they are, against their NIN. The NIN is forgotten as it is sent. */
 export function IdentityForm({
   why = 'We check it once, so only you can use the money in your wallet.',
@@ -109,6 +112,9 @@ export function IdentityForm({
   const [wrong, setWrong] = useState<Partial<Record<IdentityField, string>>>({});
   const [picking, setPicking] = useState(false);
   const { busy, said, verified, send, clear } = useIdentityCheck(onVerified);
+  // Their NIN, birthday and address stay out of screenshots and the app switcher's picture.
+  usePreventCapture('identity');
+  useAnnounce(verified ? 'Your NIN is confirmed' : null);
   const stacked = useStacked();
   useAnnounce(said === null ? '' : `${said.heading}. ${said.line}`);
   const page = useRef<ScrollView>(null);
@@ -153,7 +159,7 @@ export function IdentityForm({
     if (!r.ok) {
       setWrong(r.wrong);
       toTop();
-      announce('Some details are missing or need another look');
+      announce(MISSED);
       return;
     }
     // Sent, so this page forgets it. A second try types it again.
@@ -212,6 +218,8 @@ export function IdentityForm({
           </View>
         )}
         <View style={{ gap: space.s5 }}>
+          {/* Said here too: the one that is wrong may be further down, out of sight. */}
+          {Object.keys(wrong).length === 0 ? null : <FieldError message={MISSED} />}
           <View style={pair}>
             <View style={half}>
               <Input
@@ -272,6 +280,7 @@ export function IdentityForm({
             autoComplete="street-address"
             textContentType="fullStreetAddress"
             autoCapitalize="words"
+            autoCorrect={false}
             maxLength={300}
             {...field('address')}
           />
@@ -281,6 +290,7 @@ export function IdentityForm({
                 label="City"
                 textContentType="addressCity"
                 autoCapitalize="words"
+                autoCorrect={false}
                 maxLength={100}
                 {...field('city')}
               />

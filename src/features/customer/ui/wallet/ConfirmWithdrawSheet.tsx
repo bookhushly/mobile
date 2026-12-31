@@ -72,6 +72,10 @@ export function ConfirmWithdrawSheet({
         </>
       }
     >
+      {/* First: it is the news, and on a small phone the end of the sheet is out of sight. */}
+      {doubt === null ? null : (
+        <Banner tone="neutral" title={doubt.heading} message={doubt.line} testID="withdraw-doubt" />
+      )}
       <View style={{ gap: space.s2 }}>
         <Text variant="title" align="center" accessibilityRole="header">
           {view.heading}
@@ -99,9 +103,6 @@ export function ConfirmWithdrawSheet({
         <FactRow icon={Check} title="Free. We pay the fees" />
         {view.when === null ? null : <FactRow icon={Clock} title={view.when} />}
       </View>
-      {doubt === null ? null : (
-        <Banner tone="neutral" title={doubt.heading} message={doubt.line} testID="withdraw-doubt" />
-      )}
     </Sheet>
   );
 }

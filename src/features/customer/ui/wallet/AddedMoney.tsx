@@ -71,7 +71,7 @@ export function AddedMoney({ userId, topup, heading, onDone, onDetails, onOpenLi
   const stacked = useStacked();
   const { data } = after;
   const near = data === undefined ? [] : withinReach(items, facts, data.balance, clock.serverNow());
-  useAnnounce(`${heading}. ${formatNaira(topup.amount)}`);
+  useAnnounce(`${heading}. ${formatNaira(topup.amount)}`, true);
   useEffect(() => {
     successHaptic();
   }, []);

@@ -1,10 +1,10 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { rowWords, type EntryTone } from '@/features/customer/domain/balance/entryWords';
 import type { Activity } from '@/features/customer/schemas/balance';
 import { TransactionsSkeleton } from '@/features/customer/ui/wallet/BalanceHeader';
 import { EntryPicture } from '@/features/customer/ui/wallet/EntryPicture';
-import { borderWidth, color, radius, space } from '@/shared/theme';
+import { borderWidth, color, largeTextScale, radius, space } from '@/shared/theme';
 import { Button, Text } from '@/shared/ui';
 
 /** How an amount looks: money in is green, money not theirs yet is quiet, returned is struck out. */
@@ -15,6 +15,9 @@ export const amountStyle = (tone: EntryTone) => ({
 });
 
 const PRESS_IN = 12;
+/** Beside the title there is room for about this much of an amount on a small phone. */
+const NARROW = 340;
+const LONG_AMOUNT = 10;
 
 function Row({
   entry,
@@ -28,6 +31,15 @@ function Row({
   onOpen: (id: string) => void;
 }) {
   const words = rowWords(entry, now);
+  const { width, fontScale } = useWindowDimensions();
+  const under =
+    fontScale >= largeTextScale ||
+    (width / fontScale < NARROW && words.amount.length > LONG_AMOUNT);
+  const amount = (
+    <Text variant="bodyStrong" tabular style={amountStyle(words.tone)}>
+      {words.amount}
+    </Text>
+  );
   return (
     <Pressable
       testID="wallet-entry"
@@ -63,13 +75,12 @@ function Row({
           <Text variant="bodyStrong" numberOfLines={2}>
             {words.title}
           </Text>
+          {under ? amount : null}
           <Text variant="bodySm" tone="textMuted">
             {words.line}
           </Text>
         </View>
-        <Text variant="bodyStrong" tabular style={amountStyle(words.tone)}>
-          {words.amount}
-        </Text>
+        {under ? null : amount}
       </View>
     </Pressable>
   );
