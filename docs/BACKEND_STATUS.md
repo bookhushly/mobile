@@ -424,7 +424,7 @@ Everything else in this section is history: fixed items are marked below. Items 
 
 **New ask (2026-12-26, cancelling on the day of an event; code only)**
 
-- (Settled by the owner, 2026-12-26: the rule, not a gap.) No event booking can be cancelled on the day of the event, whatever its policy. `app/api/bookings/event/[id]/cancel/route.js` answers 409 `event_passed` from 1:00 am Lagos time on that day, and from 00:00 once web #326 is live. The app says "Can’t be cancelled on the day", and `refundPolicyText` ends with it for flexible, moderate and strict events.
+- (Settled by the owner, 2026-12-26: the rule, not a gap.) No event booking can be cancelled on the day of the event, whatever its policy. `app/api/bookings/event/[id]/cancel/route.js` answers 409 `event_passed` from 00:00 Lagos time on that day (web #326, live since 2026-12-30). The app says "Can’t be cancelled on the day", and `refundPolicyText` ends with it for flexible, moderate and strict events.
 
 **Payout identity (2026-12-22, web #297, #298, #300; no app change needed)**
 

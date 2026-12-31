@@ -156,7 +156,7 @@ async function open(kind: 'hotel' | 'apartment' | 'event', roomTypeId: string | 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
-  await render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <SelectScreen
         kind={kind}
@@ -169,8 +169,10 @@ async function open(kind: 'hotel' | 'apartment' | 'event', roomTypeId: string | 
         onBack={jest.fn()}
         onCreated={onCreated}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = await render(tree());
+  return () => view.rerender(tree());
 }
 
 const continueButton = () => screen.getByRole('button', { name: 'Continue' });
@@ -430,6 +432,55 @@ describe('events', () => {
     expect(screen.getByTestId('ticket-Regular')).toHaveTextContent(/Sold out/);
     expect(screen.queryByLabelText('Increase Regular')).toBeNull();
     expect(screen.getByTestId('ticket-VIP')).toHaveTextContent(/4 left/);
+    // The sold-out ₦5,000 is nobody's starting price.
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent(/From ₦25,000/);
+  });
+
+  it('a type that sells out after it was chosen can still be taken off', async () => {
+    given(PAID);
+    const redraw = await open('event');
+    await screen.findByTestId('tickets');
+    await press('Increase Regular');
+    await press('Increase VIP');
+    given(
+      event([
+        { name: 'Regular', price: 5000, remaining: 100, total: 100 },
+        { name: 'VIP', price: 25000, remaining: 0, total: 100 },
+      ]),
+    );
+    await redraw();
+    await press('Increase Regular');
+    expect(screen.getByTestId('ticket-VIP')).toHaveTextContent(/Sold out/);
+    expect(screen.getByLabelText('Increase VIP')).toBeDisabled();
+    await press('Decrease VIP');
+    expect(screen.getByTestId('select-estimate')).toHaveTextContent('2 tickets₦10,000');
+    expect(screen.queryByLabelText('Decrease VIP')).toBeNull();
+  });
+
+  it('a type the organiser removed is not bought', async () => {
+    given(PAID);
+    const redraw = await open('event');
+    await screen.findByTestId('tickets');
+    await press('Increase VIP');
+    given(event([{ name: 'Regular', price: 5000, remaining: 100, total: 100 }]));
+    await redraw();
+    await press('Increase Regular');
+    await fireEvent.press(continueButton());
+    expect(submit.mock.calls[0]?.[0]).toMatchObject({ qty: { Regular: 1 } });
+    expect(submit.mock.calls[0]?.[0]).not.toHaveProperty('qty.VIP');
+  });
+
+  it('says each new count, and the limit when more is typed', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation();
+    given(PAID);
+    await open('event');
+    await screen.findByTestId('tickets');
+    await press('Increase Regular', 2);
+    expect(say).toHaveBeenLastCalledWith('Regular, 2 chosen');
+    await fireEvent.press(screen.getByTestId('count-Regular'));
+    await fireEvent.changeText(screen.getByTestId('how-many-input'), '50');
+    expect(say).toHaveBeenLastCalledWith('You can get up to 20');
+    say.mockRestore();
   });
 
   it('a paid event hands over as paid', async () => {
@@ -520,6 +571,8 @@ describe('events', () => {
     await press('Increase Regular');
     await fireEvent.press(continueButton());
     expect(screen.getByText('Answer this question')).toBeTruthy();
+    // It may be off the screen: the footer says why Continue did nothing.
+    expect(screen.getByTestId('select-problem')).toHaveTextContent(/organiser’s questions/);
     await fireEvent.press(screen.getByRole('radio', { name: 'A friend' }));
     await fireEvent.press(continueButton());
     expect(submit.mock.calls[0]?.[0]).toMatchObject({ answers: { q1: 'A friend' } });

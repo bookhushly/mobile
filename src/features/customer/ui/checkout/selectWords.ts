@@ -15,6 +15,7 @@ export const DATES_WORDS = 'Choose check-out after check-in, from today';
 export const MAX_TICKETS_LINE = 'Up to 20 tickets per booking';
 export const NO_ROOMS = 'No rooms left for these dates';
 export const QUESTION_WORDS = 'Answer this question';
+export const UNANSWERED_CHOICE = 'Answer the organiser’s questions to continue';
 export const PROMO_ZERO = PROMO_ZERO_WORDS;
 export const PRICE_UNAVAILABLE =
   'This event’s price isn’t available. Try again later or book on bookhushly.com.';

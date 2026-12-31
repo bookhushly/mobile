@@ -10,6 +10,7 @@ import {
   type EventStock,
   type ListingKind,
 } from '@/features/customer/domain/discover';
+import { eventOver } from '@/features/customer/domain/eventPage';
 import { placeLine, type CardPrice } from '@/features/customer/domain/listingCard';
 import { eventDay, handoff, httpsImages } from '@/features/customer/domain/listingDetail';
 import { plainText } from '@/features/customer/domain/plainText';
@@ -95,7 +96,7 @@ export function listingSummary(data: AnyListing, nowMs: number): ListingSummary 
     price: eventPriceLabel(data, nowMs),
     when: eventDay(data.event_date),
     stock,
-    action: handoff('event', stock),
+    action: handoff('event', stock, eventOver(data, nowMs)),
     free: eventIsFree(data, nowMs),
     description: plainText(data.description),
     amenities: [],

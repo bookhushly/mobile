@@ -49,6 +49,21 @@ describe('payWords', () => {
     }
   });
 
+  it('a check that failed never hides an earlier payment that may still land', () => {
+    const clearing = { ...ADA, clearing: true };
+    for (const start of [
+      undefined,
+      { words: 'Couldn’t start payment. Check again.', again: false },
+    ]) {
+      const w = payWords('startError', { ...clearing, ...(start === undefined ? {} : { start }) });
+      expect(w.title).toBe('Your earlier payment is still going through, Ada');
+      expect(w.line).toMatch(/could charge you twice/);
+      expect(w.line).not.toMatch(/weren’t charged/);
+    }
+    expect(payWords('holdEnded', clearing).line).toMatch(/may still go through/);
+    expect(payWords('holdEnded', ADA).line).toBe('Start again to book them.');
+  });
+
   it('a refusal keeps its own words, the rest of them on the next line', () => {
     const say = (words: string) =>
       payWords('startError', { ...ADA, start: { words, again: false } });

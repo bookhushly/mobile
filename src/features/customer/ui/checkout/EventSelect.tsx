@@ -13,6 +13,7 @@ import {
 } from '@/features/customer/domain/checkout/selection';
 import { firstNameOf } from '@/features/customer/domain/bookingMoment';
 import { isVip } from '@/features/customer/domain/checkout/ticketPicks';
+import { eventOver } from '@/features/customer/domain/eventPage';
 import { eventDateLine } from '@/features/customer/domain/listingDetail';
 import { eventStock, lowStockThreshold } from '@/features/customer/domain/discover';
 import { useEventQuestions } from '@/features/customer/hooks/useCheckoutData';
@@ -37,6 +38,7 @@ import {
   focusFirst,
   guestErrors,
   ticketsWord,
+  UNANSWERED_CHOICE,
 } from '@/features/customer/ui/checkout/selectWords';
 import { clock } from '@/shared/api/instance';
 import { color, layout, radius, space } from '@/shared/theme';
@@ -110,7 +112,12 @@ export function EventSelect({
   const promo = usePromo('event', e.id);
   // Null when unreadable: never free, and Continue stays off (A7).
   const listingPrice = e.price;
-  const subtotal = eventSubtotal(sel.qty, e.ticket_packages, listingPrice);
+  const lines = ticketLinesOf(e);
+  // A type the organiser has since removed can't be seen, so it can't be bought either.
+  const qty = Object.fromEntries(
+    Object.entries(sel.qty).filter(([name]) => lines.some((l) => l.name === name)),
+  );
+  const subtotal = eventSubtotal(qty, e.ticket_packages, listingPrice);
   const amount = subtotal > 0 ? subtotal : null;
   useRecheckPromoOnSignIn(userId, promo, amount);
   const { promo: sentPromo, stale } = promoFor(promo.state, amount);
@@ -153,12 +160,14 @@ export function EventSelect({
     );
   }
 
-  const lines = ticketLinesOf(e);
   const threshold = lowStockThreshold(e.low_stock_threshold);
-  const blocked = BLOCKED[eventStock(e, clock.serverNow())] ?? null;
-  const chosen = ticketLines(sel.qty);
+  const nowMs = clock.serverNow();
+  const stock = eventStock(e, nowMs);
+  const blocked =
+    stock === 'started' && eventOver(e, nowMs) ? 'This event is over' : (BLOCKED[stock] ?? null);
+  const chosen = ticketLines(qty);
   const total = Object.values(chosen).reduce((a, b) => a + b, 0);
-  const selection: EventSelection = { ...sel, promo: sentPromo };
+  const selection: EventSelection = { ...sel, qty, promo: sentPromo };
   const free = isFreeOrder(selection, e.ticket_packages, listingPrice);
   const problems = eventProblems(selection, e.ticket_packages, questions, free, listingPrice);
   const shown = tried ? problems : [];
@@ -170,13 +179,16 @@ export function EventSelect({
     : problems.includes('promoZero')
       ? 'promoZero'
       : shown.find((p) => p === 'noTickets' || p === 'tooMany' || p === 'overStock');
+  // A text answer takes focus; a choice can't, and may be off the screen.
+  const unansweredChoice = questions.some((q) => q.type === 'select' && missing.has(q.id));
   const refused = create.state.phase === 'refused' ? create.state : null;
   const hasPrices = lines.some((l) => l.price > 0);
 
+  const onSale = lines.filter((l) => l.remaining === null || l.remaining > 0);
   const from =
     problems.includes('priceUnavailable') || lines.length === 0
       ? null
-      : Math.min(...lines.map((l) => l.price));
+      : Math.min(...(onSale.length > 0 ? onSale : lines).map((l) => l.price));
   const vip = Object.entries(chosen).reduce((n, [name, q]) => (isVip(name) ? n + q : n), 0);
   const firstName = firstNameOf(guest.name);
   const incomplete = withoutContactProblems(problems).length < problems.length;
@@ -196,7 +208,13 @@ export function EventSelect({
               : 'Free'
       }
       blocked={blocked}
-      problem={ticketProblem !== undefined ? eventWords(ticketProblem) : null}
+      problem={
+        ticketProblem !== undefined
+          ? eventWords(ticketProblem)
+          : unansweredChoice
+            ? UNANSWERED_CHOICE
+            : null
+      }
       create={create.state}
       refusalShownAtField={refused?.field !== undefined}
       gettingDetails={
@@ -268,7 +286,7 @@ export function EventSelect({
       >
         <EventTickets
           lines={lines}
-          qty={sel.qty}
+          qty={qty}
           total={total}
           threshold={threshold}
           closed={blocked !== null}

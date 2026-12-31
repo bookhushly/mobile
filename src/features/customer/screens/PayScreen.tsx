@@ -134,13 +134,18 @@ function stubOf(
   row: BookingRow | null | undefined,
   extra: string | null,
   total: number | null,
+  prices: readonly number[],
 ): { what: string | null; sub: string | null } {
   const stub =
     row != null && 'ticket_details' in row ? ticketStub(row.ticket_details, total ?? 0) : null;
   if (stub === null) return { what: extra, sub: null };
   return {
     what: stub.title,
-    sub: stub.each === null ? stub.sub : `${formatNaira(stub.each)} each`,
+    // Only a price the event really has: after a promo code the total no longer divides into one.
+    sub:
+      stub.each === null || !prices.includes(stub.each)
+        ? stub.sub
+        : `${formatNaira(stub.each)} each`,
   };
 }
 
@@ -225,7 +230,12 @@ function Pay({
   const eventId = row != null && 'listing' in row ? (row.listing?.id ?? null) : null;
   const event = useListing('event', eventId).data;
   const minute = useServerMinute();
-  const refund = event == null ? null : eventRefund(event.refund_policy, event, minute);
+  // The policy they booked under, kept on the booking; the event's own may have changed since.
+  const booked = row != null && 'listing' in row ? row.refund_policy : undefined;
+  const refund =
+    event == null
+      ? null
+      : eventRefund(booked === undefined ? event.refund_policy : booked, event, minute);
   const step = p.state.step;
   // Free events land here registered (web /free writes 'completed'). `?free=1` is only a hint:
   // Done waits for the row to say paid, and anything else is reviewed like any booking. A row
@@ -398,14 +408,19 @@ function Pay({
           when: summary.when,
           place: summary.place,
           image: summary.image,
-          ...stubOf(row, summary.extra, total),
+          ...stubOf(row, summary.extra, total, [
+            ...(event?.ticket_packages ?? []).map((t) => t.price),
+            ...(typeof event?.price === 'number' ? [event.price] : []),
+          ]),
           total,
         };
   const failure = p.state.step === 'startError' ? p.state : null;
+  // Unless the server has just said it is paid.
+  const clearing = p.providerPending && failure?.action !== 'paid';
   const words = payWords(shown, {
     event: isEvent,
     firstName: firstNameOf(profile?.name),
-    clearing: p.providerPending,
+    clearing,
     ...(failure === null
       ? {}
       : { start: { words: failure.words, again: failure.action === 'tryAgain' } }),
@@ -422,6 +437,7 @@ function Pay({
           shown === 'checking' ? null : (
             <PayStateFooter
               state={shown}
+              clearing={clearing}
               onTryAgain={p.retry}
               onCheckAgain={p.checkAgain}
               onBookings={onBookings}
@@ -468,7 +484,12 @@ function Pay({
       </Text>
     );
   if (failure !== null) {
-    const again = startErrorButton(failure.action, startAgain, p.checkAgain) ?? {
+    const again = startErrorButton(
+      // Both ask again first; while money may be on its way, only one of them says so.
+      clearing && failure.action === 'tryAgain' ? 'checkAgain' : failure.action,
+      startAgain,
+      p.checkAgain,
+    ) ?? {
       label: 'Go to Bookings',
       onPress: onBookings,
     };

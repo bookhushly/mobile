@@ -10,7 +10,7 @@ import { EventStage } from '@/features/customer/ui/EventStage';
 import { maskEmail } from '@/shared/lib/maskEmail';
 import { createFeedback } from '@/shared/platform/feedback';
 import { layout, space } from '@/shared/theme';
-import { Button, Icon, PressableScale, Text, useDensity, useWide } from '@/shared/ui';
+import { Button, Icon, PressableScale, Text, useAnnounce, useDensity, useWide } from '@/shared/ui';
 import { FocusStatusBar } from '@/shared/ui/FocusStatusBar';
 
 type Props = {
@@ -87,6 +87,9 @@ export function EventDone({
     buzzed.current = true;
     feedback.cue('success');
   }, [feedback]);
+  const heading = firstName === null ? 'You’re going!' : `You’re going, ${firstName}!`;
+  // iOS has no live regions: without this VoiceOver never says the payment worked.
+  useAnnounce(line === '' ? heading : `${heading} ${line}`, true);
   const foot =
     note ?? (email === null || email === '' ? null : `Confirmation sent to ${maskEmail(email)}`);
 
@@ -95,13 +98,14 @@ export function EventDone({
       <FocusStatusBar style="light" />
       <Confetti />
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
           width: '100%',
           maxWidth: layout.formMaxWidth,
           alignSelf: 'center',
           paddingTop: insets.top + space.s2,
-          paddingBottom: Math.max(insets.bottom, space.s5),
+          paddingBottom: space.s5,
           paddingHorizontal: gutter,
           gap: space.s7,
         }}
@@ -122,7 +126,7 @@ export function EventDone({
         </View>
         <View style={{ gap: space.s2 }} accessibilityLiveRegion="polite">
           <Text variant="display" tone="onInverse" align="center" accessibilityRole="header">
-            {firstName === null ? 'You’re going!' : `You’re going, ${firstName}!`}
+            {heading}
           </Text>
           {line === '' ? null : (
             <Text variant="headline" tone="onEvent" align="center" testID="going-line">
@@ -143,20 +147,32 @@ export function EventDone({
             )}
           </View>
         )}
-        <View style={{ gap: space.s5 }}>
-          <Button label="Show my tickets" icon={Ticket} onPress={onView} />
-          {foot === null ? null : (
-            <Text
-              variant="bodySm"
-              tone="onInverse"
-              align="center"
-              testID={note === null ? 'booked-email' : 'booked-note'}
-            >
-              {foot}
-            </Text>
-          )}
-        </View>
       </ScrollView>
+      {/* Outside the scroll: on a small phone the button would start below the screen. */}
+      <View
+        testID="booked-footer"
+        style={{
+          width: '100%',
+          maxWidth: layout.formMaxWidth,
+          alignSelf: 'center',
+          paddingHorizontal: gutter,
+          paddingTop: space.s3,
+          paddingBottom: Math.max(insets.bottom, space.s5),
+          gap: space.s5,
+        }}
+      >
+        <Button label="Show my tickets" icon={Ticket} onPress={onView} />
+        {foot === null ? null : (
+          <Text
+            variant="bodySm"
+            tone="onInverse"
+            align="center"
+            testID={note === null ? 'booked-email' : 'booked-note'}
+          >
+            {foot}
+          </Text>
+        )}
+      </View>
     </EventStage>
   );
 }

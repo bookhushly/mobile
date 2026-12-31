@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { maskEmail } from '@/shared/lib/maskEmail';
 import { createFeedback } from '@/shared/platform/feedback';
 import { motion, space } from '@/shared/theme';
-import { Button, Screen, SuccessMark, Text, useMotionTier } from '@/shared/ui';
+import { Button, Screen, SuccessMark, Text, useAnnounce, useMotionTier } from '@/shared/ui';
 
 type Props = {
   title: string;
@@ -54,6 +54,7 @@ export function BookedDone({ title, when, email, onView, onDone, extra }: Props)
     feedback.cue('success');
   }, [feedback]);
 
+  useAnnounce(title === '' ? 'You’re booked' : `You’re booked. ${title}`, true);
   return (
     <Screen
       scroll

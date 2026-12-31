@@ -122,11 +122,13 @@ const BLOCKED: Partial<Record<EventStock, string>> = {
 export function handoff(
   kind: ListingKind,
   stock: EventStock | null,
+  over = false,
 ): { label: string; blocked: string | null } {
   if (kind !== 'event') return { label: 'Book on bookhushly.com', blocked: null };
   return {
     label: 'Get tickets on bookhushly.com',
-    blocked: stock === null ? null : (BLOCKED[stock] ?? null),
+    blocked:
+      stock === null ? null : over && stock === 'started' ? 'Event over' : (BLOCKED[stock] ?? null),
   };
 }
 

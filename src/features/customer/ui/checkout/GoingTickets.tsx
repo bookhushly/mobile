@@ -15,8 +15,18 @@ import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
 import { color, motion, radius, space } from '@/shared/theme';
 import { SuccessMark, Text, useMotionTier } from '@/shared/ui';
 
-const POSTER = { width: 232, height: 290 };
 const PORTRAIT = 4 / 5;
+const POSTER = { tallest: 290, least: 160, fullFrom: 844 };
+
+/** Whole on a tall phone; smaller on a short one, so the words and links under it still fit. */
+function posterFor(screen: number): { width: number; height: number } {
+  const height = Math.max(
+    POSTER.least,
+    Math.min(POSTER.tallest, POSTER.tallest - (POSTER.fullFrom - screen) * 0.7),
+  );
+  return { width: height * PORTRAIT, height };
+}
+
 const STAMP = 64;
 const STAMP_AT = 640;
 /** The front ticket lies to the right, the one behind it to the left. */
@@ -35,11 +45,12 @@ type CardProps = {
 function Card({ ticket, title, image, lie, delay, stamped }: CardProps) {
   const run = useMotionTier() === 'full';
   const { height } = useWindowDimensions();
+  const poster = posterFor(height);
   const { ratio, failed, ...photo } = usePosterPhoto(
     image ?? '',
-    PixelRatio.getPixelSizeForLayoutSize(POSTER.width),
+    PixelRatio.getPixelSizeForLayoutSize(poster.width),
   );
-  const size = fitWhole(ratio ?? PORTRAIT, POSTER);
+  const size = fitWhole(ratio ?? PORTRAIT, poster);
   const away = useSharedValue(run ? 1 : 0);
   const stamp = useSharedValue(run ? 0 : 1);
   useEffect(() => {
@@ -127,6 +138,7 @@ type Props = {
 /** Their tickets fly in and are stamped (MOTION #17): the first two, however many they bought. */
 export function GoingTickets({ tickets, title, image }: Props) {
   const [front, back] = tickets;
+  const { height } = useWindowDimensions();
   if (front === undefined) return null;
   const card = { title, image };
   return (
@@ -136,7 +148,7 @@ export function GoingTickets({ tickets, title, image }: Props) {
       accessibilityRole="image"
       accessibilityLabel={`Your tickets: ${tickets.map((t) => `${t.type}, ${t.place}`).join('; ')}`}
       // The tilted corners and the stub need more than the poster's own height.
-      style={{ height: POSTER.height + space.s11 + space.s8 }}
+      style={{ height: posterFor(height).height + space.s11 + space.s8 }}
     >
       {back === undefined ? null : (
         <Card {...card} ticket={back} lie={LIE.back} delay={STAGGER_MS} stamped={false} />
