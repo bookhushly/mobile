@@ -83,6 +83,26 @@ export const canAdd = z.object({
 export type CanAdd = z.infer<typeof canAdd>;
 export const addOptionsBody = z.object({ can_add: canAdd });
 
+const topup = z.object({
+  id: z.string(),
+  amount: z.number(),
+  method: z.string(),
+  status: z.string(),
+});
+/** `GET /api/wallet/topups/{id}`. */
+export const topupBody = z.object({ data: topup });
+export type Topup = z.infer<typeof topup>;
+/** The answer to `POST /api/wallet/topups`. No address once it is finished. */
+export const startedTopupBody = z.object({
+  data: topup.extend({
+    checkout_url: z
+      .string()
+      .nullish()
+      .transform((u) => u ?? null),
+  }),
+});
+export type StartedTopup = z.infer<typeof startedTopupBody>['data'];
+
 const part = z.object({
   destination: z.string(),
   amount: z.number(),

@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react';
 import {
   activityEntry,
   activityList,
+  addOptions,
   getBalance,
   withdrawOptions,
 } from '@/features/customer/api/balanceApi';
@@ -16,6 +17,7 @@ import type {
   ActivityDetail,
   ActivityPage,
   Balance,
+  CanAdd,
   CanWithdraw,
 } from '@/features/customer/schemas/balance';
 import { api, clock } from '@/shared/api/instance';
@@ -84,6 +86,7 @@ export type WalletView = {
   /** The list couldn't be read and there is nothing older to show. */
   listFailed: boolean;
   canWithdraw: CanWithdraw | undefined;
+  canAdd: CanAdd | undefined;
   /** The parts the state card is written from have all been read, or have failed. */
   settled: boolean;
   vendor: boolean;
@@ -123,6 +126,12 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
     enabled: userId !== '',
     refetchInterval: watch,
   });
+  const add = useQuery({
+    ...moneyQuery,
+    queryKey: customerKeys.addOptions(userId),
+    queryFn: () => read(addOptions(api)),
+    enabled: userId !== '',
+  });
   const unseen = balance.isError && balance.data === undefined;
   const saved = useQuery({
     queryKey: customerKeys.savedBalance(userId),
@@ -133,10 +142,10 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
     retry: false,
   });
 
-  const refetches = [balance.refetch, activity.refetch, withdraw.refetch];
+  const refetches = [balance.refetch, activity.refetch, withdraw.refetch, add.refetch];
   const refresh = () => Promise.all(refetches.map((again) => again()));
   useFocusRefetch(isFocused && userId !== '', {
-    isStale: balance.isStale || activity.isStale || withdraw.isStale,
+    isStale: balance.isStale || activity.isStale || withdraw.isStale || add.isStale,
     refetch: refresh,
   });
 
@@ -169,7 +178,8 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
     entries: listed,
     listFailed: activity.isError && listed === undefined,
     canWithdraw: withdraw.isError ? undefined : withdraw.data,
-    settled: !activity.isPending && !withdraw.isPending,
+    canAdd: add.isError ? undefined : add.data,
+    settled: !activity.isPending && !withdraw.isPending && !add.isPending,
     // Either read says it: the list alone may be the one that failed.
     vendor: seen?.balance.vendor === true || isVendorWallet(apiErrorOf(activity.error)),
     trying: balance.isFetching,

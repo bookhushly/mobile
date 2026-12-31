@@ -9,6 +9,7 @@ import {
   unreachable,
   walletState,
   type WalletAction,
+  type WalletCard,
 } from '@/features/customer/domain/balance/walletState';
 import { coverAmounts } from '@/features/customer/domain/balance/amount';
 import { asOf } from '@/features/customer/domain/balance/entryWords';
@@ -26,30 +27,21 @@ import { useOffline } from '@/features/customer/ui/useOffline';
 import { BalanceHeader, HIDDEN, WalletSkeleton } from '@/features/customer/ui/wallet/BalanceHeader';
 import { StateCard } from '@/features/customer/ui/wallet/StateCard';
 import { Transactions } from '@/features/customer/ui/wallet/Transactions';
+import { VendorAway } from '@/features/customer/ui/wallet/VendorAway';
 import { WalletActions } from '@/features/customer/ui/wallet/WalletActions';
 import { formatNaira } from '@/shared/lib/formatNaira';
 import { borderWidth, color, layout, radius, space } from '@/shared/theme';
-import {
-  Button,
-  ErrorState,
-  Header,
-  Icon,
-  refreshColors,
-  Screen,
-  SectionHeader,
-  Text,
-  useWide,
-} from '@/shared/ui';
-import { BackButton } from '@/features/customer/ui/wallet/BackButton';
+import { Button, Icon, refreshColors, Screen, SectionHeader, Text, useWide } from '@/shared/ui';
 
 // The white clock strip shows once the balance has scrolled under the clock.
 const HEADER_PAST = 320;
-/** Adding money comes to the app next; until then the page never offers it. */
-const CAN_ADD = { enabled: false };
 
 type Props = {
   userId: string;
+  /** In place of what the page would say by itself: money they are adding now. */
+  about?: WalletCard;
   onBack: () => void;
+  onAdd: () => void;
   onWithdraw: () => void;
   onBank: () => void;
   /** Opens the support chat. */
@@ -85,17 +77,7 @@ export function WalletScreen(p: Props) {
     void load();
   }, [load]);
 
-  if (view.vendor)
-    return (
-      <Screen header={<Header title="Wallet" left={<BackButton onPress={p.onBack} />} />}>
-        <ErrorState
-          title="Your money is in your earnings"
-          message="Vendors are paid into their earnings. Switch to your business from Account to see them."
-          retryLabel="Go to Account"
-          onRetry={p.onAccount}
-        />
-      </Screen>
-    );
+  if (view.vendor) return <VendorAway title="Wallet" onBack={p.onBack} onAccount={p.onAccount} />;
 
   const { wallet, status, entries } = view;
   const name = profile?.name.trim().split(/\s+/)[0] ?? null;
@@ -112,20 +94,22 @@ export function WalletScreen(p: Props) {
           : wallet.balance;
   const onHold = wallet?.known?.on_hold ?? 0;
   const canWithdraw = lost ? undefined : view.canWithdraw;
-  const state =
+  const canAdd = lost ? undefined : view.canAdd;
+  const own =
     status === 'ready' && wallet !== null && view.settled
       ? walletState({
           name,
           wallet,
-          canAdd: CAN_ADD,
+          canAdd,
           canWithdraw,
           latest: entries === undefined ? undefined : latestFor(entries),
           now,
         })
       : null;
-  const actions = actionsFor({ canAdd: CAN_ADD, canWithdraw, wallet: wallet ?? undefined });
+  const state = lost ? null : (p.about ?? own);
+  const actions = actionsFor({ canAdd, canWithdraw, wallet: wallet ?? undefined });
   const act: Record<WalletAction['key'], () => void> = {
-    add: () => undefined,
+    add: p.onAdd,
     withdraw: p.onWithdraw,
     bank: p.onBank,
     help: offline ? callSupport : p.onHelp,

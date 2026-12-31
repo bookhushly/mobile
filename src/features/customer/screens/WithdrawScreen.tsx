@@ -27,7 +27,7 @@ import { AmountField } from '@/features/customer/ui/wallet/AmountField';
 import { BackButton } from '@/features/customer/ui/wallet/BackButton';
 import { BankForm } from '@/features/customer/ui/wallet/BankForm';
 import { ConfirmWithdrawSheet } from '@/features/customer/ui/wallet/ConfirmWithdrawSheet';
-import { IdentityCard } from '@/features/customer/ui/wallet/IdentityCard';
+import { IdentityForm } from '@/features/customer/ui/wallet/IdentityForm';
 import { SentWithdrawal } from '@/features/customer/ui/wallet/SentWithdrawal';
 import { StateCard } from '@/features/customer/ui/wallet/StateCard';
 import { WalletLost } from '@/features/customer/ui/wallet/WalletLost';
@@ -257,7 +257,16 @@ function Page({ flow, ...p }: Props & { flow: Flow }) {
       );
     }
     case 'identity':
-      return page('Withdraw', <IdentityCard checking={options.isFetching} onDone={refresh} />);
+      return (
+        <IdentityForm
+          why="We check it once, so your money only ever goes to you."
+          checking={options.isFetching}
+          onVerified={refresh}
+          onBack={p.onBack}
+          onHelp={p.onHelp}
+          onSignIn={p.onSignIn}
+        />
+      );
     case 'bank':
       return (
         <BankForm

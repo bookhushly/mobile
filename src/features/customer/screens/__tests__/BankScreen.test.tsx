@@ -8,6 +8,7 @@ import { errorFromResponse, type ApiError } from '@/shared/lib/errors';
 import { err, ok } from '@/shared/lib/result';
 
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('@/shared/platform/usePreventCapture');
 jest.mock('@/shared/api/instance', () => ({
   api: {},
   clock: { serverNow: () => Date.parse('2026-12-31T13:20:00Z') },
@@ -148,7 +149,7 @@ it('asks for no account while withdrawals are off, or before we know who they ar
 it('sends them to confirm who they are first', async () => {
   answers(null, { identity_verified: false });
   await open();
-  expect(await screen.findByText('First, confirm it’s you')).toBeTruthy();
+  expect(await screen.findByText('First, your NIN')).toBeTruthy();
 });
 
 it('tries the bank list again when it can’t be read', async () => {
