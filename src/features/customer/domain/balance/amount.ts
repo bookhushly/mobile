@@ -21,3 +21,7 @@ export function amountText(amount: number): string {
   const kobo = Math.round(amount * 100);
   return tidyAmount(kobo % 100 === 0 ? String(kobo / 100) : (kobo / 100).toFixed(2));
 }
+
+/** The same words with every amount covered, for when the balance is hidden. */
+export const coverAmounts = (words: string): string =>
+  words.replace(/₦\d[\d,]*(?:\.\d+)?/g, '₦••••••');

@@ -145,6 +145,20 @@ export function afterPendingVerify(
   return nowMs - created >= PENDING_REINIT_MS ? 'initialize' : 'wait';
 }
 
+/**
+ * Before paying from the wallet over a pending payment: true while nobody can say how that one
+ * stands (the provider couldn't be asked, or its answer didn't add up) and it is recent enough to
+ * still take their money. The same wait as for another card payment.
+ */
+export const earlierUnclear = (
+  v: PayVerdict,
+  providerStatus: string | null | undefined,
+  pendingCreatedAtIso: string,
+  nowMs: number,
+): boolean =>
+  providerStatus == null &&
+  afterPendingVerify(v, providerStatus, pendingCreatedAtIso, nowMs) === 'wait';
+
 // ── The flow reducer ─────────────────────────────────────────────────────────────────────────────
 //
 // Checking (P6, amended 4c.1 V1): on return from the browser (and on Check again) verify runs

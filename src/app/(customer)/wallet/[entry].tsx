@@ -5,13 +5,16 @@ import { WalletEntryScreen } from '@/features/customer/screens/WalletEntryScreen
 
 export { ScreenError as ErrorBoundary } from '@/shared/ui/ScreenError';
 
+/** "refund:<id>". Anything else in a link is never sent to our server. */
+const ENTRY_ID = /^[\w:-]+$/;
+
 export default function WalletEntryRoute() {
   const { entry } = useLocalSearchParams<{ entry: string }>();
   const state = useAuth((s) => s.state);
   return (
     <WalletEntryScreen
       userId={state.status === 'signedIn' ? state.userId : ''}
-      id={typeof entry === 'string' ? entry : ''}
+      id={typeof entry === 'string' && ENTRY_ID.test(entry) ? entry : ''}
       onBack={() => {
         if (router.canGoBack()) router.back();
         else router.replace('/wallet');

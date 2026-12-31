@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+  type UseQueryOptions,
+} from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import {
@@ -52,7 +57,8 @@ export const isVendorWallet = (e: ApiError | null): boolean =>
 /** `at`: when it was read. `gen`: taken before it was, so a sign-out meanwhile drops the save. */
 type Seen = { balance: Balance; at: number; gen: number };
 
-function useSeenBalance(userId: string, refetchInterval: number | false) {
+type Interval = UseQueryOptions<Seen>['refetchInterval'];
+function useSeenBalance(userId: string, refetchInterval: Interval) {
   return useQuery<Seen>({
     ...moneyQuery,
     queryKey: customerKeys.balance(userId),
@@ -67,10 +73,14 @@ function useSeenBalance(userId: string, refetchInterval: number | false) {
 
 /** The balance on its own. `watch`: money may be on its way in, so it is looked at again. */
 export function useWalletBalance(userId: string, isFocused: boolean, watch = false) {
-  const q = useSeenBalance(userId, isFocused && watch ? WATCH_MS : false);
+  const q = useSeenBalance(userId, ({ state }) =>
+    isFocused && (watch || state.status === 'error') ? WATCH_MS : false,
+  );
   useFocusRefetch(isFocused && userId !== '', q);
   return {
     wallet: q.isError ? null : (q.data?.balance ?? null),
+    /** The last one read, also when it can't be read now. */
+    seen: q.data?.balance ?? null,
     /** An amount that isn't in yet, or is being read again. */
     reading: q.isFetching,
   };
@@ -180,7 +190,8 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
     canWithdraw: withdraw.isError ? undefined : withdraw.data,
     canAdd: add.isError ? undefined : add.data,
     settled: !activity.isPending && !withdraw.isPending && !add.isPending,
-    vendor: isVendorWallet(apiErrorOf(activity.error)),
+    // Either read says it: the list alone may be the one that failed.
+    vendor: seen?.balance.vendor === true || isVendorWallet(apiErrorOf(activity.error)),
     trying: balance.isFetching,
     hasMore: activity.hasNextPage && status === 'ready',
     loadingMore: activity.isFetchingNextPage,

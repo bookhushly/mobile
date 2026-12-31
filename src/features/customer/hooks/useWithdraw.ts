@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
-import { withdraw, withdrawOptions } from '@/features/customer/api/balanceApi';
+import { getBankAccount, withdraw, withdrawOptions } from '@/features/customer/api/balanceApi';
 import {
   codeOf,
   doubtWords,
@@ -108,9 +108,16 @@ export function useWithdraw(userId: string) {
         const next = await withdrawOptions(api);
         if (next.ok) qc.setQueryData(customerKeys.withdrawOptions(userId), next.value);
         const split = next.ok ? splitFor(next.value, a.amount, clock.serverNow()) : null;
-        if (split !== null && split.problem === null) {
+        let bank = a.bank;
+        if (split !== null && split.toBank > 0 && bank === null) {
+          const saved = await getBankAccount(api);
+          bank = saved.ok ? saved.value : null;
+        }
+        // Money for the bank is never asked about without the bank's name.
+        const named = split !== null && (split.toBank === 0 || bank !== null);
+        if (split !== null && split.problem === null && named) {
           setAsked({
-            bank: a.bank,
+            bank,
             amount: a.amount,
             toBank: split.toBank,
             toSource: split.toSource,

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import type { PayFor } from '@/features/customer/domain/checkout/walletChoice';
+import { registerAlwaysWipe } from '@/shared/lib/signOutGuard';
 
 // Adding money for a booking, between its Pay page and Add money: how much it is short by, and
 // what came in. In memory only, never a link parameter: with the price it gives away their
@@ -38,3 +39,8 @@ export const useShortBy = (userId: string, pay: PayFor | null): number | null =>
   useStore((s) => (pay === null ? null : (s.short[keyOf(userId, pay)] ?? null)));
 export const useCredited = (userId: string, pay: PayFor): number | null =>
   useStore((s) => s.credited[keyOf(userId, pay)] ?? null);
+
+registerAlwaysWipe(() => {
+  payTopup.clear();
+  return Promise.resolve();
+});

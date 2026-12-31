@@ -175,6 +175,8 @@ export function PayFooter({
       {payInApp && wallet?.action === 'add' ? (
         <Button
           label={`Add ${formatNaira(wallet.amount)}`}
+          // While the new balance is read: the old one would have them add twice.
+          loading={starting}
           disabled={!canPay}
           onPress={onAdd}
           testID="pay-add"

@@ -29,7 +29,8 @@ export function useRequestScreen<R extends RfqRow, B>(
   id: string,
 ) {
   const q = useRfqRequest(kind, userId, id);
-  useFocusRefetch(useIsFocused(), q);
+  const isFocused = useIsFocused();
+  useFocusRefetch(isFocused, q);
   const r = q.request;
   const actions = useRfqActions(kind, userId, id);
   const review = useRfqReview(kind, userId, id);
@@ -78,9 +79,29 @@ export function useRequestScreen<R extends RfqRow, B>(
   // Someone with money in their wallet chooses first; for everyone else the checkout opens.
   const chooses = way.choice !== null && way.choice.state !== 'off' && way.hasMoney;
   const priced = charge.data !== undefined || charge.isError;
+  // Only while they are looking at it: a slow read must not open a payment page over something
+  // else, and leaving forgets that it was asked for.
   useEffect(() => {
+    if (!isFocused || cancelling) return;
     if (asked && matched && way.settled && priced && takePayOnOpen(id) && !chooses) startPay();
-  }, [asked, matched, way.settled, priced, chooses, id, takePayOnOpen, startPay]);
+  }, [
+    isFocused,
+    cancelling,
+    asked,
+    matched,
+    way.settled,
+    priced,
+    chooses,
+    id,
+    takePayOnOpen,
+    startPay,
+  ]);
+  useEffect(() => {
+    if (!isFocused) return;
+    return () => {
+      takePayOnOpen(id);
+    };
+  }, [isFocused, id, takePayOnOpen]);
   const payNow = () => {
     // Pressed before the wallet was read: it isn't opened a second time by itself.
     takePayOnOpen(id);

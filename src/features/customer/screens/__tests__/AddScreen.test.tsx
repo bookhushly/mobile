@@ -12,7 +12,9 @@ import { err, ok } from '@/shared/lib/result';
 import { plainKv } from '@/shared/platform/storage';
 import { Text } from '@/shared/ui';
 
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
+jest.mock('@/shared/platform/usePreventCapture');
 jest.mock('@/shared/api/instance', () => ({
   api: {},
   clock: { serverNow: () => Date.parse('2026-12-31T13:20:00Z') },
@@ -339,6 +341,24 @@ describe('for a booking', () => {
       expect(onCredited.mock.calls).toEqual([[8000]]);
     });
     expect(screen.queryByText('It’s in your wallet, Ada')).toBeNull();
+  });
+
+  it('with another page open on top, it is noted but nothing is closed', async () => {
+    const onCredited = jest.fn();
+    api.startTopup.mockResolvedValue(ok(started({ amount: 8000 })));
+    api.getTopup.mockResolvedValue(ok(started({ amount: 8000, status: 'credited' })));
+    const h = await show({ short: 8000, onCredited });
+    await screen.findByRole('button', { name: 'Add ₦8,000' });
+    open.mockImplementationOnce(() => {
+      mockFocused = false;
+      return Promise.resolve('back');
+    });
+    await press('Add ₦8,000');
+    await waitFor(() => {
+      expect(onCredited).toHaveBeenCalledTimes(1);
+    });
+    expect(h.onBack).not.toHaveBeenCalled();
+    mockFocused = true;
   });
 
   it('coming back without paying doesn’t say it is in', async () => {

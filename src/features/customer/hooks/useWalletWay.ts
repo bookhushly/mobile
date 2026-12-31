@@ -56,7 +56,10 @@ export function useWalletWay(
   const credited = useCredited(userId, pay);
   // They went to add money for this, and it may come in after they are back here.
   const waiting = useShortBy(userId, pay) !== null && credited === null;
-  const { wallet, reading } = useWalletBalance(userId, isFocused, waiting);
+  const { wallet: current, seen, reading } = useWalletBalance(userId, isFocused, waiting);
+  // One failed read never moves them from their wallet to the card: the server checks it anyway.
+  // Not after adding money: the last one is from before it, and would ask for more.
+  const wallet = current ?? (credited === null ? seen : null);
   const options = useAddOptions(userId, isFocused);
   const [chosen, setChosen] = useState<PayWay | null>(null);
   const canAdd = options.isError ? undefined : options.data;

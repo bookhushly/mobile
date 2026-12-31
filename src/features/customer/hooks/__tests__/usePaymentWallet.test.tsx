@@ -249,15 +249,12 @@ it('not enough, or a new price: back to the page, and nothing is sent by itself'
   expect(payIt).toHaveBeenCalledTimes(2);
 });
 
-it('refused: the reason, and no Try again', async () => {
+it('refused: back to the page with the reason, where the card still works', async () => {
   payIt.mockResolvedValue(says(409, 'event_ended'));
   const { result, press } = await setup('event');
   await press('pay');
-  expect(result.current.state).toEqual({
-    step: 'startError',
-    words: 'The reason. Nothing was taken.',
-    action: null,
-  });
+  expect(result.current.state).toEqual({ step: 'review' });
+  expect(result.current.notice).toBe('The reason. Nothing was taken.');
 });
 
 it('the hold ended before the tap: nothing is sent', async () => {
@@ -280,3 +277,20 @@ it('back later and paying by card: the wallet payment is found, finished, and ca
   expect(result.current.fromWallet).toBe(true);
   expect(initializePayment).not.toHaveBeenCalled();
 });
+
+it.each([null, undefined])(
+  'an earlier payment nobody can speak for (%s) stops the wallet while it is recent',
+  async (provider_status) => {
+    check.mockResolvedValue(pending);
+    verify.mockResolvedValue(verified({ provider_status }));
+    const { result, press } = await setup();
+    await press('pay');
+    expect(payIt).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual({ step: 'review' });
+    expect(result.current.notice).toMatch(/couldn’t check your earlier payment/);
+    // Old enough that it can't be paid any more.
+    jest.setSystemTime(NOW + 14 * MIN);
+    await press('pay');
+    expect(payIt).toHaveBeenCalledTimes(1);
+  },
+);

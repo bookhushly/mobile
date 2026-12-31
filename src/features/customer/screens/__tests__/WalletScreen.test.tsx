@@ -293,3 +293,17 @@ it('says what is happening to money being added in place of its own news, unless
   expect(await screen.findByText('We can’t reach your wallet, Ada')).toBeTruthy();
   expect(screen.queryByText('We’re confirming your ₦20,000, Ada')).toBeNull();
 });
+
+it('a hidden balance isn’t told by the card under it either', async () => {
+  useBalanceHidden.setState({ hidden: true });
+  answers({ can: { ...CAN, enabled: false } });
+  await open();
+  expect(await screen.findByText(/^Your ₦•••••• is safe here, Ada/)).toBeTruthy();
+  expect(screen.queryByText(/₦52,500 is safe/)).toBeNull();
+});
+
+it('never shows a vendor’s earnings as a wallet, also when the list can’t be read', async () => {
+  answers({ wallet: wallet({ known: null, vendor: true }), entries: DOWN });
+  await open();
+  expect(await screen.findByText('Your money is in your earnings')).toBeTruthy();
+});

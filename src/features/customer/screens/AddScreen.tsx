@@ -25,7 +25,7 @@ import { VendorAway } from '@/features/customer/ui/wallet/VendorAway';
 import { WalletLost } from '@/features/customer/ui/wallet/WalletLost';
 import { formatNaira } from '@/shared/lib/formatNaira';
 import { space } from '@/shared/theme';
-import { Button, Header, Screen, Skeleton } from '@/shared/ui';
+import { Button, Header, Screen, Skeleton, Text, useAnnounce } from '@/shared/ui';
 
 type Props = {
   userId: string;
@@ -33,7 +33,7 @@ type Props = {
   payFor?: {
     /** How much it is short by, when that is known. */
     short: number | null;
-    /** Our server says the money is in. Nothing is paid: they come back to its Pay button. */
+    /** Our server says the money is in. Nothing is paid: `onBack` leads to its Pay button. */
     onCredited: (amount: number) => void;
   } | null;
   onBack: () => void;
@@ -48,9 +48,19 @@ type Props = {
   renderWallet: (about: WalletCard, onAdd: () => void) => ReactNode;
 };
 
-const Loading = ({ label, onBack }: { label: string; onBack: () => void }) => (
+/** `words`: also on screen, for someone who has just paid. */
+const Loading = ({
+  label,
+  words = false,
+  onBack,
+}: {
+  label: string;
+  words?: boolean;
+  onBack: () => void;
+}) => (
   <Screen scroll header={<Header title="Add money" left={<BackButton onPress={onBack} />} />}>
     <View accessible accessibilityLabel={label} style={{ gap: space.s7 }}>
+      {words ? <Text variant="bodyStrong">{label}</Text> : null}
       <Skeleton height={64} />
       <Skeleton height={48} radius="rFull" />
       <Skeleton height={80} radius="r4" />
@@ -154,18 +164,29 @@ function Form({ flow, notice, ...p }: Props & { flow: Flow; notice: WalletCard |
 function Returned({ flow, watched, ...p }: Props & { flow: Flow; watched: Watched }) {
   const { profile } = useProfile(p.userId);
   const name = profile?.name.trim().split(/\s+/)[0] ?? null;
-  const { view, loading } = useTopup(p.userId, watched, name, useIsFocused());
+  const isFocused = useIsFocused();
+  const { view, loading } = useTopup(p.userId, watched, name, isFocused);
   const added = view.show === 'added';
-  const { payFor } = p;
-  // Once: a second time would leave the booking's page too.
+  // "Added" says it itself, with the amount.
+  useAnnounce(loading || added ? null : `${view.card.heading}. ${view.card.line}`, true);
+  const { payFor, onBack } = p;
+  // Known at once, but they go back only from this page: with another one open on top (the chat),
+  // going back would close that one.
   const told = useRef(false);
+  const left = useRef(false);
   useEffect(() => {
-    if (!added || payFor == null || told.current) return;
-    told.current = true;
-    payFor.onCredited(watched.amount);
-  }, [added, payFor, watched.amount]);
+    if (!added || payFor == null) return;
+    if (!told.current) {
+      told.current = true;
+      payFor.onCredited(watched.amount);
+    }
+    if (isFocused && !left.current) {
+      left.current = true;
+      onBack();
+    }
+  }, [added, payFor, watched.amount, isFocused, onBack]);
   if (loading || (added && payFor != null))
-    return <Loading label="Checking your payment" onBack={p.onBack} />;
+    return <Loading label="Checking your payment" words onBack={p.onBack} />;
   switch (view.show) {
     case 'added':
       return (

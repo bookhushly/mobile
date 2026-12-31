@@ -49,7 +49,6 @@ export default function AddRoute() {
               short,
               onCredited: (amount) => {
                 payTopup.credit(userId, pay, amount);
-                back();
               },
             }
       }

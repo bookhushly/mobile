@@ -1,4 +1,9 @@
-import { amountText, readAmount, tidyAmount } from '@/features/customer/domain/balance/amount';
+import {
+  amountText,
+  readAmount,
+  tidyAmount,
+  coverAmounts,
+} from '@/features/customer/domain/balance/amount';
 
 it.each([
   ['1234567', '1,234,567'],
@@ -18,4 +23,10 @@ it('reads it back, and writes a server amount as it would be typed', () => {
   expect(readAmount('')).toBeNull();
   expect(amountText(52500)).toBe('52,500');
   expect(amountText(52500.5)).toBe('52,500.50');
+});
+
+it('covers every amount in a sentence, for a hidden balance', () => {
+  expect(coverAmounts('Your ₦52,500 is safe here. ₦1,000.50 is on hold')).toBe(
+    'Your ₦•••••• is safe here. ₦•••••• is on hold',
+  );
 });

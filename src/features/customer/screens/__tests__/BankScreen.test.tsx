@@ -8,6 +8,7 @@ import { errorFromResponse, type ApiError } from '@/shared/lib/errors';
 import { err, ok } from '@/shared/lib/result';
 
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('@/shared/platform/usePreventCapture');
 jest.mock('@/shared/api/instance', () => ({
   api: {},
   clock: { serverNow: () => Date.parse('2026-12-31T13:20:00Z') },

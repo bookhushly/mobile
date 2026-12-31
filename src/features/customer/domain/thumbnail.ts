@@ -70,6 +70,9 @@ export function thumbnailUrl(
 ): string | null {
   if (typeof src !== 'string' || src.trim() === '') return null;
   const p = partsOf(src);
+  // The server's own thumbnail (the wallet's photos): the same picture at the width asked for.
+  if (p?.scheme === 'https' && p.host === 'bookhushly.com' && p.path === '/_next/image')
+    return src.replace(/([?&]w=)\d+/, `$1${String(snapWidth(width))}`);
   if (p === null || p.scheme !== 'https' || !hostAllowed(p.host)) return src;
   if (NOT_RESIZABLE.test(p.path)) return src;
   return `${ORIGIN}/_next/image?url=${encodeURIComponent(src)}&w=${String(snapWidth(width))}&q=${String(QUALITY)}`;

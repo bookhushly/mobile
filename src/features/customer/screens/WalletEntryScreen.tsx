@@ -35,6 +35,14 @@ type Props = {
   onHelp: () => void;
 };
 
+/** What the dot shows, for a screen reader. A finished step has its time. */
+const SPOKEN: Partial<Record<string, string>> = {
+  now: 'in progress',
+  wait: 'waiting',
+  next: 'not yet',
+  back: 'came back',
+};
+
 function Steps({ steps, now }: { steps: ActivityDetail['steps']; now: number }) {
   return (
     <Card>
@@ -45,7 +53,7 @@ function Steps({ steps, now }: { steps: ActivityDetail['steps']; now: number }) 
           <View
             key={`${s.title}${String(i)}`}
             accessible
-            accessibilityLabel={[s.title, at].filter((w) => w !== null).join(', ')}
+            accessibilityLabel={[s.title, at, SPOKEN[s.state]].filter((w) => w != null).join(', ')}
             style={{ flexDirection: 'row', gap: space.s5 }}
           >
             <View style={{ alignItems: 'center', width: DOT }}>

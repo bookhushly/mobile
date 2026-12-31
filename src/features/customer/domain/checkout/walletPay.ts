@@ -25,6 +25,9 @@ export const NOT_TAKEN = 'We couldn’t take this payment. Nothing was taken, so
 export const NOT_SURE = 'We couldn’t tell if this was paid. Try again: you won’t be charged twice.';
 export const STILL_CLEARING =
   'Your earlier payment is still going through. Paying again now could charge you twice.';
+/** Nobody could say how the earlier one stands: it may still take their money. */
+export const CANT_CHECK_EARLIER =
+  'We couldn’t check your earlier payment yet. Wait a few minutes before you pay again.';
 
 /** The server's words for these aren't sentences for a customer. */
 const REFUSED: ReadonlyMap<string, string> = new Map([
@@ -35,7 +38,7 @@ const REFUSED: ReadonlyMap<string, string> = new Map([
 function field(e: ApiError, key: string): unknown {
   const body = 'body' in e ? e.body : undefined;
   return typeof body === 'object' && body !== null
-    ? (body as Record<string, unknown>)[key]
+    ? (Reflect.get(body, key) as unknown)
     : undefined;
 }
 

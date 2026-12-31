@@ -7,8 +7,10 @@ import { IdentityForm } from '@/features/customer/ui/wallet/IdentityForm';
 import { errorFromResponse, type ApiError } from '@/shared/lib/errors';
 import { err, ok } from '@/shared/lib/result';
 import { plainKv } from '@/shared/platform/storage';
+import { usePreventCapture } from '@/shared/platform/usePreventCapture';
 
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('@/shared/platform/usePreventCapture');
 jest.mock('@/shared/api/instance', () => ({
   api: {},
   clock: { serverNow: () => Date.parse('2026-12-31T13:20:00Z') },
@@ -135,4 +137,13 @@ it('offers a person when it isn’t accepted, and another try when it wasn’t c
   expect(await screen.findByText('We can’t accept these details')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('identity-help'));
   expect(h.onHelp).toHaveBeenCalledTimes(1);
+});
+
+it('is kept out of screenshots, and says at the top that something is missing', async () => {
+  await show();
+  expect(usePreventCapture).toHaveBeenCalledWith('identity');
+  const missed = 'Some details are missing or need another look';
+  expect(screen.queryByText(missed)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Confirm it’s me' }));
+  expect(screen.getByText(missed)).toBeTruthy();
 });

@@ -22,6 +22,9 @@ import '@/features/customer/offline/actionMarks';
 import '@/features/customer/offline/checkoutStore';
 // And the last balance, kept for when there is no connection.
 import '@/features/customer/offline/balanceStore';
+// Top-ups started on this phone: their sign-out wipe is registered from the start too.
+import '@/features/customer/offline/topupStore';
+import '@/features/customer/offline/carPayStore';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import { authScreensAllowed, resolveRoute, shouldDropPending } from '@/features/mode/domain/route';
 import { useBrowseChoice } from '@/features/mode/hooks/useBrowseChoice';

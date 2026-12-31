@@ -32,7 +32,7 @@ jest.mock('@/features/customer/api/checkoutApi', () => ({
   verifyPayment: jest.fn(),
 }));
 jest.mock('@/features/customer/offline/carPayStore', () => ({
-  carPayStore: { get: jest.fn(), put: jest.fn(), drop: jest.fn() },
+  carPayStore: { get: jest.fn(), put: jest.fn(), drop: jest.fn(), generation: () => 0 },
 }));
 jest.mock('@/shared/api/instance', () => ({ api: {}, clock: { serverNow: () => mockNow } }));
 const mockNow = Date.parse('2026-12-01T10:00:00Z');
@@ -303,7 +303,7 @@ describe('from the wallet', () => {
       expect(mocked.wallet.mock.calls).toEqual([[{}, type, 'r1', 114000]]);
       expect(mocked.browser).not.toHaveBeenCalled();
       expect(mocked.store.put.mock.calls).toEqual([
-        ['u1', `${type}:r1`, expect.objectContaining({ reference: 'W1', url: '' })],
+        ['u1', `${type}:r1`, expect.objectContaining({ reference: 'W1', url: '' }), 0],
       ]);
       expect(result.current.state).toEqual({ kind: 'paid' });
     },
@@ -359,5 +359,23 @@ describe('from the wallet', () => {
     expect(result.current.state).toMatchObject({
       words: expect.stringMatching(/Nothing was taken/) as string,
     });
+  });
+});
+
+it('an earlier payment nobody can speak for stops the wallet', async () => {
+  mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:55:00Z'));
+  mocked.verify.mockResolvedValue({
+    ok: true,
+    value: { verified: false, status: 'pending', provider_status: null },
+  });
+  const { result } = await hook();
+  await act(async () => {
+    result.current.payWithWallet(114000);
+    await Promise.resolve();
+  });
+  expect(mocked.wallet).not.toHaveBeenCalled();
+  expect(result.current.state).toMatchObject({
+    kind: 'error',
+    words: expect.stringMatching(/couldn’t check your earlier payment/) as string,
   });
 });

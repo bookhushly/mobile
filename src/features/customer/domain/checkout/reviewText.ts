@@ -42,7 +42,9 @@ export type ReviewSummary = {
   image: string | null;
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+// As the server rounds it (web `lib/payment/pricing.js`): the wallet pays exactly what is shown, so
+// one kobo of difference would refuse it every time.
+const round2 = (n: number) => Number(n.toFixed(2));
 
 /** The service charge estimate; initialise computes the real one. Null when there is none. */
 export function chargeEstimate(

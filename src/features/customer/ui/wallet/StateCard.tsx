@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, CircleAlert, Clock } from 'lucide-react-native';
 import { Fragment, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import type { Step } from '@/features/customer/domain/balance/walletState';
 import { borderWidth, color, radius, space } from '@/shared/theme';
@@ -82,9 +82,35 @@ function Track({ from, to }: { from: string; to: string }) {
   );
 }
 
-/** Where the money is, left to right. */
+/** A long word ("Bookhushly") at the normal size, and what the card's sides take. */
+const WORD = 76;
+const SIDES = 83;
+
+/** Where the money is, left to right; one under the other when the words wouldn't fit. */
 export function Steps({ steps }: { steps: readonly Step[] }) {
   const last = steps.length - 1;
+  const { width, fontScale } = useWindowDimensions();
+  if (WORD * fontScale > (width - SIDES) / steps.length)
+    return (
+      <View style={{ gap: space.s5 }}>
+        {steps.map((s) => (
+          <View
+            key={s.label}
+            accessible
+            accessibilityLabel={[s.label, s.note].filter((w) => w !== '').join(', ')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}
+          >
+            <StepDot state={s.state} />
+            <View style={{ flex: 1 }}>
+              <Text variant="labelSm">{s.label}</Text>
+              <Text variant="caption" tone="textMuted">
+                {s.note}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    );
   return (
     <View style={{ gap: space.s3 }}>
       <View

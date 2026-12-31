@@ -238,10 +238,10 @@ export function amountHint(
           : `The least you can withdraw is ${formatNaira(can.min)}`,
       wrong: true,
     };
-  return {
-    words: `You can withdraw up to ${formatNaira(can.amount)}`,
-    wrong: problem === 'insufficient_balance',
-  };
+  const most = `ou can withdraw up to ${formatNaira(can.amount)}`;
+  return problem === 'insufficient_balance'
+    ? { words: `That’s too much. Y${most}`, wrong: true }
+    : { words: `Y${most}`, wrong: false };
 }
 
 export function placeName({

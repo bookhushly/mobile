@@ -22,6 +22,7 @@ const record = z.record(z.string(), entry);
 const keyOf = (userId: string, requestId: string) => `${userId}:${requestId}`;
 
 export function createCarPayStore(kv: KeyValue, now: () => number = Date.now) {
+  let generation = 0;
   async function read(): Promise<Record<string, CarPayEntry>> {
     try {
       const raw = await kv.get(CAR_PAY_KEY);
@@ -39,15 +40,21 @@ export function createCarPayStore(kv: KeyValue, now: () => number = Date.now) {
     }
   }
   return {
+    /** Moves on every wipe; taken before the work whose answer will be written. */
+    generation: (): number => generation,
     async get(userId: string, requestId: string): Promise<CarPayEntry | null> {
       return (await read())[keyOf(userId, requestId)] ?? null;
     },
-    /** Throws when the write fails: the caller must not open a checkout it can't find again. */
-    async put(userId: string, requestId: string, e: CarPayEntry): Promise<void> {
+    /**
+     * Throws when the write fails: the caller must not open a checkout it can't find again.
+     * `gen`: a sign-out since then drops the write.
+     */
+    async put(userId: string, requestId: string, e: CarPayEntry, gen = generation): Promise<void> {
       const all = { ...(await read()), [keyOf(userId, requestId)]: e };
       const kept = Object.entries(all)
         .sort(([, a], [, b]) => b.startedAt - a.startedAt)
         .slice(0, CAR_PAY_MAX);
+      if (gen !== generation) return;
       await kv.set(CAR_PAY_KEY, JSON.stringify(Object.fromEntries(kept)));
     },
     async drop(userId: string, requestId: string): Promise<void> {
@@ -56,6 +63,7 @@ export function createCarPayStore(kv: KeyValue, now: () => number = Date.now) {
       await kv.set(CAR_PAY_KEY, JSON.stringify(Object.fromEntries(kept)));
     },
     async wipe(): Promise<void> {
+      generation += 1;
       await kv.delete(CAR_PAY_KEY);
     },
   };

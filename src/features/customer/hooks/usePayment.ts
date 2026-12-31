@@ -16,6 +16,7 @@ import {
 import {
   acceptReuse,
   afterPendingVerify,
+  earlierUnclear,
   flow,
   holdEndsAt as holdEnd,
   isPaymentUrl,
@@ -34,6 +35,7 @@ import {
   type PayVerdict,
 } from '@/features/customer/domain/checkout/paymentStatus';
 import {
+  CANT_CHECK_EARLIER,
   NOT_SURE,
   NOT_TAKEN,
   STILL_CLEARING,
@@ -552,6 +554,10 @@ export function usePayment(
           lookAgain(STILL_CLEARING);
           return;
         }
+        if (earlierUnclear(v.verdict, v.provider, createdAtIso, clock.serverNow())) {
+          lookAgain(CANT_CHECK_EARLIER);
+          return;
+        }
       }
       if (holdOver() && !unsure.current) {
         send({ type: 'lookAgain' });
@@ -606,11 +612,9 @@ export function usePayment(
           lookAgain(answer.words);
           return;
         case 'stop':
-          send({
-            type: 'startFailed',
-            words: answer.words,
-            action: answer.over ? 'startAgain' : null,
-          });
+          // Only the wallet was refused: the page still offers the card.
+          if (answer.over) send({ type: 'startFailed', words: answer.words, action: 'startAgain' });
+          else lookAgain(answer.words);
           return;
         case 'try_again':
           send({ type: 'startFailed', words: answer.words, action: 'tryAgain' });

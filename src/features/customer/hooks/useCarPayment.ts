@@ -17,13 +17,19 @@ import {
   planCarPay,
 } from '@/features/customer/domain/carRental/carPay';
 import { isPaidStatus } from '@/features/customer/domain/carRental/carStatus';
-import { isPaymentUrl, nextPollDelay } from '@/features/customer/domain/checkout/paymentFlow';
 import {
+  earlierUnclear,
+  isPaymentUrl,
+  nextPollDelay,
+} from '@/features/customer/domain/checkout/paymentFlow';
+import {
+  fromVerified,
   isDefinitiveFailure,
   providerStillProcessing,
   startErrorWords,
 } from '@/features/customer/domain/checkout/paymentStatus';
 import {
+  CANT_CHECK_EARLIER,
   NOT_SURE,
   NOT_TAKEN,
   walletPayAnswer,
@@ -298,7 +304,7 @@ export function useRfqPayment<R extends RfqRow, B>(
         return;
       }
       if (c.value.hasPending) {
-        const { reference } = c.value.payment;
+        const { reference, created_at: startedIso } = c.value.payment;
         const v = await verifyPayment(api, reference);
         if (!v.ok) {
           cantTell();
@@ -308,9 +314,15 @@ export function useRfqPayment<R extends RfqRow, B>(
           await settle(reference);
           return;
         }
+        const verdict = fromVerified(v.value);
+        if (earlierUnclear(verdict, v.value.provider_status, startedIso, clock.serverNow())) {
+          set({ kind: 'error', words: CANT_CHECK_EARLIER });
+          return;
+        }
       }
       // They left before it was sent: nothing is taken behind their back.
       if (!alive.current) return;
+      const gen = carPayStore.generation();
       const r = await payFromWallet(api, kind.requestType, id, shown);
       const answer = walletPayAnswer(r, { unsure });
       if (answer.next === 'try_again') setUnsure(answer.unsure);
@@ -320,11 +332,12 @@ export function useRfqPayment<R extends RfqRow, B>(
         case 'confirm':
           // Kept so an app closed now still settles it when the request is opened again.
           await carPayStore
-            .put(userId, payKey, {
-              reference: answer.reference,
-              url: '',
-              startedAt: clock.serverNow(),
-            })
+            .put(
+              userId,
+              payKey,
+              { reference: answer.reference, url: '', startedAt: clock.serverNow() },
+              gen,
+            )
             .catch(() => undefined);
           await settle(answer.reference, true);
           return;
