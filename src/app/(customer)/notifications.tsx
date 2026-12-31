@@ -32,6 +32,9 @@ export default function NotificationsRoute() {
             : { pathname: '/help/chat', params: { conversation } },
         );
       }}
+      onOpenWallet={(page) => {
+        router.push(page === 'bank' ? '/wallet/bank' : '/wallet');
+      }}
       onOpenListing={(kind, id) => {
         router.push({ pathname: '/listing/[kind]/[id]', params: { kind, id } });
       }}

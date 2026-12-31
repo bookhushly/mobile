@@ -9,6 +9,7 @@ import { RefundSheet } from '@/features/customer/ui/RefundSheet';
 import { ReviewSheet } from '@/features/customer/ui/ReviewSheet';
 
 const noop = () => undefined;
+const onSeeWallet = jest.fn();
 
 function cancelSheet(state: ActionState<CancelDone>, paid: boolean) {
   return (
@@ -26,6 +27,8 @@ function cancelSheet(state: ActionState<CancelDone>, paid: boolean) {
       onRetryQuote={noop}
       onRecheck={noop}
       onClose={noop}
+      onSeeWallet={onSeeWallet}
+      onDismissed={noop}
     />
   );
 }
@@ -46,6 +49,18 @@ describe('CancelSheet', () => {
         'We couldn’t confirm your refund. Contact us on bookhushly.com to check it.',
       ),
     ).toBeTruthy();
+  });
+
+  it('a refund that went to the wallet opens the wallet; one to a card does not offer it', async () => {
+    const done = (refundTo: 'wallet' | 'paymentMethod'): ActionState<CancelDone> => ({
+      kind: 'done',
+      value: { refunded: true, refundTo, refundAmount: 5000 },
+    });
+    await render(cancelSheet(done('paymentMethod'), true));
+    expect(screen.queryByRole('button', { name: 'See your wallet' })).toBeNull();
+    await screen.rerender(cancelSheet(done('wallet'), true));
+    await fireEvent.press(screen.getByRole('button', { name: 'See your wallet' }));
+    expect(onSeeWallet).toHaveBeenCalledTimes(1);
   });
 
   it('the money line sits in the summary card, above "This can’t be undone" (U7), one header', async () => {

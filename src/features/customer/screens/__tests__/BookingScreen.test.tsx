@@ -135,6 +135,7 @@ const h = {
   onShowTickets: jest.fn(),
   onShowCheckInCode: jest.fn(),
   onTransferred: jest.fn(),
+  onSeeWallet: jest.fn(),
   onHelp: jest.fn(),
   onPay: jest.fn(),
   onBookAgain: jest.fn(),

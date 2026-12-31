@@ -5,9 +5,11 @@ import {
   LogOut,
   MessageCircle,
   ShieldCheck,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import type { SavedItem } from '@/features/customer/api/savedDb';
@@ -24,12 +26,15 @@ import { BookingRail } from '@/features/customer/ui/BookingRail';
 import { JourneyCard } from '@/features/customer/ui/JourneyCard';
 import { SavedRail } from '@/features/customer/ui/SavedRail';
 import { useAvatar } from '@/features/customer/hooks/useAvatar';
+import { useWalletBalance } from '@/features/customer/hooks/useBalance';
+import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import { AvatarSheet } from '@/features/customer/ui/AvatarSheet';
 import { initials } from '@/features/customer/ui/initials';
 import { CHAT_WITH_NORA, HELP_CENTRE } from '@/features/customer/ui/noraWords';
 import { PICTURE_RISE, ProfileCard } from '@/features/customer/ui/ProfileCard';
 import { APP_VERSION, clock } from '@/shared/api/instance';
+import { formatNaira } from '@/shared/lib/formatNaira';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { formatNigerianPhone } from '@/shared/lib/phone';
 import { space } from '@/shared/theme';
@@ -76,6 +81,7 @@ type Props = {
   onTerms: () => void;
   /** Opens Edit profile, where every detail is changed in one form. */
   onEditProfile: () => void;
+  onWallet: () => void;
   onOpenBooking: (kind: BookingKind, id: string) => void;
   onOpenListing: (kind: SavedItem['kind'], id: string) => void;
   /** The Bookings and Saved tabs, from the rails' See all. */
@@ -94,6 +100,7 @@ export function AccountScreen({
   onHelp,
   onTerms,
   onEditProfile,
+  onWallet,
   onOpenBooking,
   onOpenListing,
   onSeeBookings,
@@ -102,6 +109,14 @@ export function AccountScreen({
   const { profile, loading, refetch } = useProfile(userId);
   const { avatar, choose } = useAvatar(userId);
   const [picking, setPicking] = useState(false);
+  const { wallet } = useWalletBalance(userId, useIsFocused());
+  const { hidden, load } = useBalanceHidden();
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const spendable = wallet === null || wallet.locked ? null : wallet.known?.spendable;
+  const walletLine =
+    spendable == null || hidden !== false ? 'Refunds and withdrawals' : formatNaira(spendable);
   const name = profile?.name ?? '';
   const shown = profile?.email ?? email;
   const my = useMyBookings(userId);
@@ -160,6 +175,17 @@ export function AccountScreen({
         />
       ) : null}
       {trip === null ? null : <JourneyCard journey={trip} onOpen={open} />}
+      {/* A vendor's money is in their earnings instead. */}
+      {wallet?.vendor === true ? null : (
+        <ListRow
+          title="Wallet"
+          subtitle={walletLine}
+          leading={<Icon as={Wallet} size="md" />}
+          onPress={onWallet}
+          trailing={<Icon as={ChevronRight} size="sm" tone="textSecondary" />}
+          testID="account-wallet"
+        />
+      )}
       {modeSwitcher}
       {rail.length === 0 ? null : (
         <Section title="Your bookings" count={all.length} onSeeAll={onSeeBookings}>

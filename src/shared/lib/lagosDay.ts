@@ -60,9 +60,12 @@ export function shortDate(d: IsoDate): string {
   return `${WEEKDAYS[new Date(utcMs(d)).getUTCDay()] ?? ''} ${String(day)} ${MONTHS[m - 1] ?? ''}`;
 }
 
+export const weekdayLong = (d: IsoDate): string =>
+  WEEKDAYS_LONG[new Date(utcMs(d)).getUTCDay()] ?? '';
+
 export function longDate(d: IsoDate): string {
   const [, m, day] = parts(d);
-  return `${WEEKDAYS_LONG[new Date(utcMs(d)).getUTCDay()] ?? ''} ${String(day)} ${MONTHS_LONG[m - 1] ?? ''}`;
+  return `${weekdayLong(d)} ${String(day)} ${MONTHS_LONG[m - 1] ?? ''}`;
 }
 
 export function stayRange(from: IsoDate, to: IsoDate): string {

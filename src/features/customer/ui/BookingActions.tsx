@@ -42,6 +42,8 @@ type Props = {
   today: IsoDate;
   /** After a transfer: leave the booking (it is no longer this user's). */
   onTransferred: () => void;
+  /** The refund went to the wallet: opens it, once the sheet is gone. */
+  onSeeWallet: () => void;
   /**
    * From a review request: open the review form once `target` is fresh (`ready`), if a review can
    * still be left. It ends for good when the user picks an action or the wait runs out.
@@ -62,6 +64,7 @@ export function BookingActions({
   target,
   today,
   onTransferred,
+  onSeeWallet,
   reviewRequest,
   reviewInCard = false,
   reviewTaps = 0,
@@ -107,42 +110,45 @@ export function BookingActions({
 
   // A transfer that landed: navigate once the sheet is gone. If the screen unmounts first (the
   // booking query was dropped), navigate from the cleanup instead.
-  const leaving = useRef(false);
-  const onLeave = useRef(onTransferred);
+  const leaving = useRef<'transferred' | 'wallet' | null>(null);
+  const onLeave = useRef({ transferred: onTransferred, wallet: onSeeWallet });
   useEffect(() => {
-    onLeave.current = onTransferred;
-  }, [onTransferred]);
+    onLeave.current = { transferred: onTransferred, wallet: onSeeWallet };
+  }, [onTransferred, onSeeWallet]);
   // iOS: Modal `onDismiss` has been missed under the New Architecture; leave anyway after this.
   const fallback = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       if (fallback.current !== null) clearTimeout(fallback.current);
-      if (leaving.current) {
-        leaving.current = false;
-        onLeave.current();
-      }
+      // Someone already on their way elsewhere isn't pulled to the wallet.
+      if (leaving.current === 'transferred') onLeave.current.transferred();
+      leaving.current = null;
     },
     [],
   );
   function leave() {
     if (fallback.current !== null) clearTimeout(fallback.current);
     fallback.current = null;
-    if (!leaving.current) return;
-    leaving.current = false;
-    onLeave.current();
+    const to = leaving.current;
+    if (to === null) return;
+    leaving.current = null;
+    onLeave.current[to]();
   }
-  function afterTransfer(o: ActionResult<TransferDone> | null) {
-    if (o?.kind !== 'done') return;
-    const to = o.value.transferredTo;
-    // Keyed by user (security S1); also tells the details screen not to read "not yours".
-    sentNotice.set(userId, row.id, to === '' ? null : maskEmail(to));
-    leaving.current = true;
+  function closeThenLeave(to: 'transferred' | 'wallet') {
+    leaving.current = to;
     setOpen(null);
     if (Platform.OS !== 'ios') {
       leave();
       return;
     }
     fallback.current = setTimeout(leave, LEAVE_FALLBACK_MS);
+  }
+  function afterTransfer(o: ActionResult<TransferDone> | null) {
+    if (o?.kind !== 'done') return;
+    const to = o.value.transferredTo;
+    // Keyed by user (security S1); also tells the details screen not to read "not yours".
+    sentNotice.set(userId, row.id, to === '' ? null : maskEmail(to));
+    closeThenLeave('transferred');
   }
 
   const latch = useUnsettled(userId, kind, row.id);
@@ -214,6 +220,11 @@ export function BookingActions({
           void cancel.recheck();
         }}
         onClose={close(cancel.reset)}
+        onSeeWallet={() => {
+          cancel.reset();
+          closeThenLeave('wallet');
+        }}
+        onDismissed={leave}
       />
       <RefundSheet
         visible={open === 'refund'}

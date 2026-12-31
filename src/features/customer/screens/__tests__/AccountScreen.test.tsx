@@ -3,6 +3,9 @@ import { openBrowserAsync } from 'expo-web-browser';
 
 import type { SavedItem } from '@/features/customer/api/savedDb';
 import type { MyBooking } from '@/features/customer/domain/myBookings';
+import { useWalletBalance } from '@/features/customer/hooks/useBalance';
+import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
+import type { Balance } from '@/features/customer/schemas/balance';
 import { useMyBookings } from '@/features/customer/hooks/useMyBookings';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useSaved } from '@/features/customer/hooks/useSaved';
@@ -13,6 +16,7 @@ import { Text } from '@/shared/ui';
 jest.mock('@/features/customer/hooks/useProfile', () => ({ useProfile: jest.fn() }));
 jest.mock('@/features/customer/hooks/useMyBookings', () => ({ useMyBookings: jest.fn() }));
 jest.mock('@/features/customer/hooks/useSaved', () => ({ useSaved: jest.fn() }));
+jest.mock('@/features/customer/hooks/useBalance', () => ({ useWalletBalance: jest.fn() }));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('@/shared/api/instance', () => ({
   APP_VERSION: '1.2.3',
@@ -101,6 +105,20 @@ function withTrips(upcoming: MyBooking[], past: MyBooking[], items: SavedItem[] 
   } as unknown as ReturnType<typeof useSaved>);
 }
 
+function withWallet(over: Partial<Balance> | null) {
+  const wallet: Balance = {
+    balance: 52500,
+    locked: false,
+    known: { spendable: 30000, on_hold: 22500, owed: 0 },
+    vendor: false,
+    ...over,
+  };
+  jest.mocked(useWalletBalance).mockReturnValue({
+    wallet: over === null ? null : wallet,
+    reading: false,
+  });
+}
+
 async function open(over: { modeSwitcher?: React.ReactNode } = {}) {
   const h = {
     onSignOut: jest.fn(),
@@ -109,6 +127,7 @@ async function open(over: { modeSwitcher?: React.ReactNode } = {}) {
     onTerms: jest.fn(),
     onChatWithNora: jest.fn(),
     onEditProfile: jest.fn(),
+    onWallet: jest.fn(),
     onOpenBooking: jest.fn(),
     onOpenListing: jest.fn(),
     onSeeBookings: jest.fn(),
@@ -122,6 +141,8 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   withTrips([], []);
+  withWallet(null);
+  useBalanceHidden.setState({ hidden: false });
 });
 
 afterEach(() => {
@@ -294,4 +315,33 @@ it('while the details load it says nothing about them', async () => {
   expect(screen.getByTestId('account-details-loading')).toBeTruthy();
   expect(screen.queryByText('Your account')).toBeNull();
   expect(screen.queryByText('Couldn’t load your details')).toBeNull();
+});
+
+it('the wallet row says what they can spend, and says no amount when it is not known or hidden', async () => {
+  withProfile(full);
+  withWallet({});
+  const h = await open();
+  await fireEvent.press(screen.getByRole('button', { name: 'Wallet, ₦30,000' }));
+  expect(h.onWallet).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['not read', null, false],
+  ['hidden', {}, true],
+  ['not known', { known: null }, false],
+  ['locked', { locked: true }, false],
+] as const)('the wallet row shows no amount: %s', async (_why, wallet, hidden) => {
+  withProfile(full);
+  withWallet(wallet);
+  useBalanceHidden.setState({ hidden });
+  await open();
+  expect(screen.getByRole('button', { name: 'Wallet, Refunds and withdrawals' })).toBeTruthy();
+  expect(screen.queryByText(/₦/)).toBeNull();
+});
+
+it('a vendor has earnings instead of a wallet', async () => {
+  withProfile(full);
+  withWallet({ vendor: true, known: null });
+  await open();
+  expect(screen.queryByTestId('account-wallet')).toBeNull();
 });

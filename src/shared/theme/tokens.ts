@@ -58,6 +58,11 @@ export const palette = {
   eventNight: '#1F1147',
   eventTint: 'rgba(20,10,48,0.66)',
   eventGold: '#FDE68A',
+  // The wallet's header (owner, 2026-12-31): the last place they booked under an ink tint, which
+  // keeps white text at 4.5:1 or more on any photo; its loading bars, and the chip on a card.
+  walletTint: 'rgba(20,20,20,0.66)',
+  walletBar: '#2B2B2B',
+  cardChip: '#D9C08A',
   // Confetti once a booking is paid, with gold and white. Never text, never a state.
   confettiPink: '#F472B6',
   confettiViolet: '#A78BFA',

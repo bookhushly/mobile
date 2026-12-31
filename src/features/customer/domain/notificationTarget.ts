@@ -10,6 +10,8 @@ import {
   SHARE_RECEIVED,
   SUPPORT_REPLY,
   supportConversation,
+  walletPageOf,
+  type WalletPage,
 } from '@/shared/push/pushTarget';
 import type { NotificationRow } from '@/features/customer/schemas/notifications';
 
@@ -22,6 +24,7 @@ export type NotificationTarget =
   | { kind: 'tab'; tab: 'bookings' | 'account' | 'explore' }
   /** A listing page (`/services/{id}`: the waitlist and follow notifications). */
   | { kind: 'listing'; listingKind: ListingKind; id: string }
+  | { kind: 'wallet'; page: WalletPage }
   | null;
 
 const CUSTOMER = '/dashboard/customer';
@@ -84,6 +87,9 @@ export function notificationTarget(
     const eventId = eventIdOf(n.data?.listing_id, n.link);
     if (eventId !== null) return { kind: 'listing', listingKind: 'event', id: eventId };
   }
+  // Before the booking it may name: "it's in your wallet" is about the money.
+  const wallet = walletPageOf(n.link);
+  if (wallet !== null) return { kind: 'wallet', page: wallet };
   const id = bookingIdOf(n.data);
   const review = n.type === REVIEW_REQUEST ? { review: true as const } : {};
   const hit = id === null ? undefined : myBookings?.find((b) => b.id === id);

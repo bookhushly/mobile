@@ -28,6 +28,7 @@ export async function showActions(
 ) {
   const qc = makeQueryClient();
   const onTransferred = jest.fn();
+  const onSeeWallet = jest.fn();
   const view = (reviewRequest?: ReviewRequest) => (
     <BookingActions
       userId={USER}
@@ -35,12 +36,13 @@ export async function showActions(
       target={target}
       today={TODAY}
       onTransferred={onTransferred}
+      onSeeWallet={onSeeWallet}
       reviewRequest={reviewRequest}
     />
   );
   const r = await render(view(opts.reviewRequest), { wrapper: wrapper(qc) });
   const setReviewRequest = (v: ReviewRequest) => r.rerender(view(v));
-  return { ...r, qc, onTransferred, setReviewRequest };
+  return { ...r, qc, onTransferred, onSeeWallet, setReviewRequest };
 }
 
 /** The Manage booking rows, in order. */

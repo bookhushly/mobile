@@ -24,6 +24,8 @@ type Handlers = {
   onShowCheckInCode: (bookingId: string) => void;
   /** After a transfer: back to Bookings (the booking is no longer this user's). */
   onTransferred: () => void;
+  /** A cancelled booking's refund went to the wallet. */
+  onSeeWallet: () => void;
   /** "Need help?": opens the Nora chat. */
   onHelp: () => void;
 } & PayHandlers;
@@ -108,6 +110,7 @@ function manage(
           // Not on the list's older copy: it may say the booking can't be reviewed yet.
           reviewRequest={p.openReview ? (b.fresh ? 'ready' : 'waiting') : undefined}
           onTransferred={p.onTransferred}
+          onSeeWallet={p.onSeeWallet}
           reviewTaps={reviewTaps}
         />
       )}

@@ -23,6 +23,8 @@ export type PushTarget =
   | { kind: 'event'; id: string }
   /** "Browse new hotels…": Explore. */
   | { kind: 'explore' }
+  /** Money in or out of the customer's wallet. */
+  | { kind: 'wallet'; page: WalletPage }
   | { kind: 'inbox' }
   | null;
 
@@ -36,6 +38,15 @@ export const REVIEW_REQUEST = 'review_request';
 /** The web's browse page (`/services`, a path or an absolute URL), which is Explore here. */
 export const isExploreLink = (link: unknown): boolean =>
   typeof link === 'string' && /^(?:https?:\/\/[^/]+)?\/services\/?(?:[?#].*)?$/i.test(link.trim());
+/** The web's wallet pages the app has too; any other one opens the wallet itself. */
+export type WalletPage = 'home' | 'bank';
+const WALLET_LINK =
+  /^(?:https?:\/\/[^/]+)?\/dashboard\/customer\/wallet(?:\/([^/?#]*))?(?:[/?#].*)?$/i;
+/** Which wallet page a web link is, or null when it isn't one. Untrusted. */
+export function walletPageOf(link: unknown): WalletPage | null {
+  const m = typeof link === 'string' ? WALLET_LINK.exec(link.trim()) : null;
+  return m === null ? null : m[1] === 'bank' ? 'bank' : 'home';
+}
 const conversationUuid = z.uuid();
 
 /** The conversation a `support_reply` names, when it is a UUID. */
@@ -104,6 +115,9 @@ export function pushTarget(data: unknown, mode: string): PushTarget {
     const id = eventIdOf(field(data, 'listing_id'), field(data, 'link'));
     return id === null ? { kind: 'inbox' } : { kind: 'event', id };
   }
+  // Before the booking it may name: "it's in your wallet" is about the money.
+  const wallet = walletPageOf(field(data, 'link'));
+  if (wallet !== null) return { kind: 'wallet', page: wallet };
   const bookingKind = field(data, 'booking_type');
   const bookingId = uuid(data, 'booking_id');
   if (isBookingKind(bookingKind) && bookingId !== null)

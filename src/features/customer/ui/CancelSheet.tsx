@@ -38,6 +38,9 @@ type Props = {
   onRetryQuote: () => void;
   onRecheck: () => void;
   onClose: () => void;
+  onSeeWallet: () => void;
+  /** iOS: the sheet has slid away. */
+  onDismissed: () => void;
 };
 
 // Spec E5 (Airbnb / Tripadvisor): what is cancelled and the honest money line, "This can't be
@@ -90,7 +93,15 @@ export function CancelSheet(p: Props) {
         message={cancelRefundLine(state.value, paidAtSend, quoteAtSend)}
       />
     );
-    footer = <Button label="Done" onPress={p.onClose} />;
+    footer =
+      state.value?.refunded === true && state.value.refundTo === 'wallet' ? (
+        <Stack gap="s3">
+          <Button label="See your wallet" onPress={p.onSeeWallet} />
+          <Button variant="secondary" label="Done" onPress={p.onClose} />
+        </Stack>
+      ) : (
+        <Button label="Done" onPress={p.onClose} />
+      );
   } else {
     body = (
       <Stack gap="s5">
@@ -146,6 +157,7 @@ export function CancelSheet(p: Props) {
       visible={p.visible}
       title="Cancel booking"
       onClose={p.onClose}
+      onDismissed={p.onDismissed}
       closeDisabled={busy}
       footer={footer}
       scroll

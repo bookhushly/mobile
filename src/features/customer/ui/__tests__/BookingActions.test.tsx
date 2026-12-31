@@ -641,6 +641,7 @@ describe('with the page’s top card (Booking details A)', () => {
         target={{ kind: 'hotel', row: ho(futureHotel) }}
         today="2026-10-13"
         onTransferred={jest.fn()}
+        onSeeWallet={jest.fn()}
         refundNote={{ title: 'Full refund until Mon 19 Oct, 2:00 pm', after: null }}
       />,
       { wrapper: wrapper(makeQueryClient()) },
@@ -657,6 +658,7 @@ describe('with the page’s top card (Booking details A)', () => {
         target={{ kind: 'event', row: pastEvent() }}
         today="2026-10-13"
         onTransferred={jest.fn()}
+        onSeeWallet={jest.fn()}
         reviewInCard
         reviewTaps={taps}
       />

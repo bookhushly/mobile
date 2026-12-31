@@ -34,6 +34,9 @@ export default function MyBookingRoute() {
       onBookAgain={(kind, listingId) => {
         router.push({ pathname: '/listing/[kind]/[id]', params: { kind, id: listingId } });
       }}
+      onSeeWallet={() => {
+        router.push('/wallet');
+      }}
       onHelp={() => {
         router.push('/help/chat');
       }}

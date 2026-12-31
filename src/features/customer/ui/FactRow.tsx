@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { borderWidth, color, space } from '@/shared/theme';
 import { Icon, Text, useDensity } from '@/shared/ui';
 
-type Props = {
+export type FactRowProps = {
   icon?: LucideIcon;
   /** Instead of an icon (the customer's picture). */
   leading?: ReactNode;
@@ -35,7 +35,7 @@ export function FactRow({
   spoken,
   ruled = false,
   testID,
-}: Props) {
+}: FactRowProps) {
   const d = useDensity();
   const label = spoken ?? [title, sub].filter((s) => s !== null).join(', ');
   const style = {

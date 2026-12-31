@@ -13,6 +13,16 @@ export const customerKeys = {
   notifications: (u: string) => ['customer', u, 'notifications'] as const,
   /** The bell's count (head request), apart from the list so the bell never loads 60 rows. */
   unreadCount: (u: string) => ['customer', u, 'unreadCount'] as const,
+  /** The customer's money (`/api/wallet*`). `wallet` below is the saved tickets. */
+  money: (u: string) => ['customer', u, 'money'] as const,
+  balance: (u: string) => ['customer', u, 'money', 'balance'] as const,
+  savedBalance: (u: string) => ['customer', u, 'money', 'saved'] as const,
+  activity: (u: string) => ['customer', u, 'money', 'activity'] as const,
+  activityEntry: (u: string, id: string) => ['customer', u, 'money', 'activity', id] as const,
+  withdrawOptions: (u: string) => ['customer', u, 'money', 'withdraw'] as const,
+  bankAccount: (u: string) => ['customer', u, 'money', 'bank'] as const,
+  /** The banks to choose from: the same for everyone, and no part of their money. */
+  banks: (u: string) => ['customer', u, 'banks'] as const,
   profile: (u: string) => ['customer', u, 'profile'] as const,
   /** The offline wallet as read from disk; only loaded when a network load has failed. */
   wallet: (u: string) => ['customer', u, 'wallet'] as const,

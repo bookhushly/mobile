@@ -66,7 +66,7 @@ export function Banner({
   announceOnMount = true,
   testID = 'banner',
 }: Props) {
-  useAnnounce(message, announceOnMount);
+  useAnnounce(title === undefined ? message : `${title}. ${message}`, announceOnMount);
   return (
     <View
       testID={testID}
