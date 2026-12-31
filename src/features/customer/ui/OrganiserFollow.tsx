@@ -4,7 +4,7 @@ import { OrganiserCard } from '@/features/customer/ui/OrganiserCard';
 
 type Props = { userId: string; vendorId: string; name: string };
 
-/** The organiser card with Follow (behind ORGANISER_FOLLOW_ENABLED; the screen decides when). */
+/** The organiser row with Follow (behind ORGANISER_FOLLOW_ENABLED; the screen decides when). */
 export function OrganiserFollow({ userId, vendorId, name }: Props) {
   const f = useFollow(userId, vendorId, name);
   return (

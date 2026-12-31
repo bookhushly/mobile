@@ -9,7 +9,7 @@ describe('refundPolicyText', () => {
       'Full refund if you cancel at least 48 hours before check-in. After that, one night is charged and the rest is refunded.',
     );
     expect(refundPolicyText('flexible', 'event')).toBe(
-      'Full refund if you cancel at least 24 hours before the event starts. After that, 50% back.',
+      'Full refund if you cancel at least 24 hours before the event starts. After that, 50% back. You can’t cancel on the day of the event.',
     );
     expect(refundPolicyText('non_refundable', 'event')).toBe(
       'Non-refundable. You get nothing back if you cancel.',

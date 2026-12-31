@@ -2,74 +2,63 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { initials } from '@/features/customer/ui/initials';
+import { useStacked } from '@/features/customer/ui/useStacked';
 import { FOLLOW_HINT } from '@/features/customer/ui/waitlistWords';
-import { borderWidth, color, radius, space } from '@/shared/theme';
-import { Text, useAnnounce, useDensity } from '@/shared/ui';
+import { color, radius, space } from '@/shared/theme';
+import { Text, useAnnounce } from '@/shared/ui';
 
 type Props = {
   name: string;
-  /** The Follow pill (behind ORGANISER_FOLLOW_ENABLED); none: the card is information only. */
+  /** The Follow pill (behind ORGANISER_FOLLOW_ENABLED); none: the row is information only. */
   follow?: { button: ReactNode; following: boolean; note: string | null };
 };
 
 /**
- * "Organised by", near the end of an event page as Eventbrite and Luma place it (Mobbin,
- * 2026-11-15): the organiser's initials in a circle (a named exception to the no-disc icon rule),
- * their name, and what they are; with following on, a Follow pill beside them and, until followed,
- * why ("Get told when they post a new event."). No followers count and no message button.
+ * Who hosts the event, under its name (owner, 2026-12-30, event page H): their initials as a small
+ * avatar and "Hosted by"; with following on, a Follow pill beside them and, until followed, why.
+ * No followers count, no message button.
  */
 export function OrganiserCard({ name, follow }: Props) {
-  const d = useDensity();
-  const size = d.minTarget + space.s5;
   const note = follow?.note ?? null;
   useAnnounce(note);
+  // Large text or a narrow phone: the pill drops under the words instead of squeezing them.
+  const stacked = useStacked();
   return (
-    <View
-      testID="organiser"
-      style={{
-        gap: space.s3,
-        padding: space.s5,
-        borderRadius: radius.r4,
-        borderCurve: 'continuous',
-        borderWidth: borderWidth.hairline,
-        borderColor: color.border,
-      }}
-    >
-      {/* Large text: the pill drops under the name rather than squeezing it (it wraps once the
-          name's half of the row and the pill no longer fit side by side). */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s5 }}>
-        {/* The organiser is one stop for a screen reader; the pill is its own. */}
+    <View testID="organiser" style={{ gap: space.s2 }}>
+      <View
+        style={
+          stacked
+            ? { gap: space.s3, alignItems: 'flex-start' }
+            : { flexDirection: 'row', alignItems: 'center', gap: space.s5 }
+        }
+      >
         <View
           accessible
-          accessibilityLabel={`Organised by ${name}`}
-          testID="organiser-info"
+          accessibilityLabel={`Hosted by ${name}`}
           style={{
-            flexGrow: 1,
-            flexShrink: 1,
-            flexBasis: '50%',
+            ...(stacked ? { alignSelf: 'stretch' } : { flex: 1 }),
             flexDirection: 'row',
             alignItems: 'center',
-            gap: space.s5,
+            gap: space.s3,
           }}
         >
           <View
             style={{
-              width: size,
-              height: size,
+              width: space.s8,
+              height: space.s8,
               borderRadius: radius.rFull,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: color.inverse,
+              backgroundColor: color.event.base,
             }}
           >
-            <Text variant="bodyStrong" tone="onInverse" maxScale={1.2}>
+            <Text variant="labelSm" tone="onInverse" maxScale={1} numberOfLines={1}>
               {initials(name, name)}
             </Text>
           </View>
-          <View style={{ flex: 1, gap: space.s2 }}>
-            <Text variant="bodyStrong">{name}</Text>
-            <Text variant="bodySm" tone="textSecondary">
-              Organiser
+          <View style={{ flex: 1 }}>
+            <Text variant="body" tone="textSecondary">
+              Hosted by <Text variant="bodyStrong">{name}</Text>
             </Text>
           </View>
         </View>

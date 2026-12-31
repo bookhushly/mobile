@@ -42,8 +42,7 @@ export const color = {
   // The scanner's dark surface (camera letterbox, top/bottom bars over the camera).
   inverse: palette.ink,
   onInverse: palette.white,
-  // The event hero (Luma's poster page): tiles raised off the ink, and its quieter text.
-  inverseRaised: palette.inkRaised,
+  // Quieter text on ink.
   onInverseMuted: palette.onInkMuted,
   accent: {
     // Score badge: white on green (5.3:1), like Expedia's "9.0 Wonderful".
@@ -85,6 +84,8 @@ export const color = {
     locations: [0, 0.55, 0.72, 0.86, 1] as const,
   },
   coverPill: palette.coverPill,
+  /** The blurred event photo behind an event's pages: its base, its tint and its accent text. */
+  event: { base: palette.eventNight, tint: palette.eventTint, accent: palette.eventGold },
   status: {
     neutral: { bg: palette.wash, fg: palette.neutral, solid: palette.neutral },
     success: { bg: palette.successWash, fg: palette.successInk, solid: palette.success },
@@ -111,6 +112,7 @@ export const textTone = {
   selectedText: color.selectedText,
   onInverse: color.onInverse,
   onInverseMuted: color.onInverseMuted,
+  onEvent: color.event.accent,
   successFg: color.status.success.fg,
   warningFg: color.status.warning.fg,
   dangerFg: color.status.danger.fg,

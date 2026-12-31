@@ -10,7 +10,7 @@ const cwd = jest.requireActual<{ cwd(): string }>('process').cwd();
 const WARM_FILES = [
   'features/auth/components/WelcomeSlides.tsx',
   'features/customer/ui/CategoryTiles.tsx',
-  'features/customer/ui/EventHero.tsx',
+  'features/customer/ui/EventHeading.tsx',
   'features/customer/ui/PromoCard.tsx',
   'features/customer/ui/Rail.tsx',
   'features/customer/ui/StayOverview.tsx',
