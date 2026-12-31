@@ -1,6 +1,7 @@
 import { Clock, Lock, Mail, Undo2 } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import type { WalletStep } from '@/features/customer/domain/checkout/walletChoice';
 import type { PriceLine } from '@/features/customer/domain/checkout/reviewText';
 import type { RefundNote } from '@/features/customer/domain/refundPolicy';
 import { FactRow } from '@/features/customer/ui/FactRow';
@@ -134,10 +135,21 @@ type FooterProps = {
   canPay: boolean;
   /** CHECKOUT_PAYMENTS_ENABLED: off keeps the 4a web hand-off in place of Pay. */
   payInApp: boolean;
+  /** The wallet is picked: what its button does. */
+  wallet: WalletStep | null;
   onPay: () => void;
+  onAdd: () => void;
 };
 
-export function PayFooter({ payable, starting, canPay, payInApp, onPay }: FooterProps) {
+export function PayFooter({
+  payable,
+  starting,
+  canPay,
+  payInApp,
+  wallet,
+  onPay,
+  onAdd,
+}: FooterProps) {
   return (
     <View style={{ gap: space.s3 }} testID="pay-footer">
       <View
@@ -149,14 +161,25 @@ export function PayFooter({ payable, starting, canPay, payInApp, onPay }: Footer
           gap: space.s3,
         }}
       >
-        {payInApp ? <Icon as={Lock} size="sm" tone="textSecondary" /> : null}
+        {payInApp && wallet === null ? <Icon as={Lock} size="sm" tone="textSecondary" /> : null}
         <View style={{ flexShrink: 1 }}>
-          <Text variant="bodySm" tone="textSecondary">
-            {payInApp ? 'You’ll pay on Paystack’s secure page' : 'Finish paying on bookhushly.com'}
+          <Text variant="bodySm" tone="textSecondary" align={wallet === null ? 'left' : 'center'}>
+            {wallet !== null
+              ? wallet.note
+              : payInApp
+                ? 'You’ll pay on Paystack’s secure page'
+                : 'Finish paying on bookhushly.com'}
           </Text>
         </View>
       </View>
-      {payInApp ? (
+      {payInApp && wallet?.action === 'add' ? (
+        <Button
+          label={`Add ${formatNaira(wallet.amount)}`}
+          disabled={!canPay}
+          onPress={onAdd}
+          testID="pay-add"
+        />
+      ) : payInApp ? (
         <Button
           label={`Pay ${formatNaira(payable)}`}
           loading={starting}

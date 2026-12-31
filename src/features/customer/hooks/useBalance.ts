@@ -65,9 +65,9 @@ function useSeenBalance(userId: string, refetchInterval: number | false) {
   });
 }
 
-/** The balance on its own, for Account's row. */
-export function useWalletBalance(userId: string, isFocused: boolean) {
-  const q = useSeenBalance(userId, false);
+/** The balance on its own. `watch`: money may be on its way in, so it is looked at again. */
+export function useWalletBalance(userId: string, isFocused: boolean, watch = false) {
+  const q = useSeenBalance(userId, isFocused && watch ? WATCH_MS : false);
   useFocusRefetch(isFocused && userId !== '', q);
   return {
     wallet: q.isError ? null : (q.data?.balance ?? null),

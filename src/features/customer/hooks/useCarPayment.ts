@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import {
   checkPayment,
   initializePayment,
+  payFromWallet,
   verifyPayment,
 } from '@/features/customer/api/checkoutApi';
 import {
@@ -22,6 +23,12 @@ import {
   providerStillProcessing,
   startErrorWords,
 } from '@/features/customer/domain/checkout/paymentStatus';
+import {
+  NOT_SURE,
+  NOT_TAKEN,
+  walletPayAnswer,
+} from '@/features/customer/domain/checkout/walletPay';
+import { checkoutKeys, customerKeys } from '@/features/customer/hooks/customerKeys';
 import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { CAR_KIND, type RfqKind, type RfqRow } from '@/features/customer/hooks/rfqKinds';
 import { carPayStore } from '@/features/customer/offline/carPayStore';
@@ -36,6 +43,8 @@ import { api, clock } from '@/shared/api/instance';
 // follows to that payment instead of an error; a payment landing after the request closed is
 // refunded (verify says `refunded`). The reference (and its URL) is on disk before the browser
 // opens; if that write fails, the browser doesn't open.
+// From the wallet one request takes the money. A lost answer may have taken it: it is never called
+// a failure, and the same request can be sent again.
 
 export type CarPayState =
   | { kind: 'idle' }
@@ -48,7 +57,7 @@ export type CarPayState =
   /** Paystack said failed: nothing was taken. */
   | { kind: 'failed' }
   /** The payment arrived after the request closed: the server refunds it. */
-  | { kind: 'refunded' }
+  | { kind: 'refunded'; wallet?: 'back' | 'coming' }
   | { kind: 'error'; words: string };
 
 const TRY_AGAIN = 'Couldn’t start payment. Check your connection and try again.';
@@ -84,6 +93,10 @@ export function useRfqPayment<R extends RfqRow, B>(
 ): {
   state: CarPayState;
   pay: () => void;
+  /** Pay from the wallet: `shown` is the total on the screen. */
+  payWithWallet: (shown: number) => void;
+  /** A wallet payment got no clear answer: it may have been taken. */
+  unsure: boolean;
   checkAgain: () => void;
   paymentOpen: () => Promise<'clear' | 'open' | 'unknown'>;
 } {
@@ -95,6 +108,7 @@ export function useRfqPayment<R extends RfqRow, B>(
   // Single flight: a second tap before React re-renders must not start another charge.
   const busy = useRef(false);
   const appSub = useRef<NativeEventSubscription | null>(null);
+  const [unsure, setUnsure] = useState(false);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -111,6 +125,7 @@ export function useRfqPayment<R extends RfqRow, B>(
     await Promise.all([
       qc.invalidateQueries({ queryKey: kind.keys.one(userId, id) }),
       qc.invalidateQueries({ queryKey: kind.keys.list(userId) }),
+      qc.invalidateQueries({ queryKey: customerKeys.money(userId) }),
     ]);
   };
 
@@ -121,13 +136,17 @@ export function useRfqPayment<R extends RfqRow, B>(
   };
 
   /** One verify, then the request polled on the shared schedule (up to 3 minutes). */
-  const settle = async (reference: string) => {
+  const settle = async (reference: string, wallet = false) => {
     set({ kind: 'checking' });
     const v = await verifyPayment(api, reference);
     if (v.ok && isLateRefund(v.value)) {
       await carPayStore.drop(userId, payKey).catch(() => undefined);
       await refresh();
-      set({ kind: 'refunded' });
+      set(
+        wallet
+          ? { kind: 'refunded', wallet: v.value.status === 'refunded' ? 'back' : 'coming' }
+          : { kind: 'refunded' },
+      );
       return;
     }
     if (v.ok && isDefinitiveFailure(v.value)) {
@@ -262,6 +281,83 @@ export function useRfqPayment<R extends RfqRow, B>(
     });
   };
 
+  const payWithWallet = (shown: number) => {
+    run(async () => {
+      const cantTell = () => {
+        set({ kind: 'error', words: unsure ? NOT_SURE : NOT_TAKEN });
+      };
+      set({ kind: 'starting' });
+      const c = await checkPayment(api, kind.requestType, id);
+      if (!c.ok) {
+        cantTell();
+        return;
+      }
+      if (c.value.hasPaid) {
+        setUnsure(false);
+        await settle(c.value.payment.reference, c.value.payment.provider === 'wallet');
+        return;
+      }
+      if (c.value.hasPending) {
+        const { reference } = c.value.payment;
+        const v = await verifyPayment(api, reference);
+        if (!v.ok) {
+          cantTell();
+          return;
+        }
+        if (v.value.verified || providerStillProcessing(v.value.provider_status)) {
+          await settle(reference);
+          return;
+        }
+      }
+      // They left before it was sent: nothing is taken behind their back.
+      if (!alive.current) return;
+      const r = await payFromWallet(api, kind.requestType, id, shown);
+      const answer = walletPayAnswer(r, { unsure });
+      if (answer.next === 'try_again') setUnsure(answer.unsure);
+      // Signed out says nothing about the try before it.
+      else if (r.ok || r.error.kind !== 'auth') setUnsure(false);
+      switch (answer.next) {
+        case 'confirm':
+          // Kept so an app closed now still settles it when the request is opened again.
+          await carPayStore
+            .put(userId, payKey, {
+              reference: answer.reference,
+              url: '',
+              startedAt: clock.serverNow(),
+            })
+            .catch(() => undefined);
+          await settle(answer.reference, true);
+          return;
+        case 'refunded':
+          await refresh();
+          set({ kind: 'refunded', wallet: answer.pending ? 'coming' : 'back' });
+          return;
+        case 'already_paid': {
+          const now = await checkPayment(api, kind.requestType, id);
+          if (now.ok && now.value.hasPaid) await settle(now.value.payment.reference);
+          else {
+            await refresh();
+            set({ kind: 'notYet' });
+          }
+          return;
+        }
+        case 'look_again':
+          await Promise.all([
+            refresh(),
+            qc.invalidateQueries({ queryKey: checkoutKeys.serviceCharge(kind.requestType) }),
+          ]);
+          set({ kind: 'error', words: answer.words });
+          return;
+        case 'stop':
+          await refresh();
+          set({ kind: 'error', words: answer.words });
+          return;
+        case 'try_again':
+          set({ kind: 'error', words: answer.words });
+      }
+    });
+  };
+
   const checkAgain = () => {
     run(async () => {
       const [c, stored] = await Promise.all([
@@ -273,7 +369,7 @@ export function useRfqPayment<R extends RfqRow, B>(
           ? c.value.payment.reference
           : stored?.reference;
       if (ref !== undefined) {
-        await settle(ref);
+        await settle(ref, c.ok && c.value.hasPaid && c.value.payment.provider === 'wallet');
         return;
       }
       if (await readsPaid()) {
@@ -313,7 +409,7 @@ export function useRfqPayment<R extends RfqRow, B>(
     return v.value.verified || providerStillProcessing(v.value.provider_status) ? 'open' : 'clear';
   };
 
-  return { state, pay, checkAgain, paymentOpen };
+  return { state, pay, payWithWallet, unsure, checkAgain, paymentOpen };
 }
 
 /** Car rental's name, kept for the car screens. */

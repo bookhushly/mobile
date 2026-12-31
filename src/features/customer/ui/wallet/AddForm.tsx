@@ -1,26 +1,27 @@
-import { Check, CreditCard, Landmark, Lock, type LucideIcon } from 'lucide-react-native';
+import { CreditCard, Landmark, Lock, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View, type ScrollView } from 'react-native';
 
 import {
   addHint,
   addProblem,
+  amountToAdd,
   quickAmounts,
   usualAmount,
   waysToAdd,
-  type Way,
   type WayKey,
 } from '@/features/customer/domain/balance/addMoney';
 import { amountText, readAmount } from '@/features/customer/domain/balance/amount';
 import type { WalletCard } from '@/features/customer/domain/balance/walletState';
 import type { AddSaid } from '@/features/customer/hooks/useAddMoney';
 import type { CanAdd } from '@/features/customer/schemas/balance';
+import { ChoiceCard, choiceInside, choiceOutline } from '@/features/customer/ui/ChoiceCard';
 import { HelpRow } from '@/features/customer/ui/HelpRow';
 import { AmountField } from '@/features/customer/ui/wallet/AmountField';
 import { BackButton } from '@/features/customer/ui/wallet/BackButton';
 import { StateCard } from '@/features/customer/ui/wallet/StateCard';
 import { formatNaira } from '@/shared/lib/formatNaira';
-import { borderWidth, color, radius, space } from '@/shared/theme';
+import { radius, space } from '@/shared/theme';
 import {
   Button,
   Header,
@@ -33,17 +34,6 @@ import {
 } from '@/shared/ui';
 
 const ICONS: Record<WayKey, LucideIcon> = { card: CreditCard, bank_transfer: Landmark };
-const MARK = 24;
-
-/** Chosen, app-wide: the violet wash with a 2 pt outline. The padding gives the border back. */
-const outline = (chosen: boolean, pressed: boolean) => ({
-  borderWidth: chosen ? borderWidth.thick : borderWidth.hairline,
-  borderColor: chosen ? color.selectedText : color.borderStrong,
-  backgroundColor: chosen ? color.selectedWash : pressed ? color.wash : color.surface,
-});
-const inside = (padding: number, chosen: boolean) =>
-  padding - (chosen ? borderWidth.thick - borderWidth.hairline : 0);
-
 type Choice = { chosen: boolean; disabled: boolean; onPress: () => void };
 
 function Quick({ amount, chosen, disabled, onPress }: Choice & { amount: number }) {
@@ -60,9 +50,9 @@ function Quick({ amount, chosen, disabled, onPress }: Choice & { amount: number 
         minHeight: d.minTarget,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: inside(space.s3, chosen),
+        paddingHorizontal: choiceInside(space.s3, chosen),
         borderRadius: radius.rFull,
-        ...outline(chosen, pressed),
+        ...choiceOutline(chosen, pressed),
       })}
     >
       <Text variant="label" numberOfLines={1} maxScale={1.3} tabular>
@@ -72,52 +62,12 @@ function Quick({ amount, chosen, disabled, onPress }: Choice & { amount: number 
   );
 }
 
-function WayCard({ way, chosen, disabled, onPress }: Choice & { way: Way }) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={`${way.name}, ${way.line}`}
-      accessibilityState={{ checked: chosen, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        gap: space.s5,
-        padding: inside(space.s5, chosen),
-        borderRadius: radius.r4,
-        borderCurve: 'continuous',
-        ...outline(chosen, pressed),
-      })}
-    >
-      <Icon as={ICONS[way.key]} size="md" />
-      <View style={{ flex: 1 }}>
-        <Text variant="bodyStrong">{way.name}</Text>
-        <Text variant="bodySm" tone="textSecondary">
-          {way.line}
-        </Text>
-      </View>
-      <View
-        style={{
-          width: MARK,
-          height: MARK,
-          borderRadius: radius.rFull,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderWidth: chosen ? 0 : borderWidth.thick,
-          borderColor: color.borderStrong,
-          backgroundColor: chosen ? color.selectedText : undefined,
-        }}
-      >
-        {chosen ? <Icon as={Check} size="xs" tone="onAction" strokeWidth={2.5} /> : null}
-      </View>
-    </Pressable>
-  );
-}
-
 type Props = {
   can: CanAdd;
   /** What they chose before, when they are trying again. */
   chosen: { amount: number; method: WayKey } | null;
+  /** How much a booking costs over what they have, when they are adding for one. */
+  short: number | null;
   /** Undefined while it isn't known. */
   spendable: number | undefined;
   busy: boolean;
@@ -135,6 +85,7 @@ type Props = {
 export function AddForm({
   can,
   chosen,
+  short,
   spendable,
   busy,
   said,
@@ -143,14 +94,17 @@ export function AddForm({
   onAdd,
   ...on
 }: Props) {
-  const [text, setText] = useState(() => amountText(chosen?.amount ?? usualAmount(can)));
+  const need = short === null ? null : amountToAdd(short, can);
+  const [text, setText] = useState(() =>
+    amountText(chosen?.amount ?? need?.amount ?? usualAmount(can)),
+  );
   const [picked, setPicked] = useState<WayKey | null>(chosen?.method ?? null);
   const ways = waysToAdd(can);
   const method = ways.find((w) => w.key === picked)?.key ?? ways[0]?.key ?? 'card';
   const amount = readAmount(text);
   const problem = addProblem(can, amount, method);
   const { words, wrong } = addHint(problem, spendable);
-  const quick = quickAmounts(can);
+  const quick = need === null ? quickAmounts(can) : [];
   const edit = (next: string) => {
     if (busy) return;
     setText(next);
@@ -210,6 +164,15 @@ export function AddForm({
       )}
       <View style={{ gap: space.s7 }}>
         <AmountField value={text} onChange={edit} hint={words} wrong={wrong} />
+        {need === null || short === null ? null : (
+          <Text variant="bodySm" align="center">
+            {need.note === 'minimum'
+              ? `The least you can add is ${formatNaira(can.min)}. What’s left over stays in your wallet.`
+              : need.note === 'in_parts'
+                ? `The most you can add at once is ${formatNaira(can.max)}. Add this first, then the rest.`
+                : `Your booking is ${formatNaira(short)} more than you have.`}
+          </Text>
+        )}
         {quick.length === 0 ? null : (
           <View
             accessibilityRole="radiogroup"
@@ -234,9 +197,11 @@ export function AddForm({
         <SectionHeader label="How will you pay?" />
         <View accessibilityRole="radiogroup" style={{ gap: space.s5 }}>
           {ways.map((way) => (
-            <WayCard
+            <ChoiceCard
               key={way.key}
-              way={way}
+              icon={ICONS[way.key]}
+              name={way.name}
+              line={way.line}
               chosen={way.key === method}
               disabled={busy}
               onPress={() => {

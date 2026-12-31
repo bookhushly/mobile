@@ -126,6 +126,17 @@ describe('useResumePayments', () => {
     });
   });
 
+  it('money sent back ends it: nothing is left to ask about', async () => {
+    await checkoutStore.put(entry('b1', 'ref1'));
+    verifyMock.mockResolvedValue(ok({ verified: false, status: 'refunded', refunded: true }));
+    stateMock.mockResolvedValue(polled('refunded', false));
+    const qc = makeQueryClient();
+    const invalidate = jest.spyOn(qc, 'invalidateQueries');
+    await mount(qc);
+    expect(await checkoutStore.get(USER, 'event', 'b1')).toBeNull();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: customerKeys.money(USER) });
+  });
+
   it('runs one entry at a time: an older payment gets verify then one status read', async () => {
     await checkoutStore.put(entry('b1', 'ref1', OLD));
     await checkoutStore.put(entry('b2', 'ref2', OLD));

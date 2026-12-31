@@ -8,10 +8,13 @@ import { rowPayState, type FlowState } from '@/features/customer/domain/checkout
 import type { StartErrorAction } from '@/features/customer/domain/checkout/paymentStatus';
 import { firstNameOf } from '@/features/customer/domain/bookingMoment';
 import {
+  helloWords,
+  noticeWords,
   payWords,
   ticketStub,
   type PayWordsState,
 } from '@/features/customer/domain/checkout/payWords';
+import { inWallet } from '@/features/customer/domain/checkout/walletChoice';
 import { isOnline } from '@/features/customer/domain/joinLink';
 import { eventRefund, isOnlinePlace } from '@/features/customer/domain/eventPage';
 import { useListing } from '@/features/customer/hooks/useListing';
@@ -32,6 +35,7 @@ import { useBooking } from '@/features/customer/hooks/useBooking';
 import { useServiceCharge } from '@/features/customer/hooks/useCheckoutData';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
 import { usePayment, type ReviewCancel, type PayKind } from '@/features/customer/hooks/usePayment';
+import { useWalletWay } from '@/features/customer/hooks/useWalletWay';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
 import { NoticeScreen } from '@/features/customer/screens/NoticeScreen';
 import { goingLine, goingTickets } from '@/features/customer/domain/checkout/goingWords';
@@ -43,6 +47,7 @@ import { BookedDone } from '@/features/customer/ui/checkout/BookedDone';
 import type { CrossSellItem } from '@/features/customer/domain/trips/trips';
 import { TripCrossSell } from '@/features/customer/ui/trips/TripCrossSell';
 import { PayCancel, PayFooter, PayReview } from '@/features/customer/ui/checkout/PayReview';
+import { PayMethod } from '@/features/customer/ui/checkout/PayMethod';
 import { PayPage } from '@/features/customer/ui/checkout/PayPage';
 import { PaySheet } from '@/features/customer/ui/checkout/PaySheet';
 import { PayStateFooter } from '@/features/customer/ui/checkout/PayStates';
@@ -71,6 +76,10 @@ type Props = {
   onDone: () => void;
   /** Nora, from a payment that went wrong or is taking long. */
   onHelp: () => void;
+  /** Add money for this booking, then come back here to pay. */
+  onAddMoney: () => void;
+  /** Their wallet, after money went back to it. */
+  onWallet: () => void;
   /** The trip suggestions after a booking: book another kind, or open or plan a trip. */
   onCrossSell: (item: CrossSellItem) => void;
   onTrip: (tripId: string | null) => void;
@@ -111,6 +120,8 @@ const TICKETS_RECHECK_MS = 5000;
 
 /** What the page says: a cancelled booking is never paid for (A2b). */
 function shownState(step: FlowState['step'], cancelled: boolean): PayWordsState {
+  // It says where the money went, which 'cancelled' can't.
+  if (step === 'refunded') return step;
   if (cancelled) return 'cancelled';
   switch (step) {
     case 'checking':
@@ -204,6 +215,8 @@ function Pay({
   onViewBooking,
   onDone,
   onHelp,
+  onAddMoney,
+  onWallet,
   onCrossSell,
   onTrip,
 }: Props & { booking: { kind: PayKind; id: string } }) {
@@ -308,9 +321,27 @@ function Pay({
     void qc.invalidateQueries({ queryKey: customerKeys.wallet(userId) });
   }, [rowPaid, userId, kind, id, qc]);
 
-  const entry = p.entry;
+  // Once the price has moved, what this phone kept is out of date.
+  const entry = p.repriced && p.entry !== null ? { ...p.entry, pricing: null } : p.entry;
   const summary = reviewSummary(kind, entry, row, b.today);
   const guestEmail = entry?.guestEmail ?? email;
+  const rowTotal = typeof row?.total_amount === 'number' ? row.total_amount : null;
+  const total = p.repriced ? (rowTotal ?? entry?.total ?? null) : (entry?.total ?? rowTotal);
+  const charge = total === null ? null : chargeEstimate(total, chargeQ.data ?? null);
+  const firstName = firstNameOf(profile?.name);
+  // Not until the whole price is known: the wallet pays exactly what is on the screen.
+  const way = useWalletWay(
+    userId,
+    { type: kind, id },
+    {
+      total:
+        CHECKOUT_PAYMENTS_ENABLED && !done && total !== null && chargeQ.data !== undefined
+          ? payableTotal(total, charge)
+          : null,
+      name: firstName,
+      clearing: p.providerPending,
+    },
+  );
   const startAgain = () => {
     onStartAgain(startAgainTarget(kind, entry, row));
   };
@@ -368,7 +399,6 @@ function Pay({
       />
     );
   }
-  const total = entry?.total ?? (typeof row?.total_amount === 'number' ? row.total_amount : null);
   const shown = shownState(step, rowState === 'cancelled' && !busy);
   const settled = shown !== 'review' && shown !== 'startError';
   if (!settled && (total === null || (freeEvent && row === undefined))) {
@@ -417,14 +447,34 @@ function Pay({
   const failure = p.state.step === 'startError' ? p.state : null;
   // Unless the server has just said it is paid.
   const clearing = p.providerPending && failure?.action !== 'paid';
-  const words = payWords(shown, {
+  // They added money for this, and it was let go before they could pay.
+  const unpaidRow = row != null && row.payment_status === 'pending';
+  const letGo =
+    way.credited !== null && (shown === 'holdEnded' || (shown === 'cancelled' && unpaidRow));
+  const hello = way.step?.hello ?? null;
+  const said = payWords(shown, {
     event: isEvent,
-    firstName: firstNameOf(profile?.name),
+    firstName,
     clearing,
+    wallet: p.fromWallet,
+    pending: p.state.step === 'refunded' && p.state.pending,
     ...(failure === null
       ? {}
-      : { start: { words: failure.words, again: failure.action === 'tryAgain' } }),
+      : { start: { words: failure.words, again: failure.action === 'tryAgain' && !p.usedWallet } }),
   });
+  const words =
+    letGo && way.credited !== null
+      ? helloWords(
+          inWallet(way.credited, firstName),
+          'This booking’s hold has ended, so nothing was paid.',
+        )
+      : shown !== 'review'
+        ? said
+        : p.notice !== null
+          ? noticeWords(p.notice)
+          : hello !== null && !way.updating
+            ? helloWords(hello.title, hello.line)
+            : said;
   const sheet = <PaySheet words={words} working={shown === 'checking'} onHelp={onHelp} />;
 
   if (shown !== 'review' && shown !== 'startError')
@@ -436,12 +486,13 @@ function Pay({
         footer={
           shown === 'checking' ? null : (
             <PayStateFooter
-              state={shown}
+              state={letGo ? 'holdEnded' : shown}
               clearing={clearing}
               onTryAgain={p.retry}
               onCheckAgain={p.checkAgain}
               onBookings={onBookings}
               onStartAgain={startAgain}
+              onWallet={p.fromWallet ? onWallet : null}
             />
           )
         }
@@ -452,7 +503,6 @@ function Pay({
 
   // Never here: the loading page above covers it.
   if (total === null) return null;
-  const charge = chargeEstimate(total, chargeQ.data ?? null);
   // P7: only a booking leaving would cancel is offered it. G1: the checks and the cancel run
   // here; back and swipe stay silent.
   const cancel =
@@ -513,15 +563,24 @@ function Pay({
       footer={
         <PayFooter
           payable={payableTotal(total, charge)}
-          starting={busy}
+          starting={busy || way.updating}
           // The label must carry the charge: Pay waits for the estimate (or its failure).
           canPay={p.canPay && !chargeQ.isPending && !cancelling}
           payInApp={CHECKOUT_PAYMENTS_ENABLED}
-          onPay={p.pay}
+          wallet={way.step}
+          onPay={() => {
+            if (way.step?.action === 'pay') p.payWithWallet(payableTotal(total, charge));
+            else p.pay();
+          }}
+          onAdd={() => {
+            way.add();
+            onAddMoney();
+          }}
         />
       }
     >
       {sheet}
+      <PayMethod way={way} disabled={busy || cancelling} />
       <PayReview
         event={isEvent}
         email={guestEmail}

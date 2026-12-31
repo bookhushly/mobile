@@ -9,6 +9,7 @@ import { cancelOutcome } from '@/features/customer/domain/actionOutcome';
 import {
   checkPayment,
   initializePayment,
+  payFromWallet,
   paymentState,
   verifyPayment,
 } from '@/features/customer/api/checkoutApi';
@@ -32,8 +33,14 @@ import {
   startErrorWords,
   type PayVerdict,
 } from '@/features/customer/domain/checkout/paymentStatus';
+import {
+  NOT_SURE,
+  NOT_TAKEN,
+  STILL_CLEARING,
+  walletPayAnswer,
+} from '@/features/customer/domain/checkout/walletPay';
 import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
-import { customerKeys } from '@/features/customer/hooks/customerKeys';
+import { checkoutKeys, customerKeys } from '@/features/customer/hooks/customerKeys';
 import { holdPayScreen } from '@/features/customer/hooks/openPayScreens';
 import { useServerNow } from '@/features/customer/hooks/useServerNow';
 import { checkoutStore, type CheckoutEntry } from '@/features/customer/offline/checkoutStore';
@@ -45,6 +52,10 @@ import type { ApiError } from '@/shared/lib/errors';
 // opens; Done only from a fulfilled status poll; a hold past 25 min on the server clock never
 // initialises. On return verify runs once, then status is polled; a failure is final only when
 // Paystack says `failed`/`reversed` (V1).
+//
+// From the wallet there is no page to open: one request takes the money. A lost answer may have
+// taken it, so it is never called a failure; Try again sends the same request, and the server
+// never pays for a booking twice. After it, the same Checking: Done still needs a fulfilled status.
 
 export type PayKind = 'hotel' | 'apartment' | 'event';
 
@@ -111,6 +122,16 @@ export function usePayment(
 ): {
   state: FlowState;
   pay: () => void;
+  /** Pay from the wallet: `shown` is the total on the screen. */
+  payWithWallet: (shown: number) => void;
+  /** The payment being checked, or sent back, is from the wallet. */
+  fromWallet: boolean;
+  /** The last try was with the wallet, whatever came of it. */
+  usedWallet: boolean;
+  /** Why they are back on Review: nothing was taken, and something changed. */
+  notice: string | null;
+  /** The price moved: the row is the truth, not what this phone kept. */
+  repriced: boolean;
   /** Failed → Review: Pay needs a fresh tap (A1d). */
   retry: () => void;
   checkAgain: () => void;
@@ -143,6 +164,14 @@ export function usePayment(
   /** Paystack's status from the latest verify for this booking, if any (V4). */
   const [providerStatus, setProviderStatus] = useState<string | null>(null);
   const appSub = useRef<NativeEventSubscription | null>(null);
+  const [fromWallet, setFromWallet] = useState(false);
+  const [usedWallet, setUsedWallet] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [repriced, setRepriced] = useState(false);
+  /** The wallet total last sent, or null when the card was last used: what Try again repeats. */
+  const walletShown = useRef<number | null>(null);
+  /** A wallet payment got no clear answer: it may have been taken. */
+  const unsure = useRef(false);
   const now = useServerNow();
   // A call, not a read: TypeScript would keep `live.current` narrowed across an await.
   const alive = useCallback(() => live.current, []);
@@ -201,7 +230,8 @@ export function usePayment(
 
   // P8: the hold ends on the server clock; Pay turns into Start again.
   useEffect(() => {
-    if (holdEndsAt !== null && now >= holdEndsAt) send({ type: 'holdExpired' });
+    // Not while a wallet payment may have been taken: Try again finds out.
+    if (holdEndsAt !== null && now >= holdEndsAt && !unsure.current) send({ type: 'holdExpired' });
   }, [now, holdEndsAt, send]);
 
   const openBrowser = useCallback(
@@ -417,14 +447,19 @@ export function usePayment(
       setSawPay(true);
     }
     switch (plan.do) {
-      case 'check':
+      case 'check': {
+        // Theirs from the wallet, after a lost answer: verify finishes one that isn't confirmed.
+        const wallet = check.hasPaid && check.payment.provider === 'wallet';
+        setFromWallet(wallet);
         send({
           type: 'paid',
           reference: plan.reference,
           paymentStartedAt: plan.paymentStartedAt,
           now: clock.serverNow(),
+          ...(wallet ? { first: 'verify' } : {}),
         });
         return;
+      }
       case 'open':
         await openBrowser(plan.reference, plan.url, plan.paymentStartedAt);
         return;
@@ -454,18 +489,175 @@ export function usePayment(
     }
   }, [kind, bookingId, userId, send, openBrowser, initialize, alive, reuse, verifyOnce]);
 
+  /** In `starting`, with the wallet. Asks for a payment that already exists before taking money. */
+  const startWallet = useCallback(
+    async (shown: number) => {
+      const lookAgain = (words: string) => {
+        if (!alive()) return;
+        setNotice(words);
+        send({ type: 'lookAgain' });
+        void qc.invalidateQueries({ queryKey: customerKeys.money(userId) });
+        void qc.invalidateQueries({ queryKey: customerKeys.booking(userId, kind, bookingId) });
+        void qc.invalidateQueries({ queryKey: checkoutKeys.serviceCharge(kind) });
+      };
+      const cantTell = () => {
+        send({
+          type: 'startFailed',
+          words: unsure.current ? NOT_SURE : NOT_TAKEN,
+          action: 'tryAgain',
+        });
+      };
+      const c = await checkPayment(api, kind, bookingId);
+      if (!alive()) return;
+      if (!c.ok) {
+        cantTell();
+        return;
+      }
+      if (c.value.hasPaid) {
+        const { payment } = c.value;
+        unsure.current = false;
+        sawPayment.current = true;
+        setSawPay(true);
+        setFromWallet(payment.provider === 'wallet');
+        send({
+          type: 'paid',
+          reference: payment.reference,
+          paymentStartedAt: Date.parse(payment.created_at),
+          now: clock.serverNow(),
+          first: 'verify',
+        });
+        return;
+      }
+      if (c.value.hasPending) {
+        sawPayment.current = true;
+        setSawPay(true);
+        const { reference, created_at: createdAtIso } = c.value.payment;
+        const v = await verifyOnce(reference);
+        if (!alive()) return;
+        if (v.verdict === 'unknown') {
+          cantTell();
+          return;
+        }
+        if (v.verdict === 'paid') {
+          setFromWallet(false);
+          send({
+            type: 'paid',
+            reference,
+            paymentStartedAt: Date.parse(createdAtIso),
+            now: clock.serverNow(),
+          });
+          return;
+        }
+        if (providerStillProcessing(v.provider)) {
+          lookAgain(STILL_CLEARING);
+          return;
+        }
+      }
+      if (holdOver() && !unsure.current) {
+        send({ type: 'lookAgain' });
+        send({ type: 'holdExpired' });
+        return;
+      }
+      // On disk as started before the money can move, as for a card (R8).
+      const gen = checkoutStore.generation();
+      sawPayment.current = true;
+      setSawPay(true);
+      const startedEntry = await recordStart(email ?? '', gen);
+      entryRef.current = startedEntry;
+      if (!alive()) return;
+      setEntry(startedEntry);
+      const r = await payFromWallet(api, kind, bookingId, shown);
+      const answer = walletPayAnswer(r, { unsure: unsure.current });
+      if (answer.next === 'try_again') unsure.current = answer.unsure;
+      // Signed out says nothing about the try before it.
+      else if (r.ok || r.error.kind !== 'auth') unsure.current = false;
+      if (answer.next === 'confirm') {
+        const startedAt = clock.serverNow();
+        const payment = { reference: answer.reference, paymentUrl: '', startedAt };
+        // Kept so an app closed now still settles it at the next start.
+        await checkoutStore
+          .setPayment(userId, kind, bookingId, payment, gen)
+          .catch(() => undefined);
+        entryRef.current = { ...startedEntry, payment };
+        if (!alive()) return;
+        setEntry(entryRef.current);
+        setFromWallet(true);
+        send({
+          type: 'paid',
+          reference: answer.reference,
+          paymentStartedAt: startedAt,
+          now: startedAt,
+          first: answer.finished ? 'status' : 'verify',
+        });
+        return;
+      }
+      if (!alive()) return;
+      switch (answer.next) {
+        case 'refunded':
+          setFromWallet(true);
+          send({ type: 'refunded', pending: answer.pending });
+          return;
+        case 'already_paid':
+          setFromWallet(false);
+          await startFailed({ kind: 'conflict', code: 'already_paid' });
+          return;
+        case 'look_again':
+          if (!r.ok && 'code' in r.error && r.error.code === 'price_changed') setRepriced(true);
+          lookAgain(answer.words);
+          return;
+        case 'stop':
+          send({
+            type: 'startFailed',
+            words: answer.words,
+            action: answer.over ? 'startAgain' : null,
+          });
+          return;
+        case 'try_again':
+          send({ type: 'startFailed', words: answer.words, action: 'tryAgain' });
+      }
+    },
+    [
+      alive,
+      send,
+      qc,
+      userId,
+      kind,
+      bookingId,
+      verifyOnce,
+      holdOver,
+      recordStart,
+      email,
+      startFailed,
+    ],
+  );
+
+  /** Pay, with the card or (`shown`) from the wallet. */
+  const payWith = useCallback(
+    (shown: number | null) => {
+      if (!PAYABLE.has(current.current.step)) return;
+      if (holdUnknown || rowSettled) return;
+      setNotice(null);
+      // After a lost wallet answer the server is asked first: the hold says nothing about the money.
+      if (holdOver() && !unsure.current) {
+        send({ type: 'retry' });
+        send({ type: 'holdExpired' });
+        return;
+      }
+      send({ type: 'pay' });
+      if (stepNow() !== 'starting') return;
+      walletShown.current = shown;
+      setUsedWallet(shown !== null);
+      if (shown === null) {
+        setFromWallet(false);
+        void start();
+      } else void startWallet(shown);
+    },
+    [holdUnknown, rowSettled, holdOver, send, stepNow, start, startWallet],
+  );
+
   const pay = useCallback(() => {
-    if (!PAYABLE.has(current.current.step)) return;
-    if (holdUnknown || rowSettled) return;
-    if (holdOver()) {
-      send({ type: 'retry' });
-      send({ type: 'holdExpired' });
-      return;
-    }
-    send({ type: 'pay' });
-    if (stepNow() !== 'starting') return;
-    void start();
-  }, [holdUnknown, rowSettled, holdOver, send, stepNow, start]);
+    payWith(null);
+  }, [payWith]);
 
   const retry = useCallback(() => {
     send({ type: 'retry' });
@@ -478,7 +670,8 @@ export function usePayment(
       return;
     }
     if (step === 'startError') {
-      pay();
+      // The same request again, with what was used.
+      payWith(walletShown.current);
       return;
     }
     if (step !== 'pendingElsewhere') return;
@@ -489,7 +682,7 @@ export function usePayment(
     }
     send({ type: 'checkAgain', now: clock.serverNow() });
     if (stepNow() === 'starting') void start();
-  }, [send, stepNow, pay, holdOver, start]);
+  }, [send, stepNow, payWith, holdOver, start]);
 
   const leave = useCallback(() => {
     // Only a booking made on Select in this session, never paid for: its entry is read and has
@@ -601,11 +794,13 @@ export function usePayment(
   // failed one keeps it, payment cleared, for Try again (R8). Either only while the entry still
   // holds this reference (A4).
   useEffect(() => {
-    if (state.step !== 'done' && state.step !== 'failed') return;
-    const { reference } = state;
-    if (state.step === 'done') {
-      void checkoutStore.drop(userId, kind, bookingId, reference).catch(() => undefined);
+    if (state.step !== 'done' && state.step !== 'failed' && state.step !== 'refunded') return;
+    if (state.step === 'refunded') {
+      void checkoutStore.drop(userId, kind, bookingId).catch(() => undefined);
+    } else if (state.step === 'done') {
+      void checkoutStore.drop(userId, kind, bookingId, state.reference).catch(() => undefined);
     } else {
+      const { reference } = state;
       void checkoutStore.clearPayment(userId, kind, bookingId, reference).catch(() => undefined);
       const e = entryRef.current;
       if (e !== null && (e.payment === null || e.payment.reference === reference)) {
@@ -617,6 +812,8 @@ export function usePayment(
     refreshTrips(userId);
     void qc.invalidateQueries({ queryKey: customerKeys.booking(userId, kind, bookingId) });
     void qc.invalidateQueries({ queryKey: customerKeys.wallet(userId) });
+    // Paid from the wallet, or sent back to it.
+    void qc.invalidateQueries({ queryKey: customerKeys.money(userId) });
   }, [state, userId, kind, bookingId, qc]);
 
   const willCancelOnLeave = cancelsOnLeave(fromSelect, rowState, state.step, sawPay, loaded, entry);
@@ -624,6 +821,11 @@ export function usePayment(
   return {
     state,
     pay,
+    payWithWallet: payWith,
+    fromWallet,
+    usedWallet,
+    notice,
+    repriced,
     retry,
     checkAgain,
     leave,

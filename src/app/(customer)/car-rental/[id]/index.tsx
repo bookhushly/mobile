@@ -18,6 +18,9 @@ export default function CarRequestRoute() {
         if (router.canGoBack()) router.back();
         else router.replace('/bookings');
       }}
+      onAddMoney={() => {
+        router.push({ pathname: '/wallet/add', params: { for: `car_rental:${id}` } });
+      }}
       onSeeQuotes={() => {
         router.push({ pathname: '/car-rental/[id]/quotes', params: { id } });
       }}

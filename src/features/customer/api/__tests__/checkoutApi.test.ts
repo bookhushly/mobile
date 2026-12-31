@@ -3,6 +3,7 @@ import {
   createEvent,
   createStay,
   initializePayment,
+  payFromWallet,
   paymentState,
   roomAvailability,
   serviceCharge,
@@ -81,6 +82,18 @@ describe('checkoutApi', () => {
     await verifyPayment(client, 'ref1');
     expect(calls[0]?.opts.body).toEqual({ requestId: 'b1', requestType: 'event' });
     expect(calls[1]?.opts.body).toEqual({ reference: 'ref1', provider: 'paystack' });
+  });
+
+  it('paying from the wallet sends the total on screen once, and never by itself again', async () => {
+    const { client, calls } = fakeRequester({ error: { kind: 'timeout' } });
+    await payFromWallet(client, 'car_rental', 'r1', 114000);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.path).toBe('/api/wallet/pay');
+    expect(calls[0]?.opts).toMatchObject({
+      method: 'POST',
+      idempotent: false,
+      body: { requestType: 'car_rental', requestId: 'r1', shownAmount: 114000 },
+    });
   });
 
   it('parses a response through its schema', async () => {

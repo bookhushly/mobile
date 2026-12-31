@@ -139,7 +139,7 @@ export function afterPendingVerify(
 ): 'done' | 'initialize' | 'wait' {
   if (providerStillProcessing(providerStatus)) return 'wait';
   if (v === 'paid') return 'done';
-  if (v === 'failed') return 'initialize';
+  if (v === 'failed' || v === 'refunded' || v === 'refunding') return 'initialize';
   const created = Date.parse(pendingCreatedAtIso);
   if (!Number.isFinite(created)) return 'wait';
   return nowMs - created >= PENDING_REINIT_MS ? 'initialize' : 'wait';
@@ -172,6 +172,8 @@ export type FlowState =
     }
   | { step: 'done'; reference: string }
   | { step: 'failed'; reference: string }
+  /** It could no longer be paid for. `pending`: the money is still on its way back. */
+  | { step: 'refunded'; pending: boolean }
   | { step: 'unconfirmed'; reference: string; paymentStartedAt: number }
   | { step: 'stillChecking'; reference: string; paymentStartedAt: number }
   | { step: 'holdEnded' }
@@ -189,7 +191,20 @@ export type FlowEvent =
   | { type: 'startFailed'; words: string; action: StartErrorAction }
   | { type: 'holdExpired' }
   | { type: 'checkAgain'; now: number }
-  | { type: 'paid'; reference: string; paymentStartedAt: number; now: number }
+  /**
+   * `first`: a wallet payment. 'verify' when the booking isn't confirmed yet (verify finishes it),
+   * 'status' when it is, so the first poll doesn't wait.
+   */
+  | {
+      type: 'paid';
+      reference: string;
+      paymentStartedAt: number;
+      now: number;
+      first?: 'verify' | 'status';
+    }
+  | { type: 'refunded'; pending: boolean }
+  /** Nothing was taken, and something on the page isn't as it was shown. */
+  | { type: 'lookAgain' }
   | { type: 'pendingElsewhere' }
   | { type: 'retry' };
 
@@ -198,7 +213,7 @@ function startChecking(
   paymentStartedAt: number,
   now: number,
   verify: boolean,
-): FlowState {
+): Extract<FlowState, { step: 'checking' }> {
   return {
     step: 'checking',
     reference,
@@ -227,9 +242,15 @@ export function flow(state: FlowState, ev: FlowEvent): FlowState {
         : state;
     case 'paid':
       // check-status or verify said paid; Done still waits for a fulfilled status poll.
-      return state.step === 'starting'
-        ? startChecking(ev.reference, ev.paymentStartedAt, ev.now, false)
-        : state;
+      if (state.step !== 'starting') return state;
+      return {
+        ...startChecking(ev.reference, ev.paymentStartedAt, ev.now, ev.first === 'verify'),
+        ...(ev.first === 'status' ? { nextDelayMs: 0 } : {}),
+      };
+    case 'refunded':
+      return state.step === 'starting' ? { step: 'refunded', pending: ev.pending } : state;
+    case 'lookAgain':
+      return state.step === 'starting' ? { step: 'review' } : state;
     case 'pendingElsewhere':
       return state.step === 'starting' ? { step: 'pendingElsewhere' } : state;
     case 'returned':
@@ -240,6 +261,9 @@ export function flow(state: FlowState, ev: FlowEvent): FlowState {
       if (state.step !== 'checking' || !state.verify) return state;
       if (ev.verdict === 'failed' && ev.definitive) {
         return { step: 'failed', reference: state.reference };
+      }
+      if (ev.verdict === 'refunded' || ev.verdict === 'refunding') {
+        return { step: 'refunded', pending: ev.verdict === 'refunding' };
       }
       // Anything else goes on to the status polls: only a fulfilled status poll is Done.
       return { ...state, verify: false };
@@ -261,6 +285,9 @@ export function flow(state: FlowState, ev: FlowEvent): FlowState {
       if (state.step !== 'checking') return state;
       const { reference, paymentStartedAt } = state;
       if (ev.verdict === 'paid') return { step: 'done', reference };
+      if (ev.verdict === 'refunded' || ev.verdict === 'refunding') {
+        return { step: 'refunded', pending: ev.verdict === 'refunding' };
+      }
       // Without a definitive verify a failed status may still be a transfer clearing (V1).
       if (ev.verdict === 'failed') return { step: 'unconfirmed', reference, paymentStartedAt };
       const attempt = state.attempt + 1;

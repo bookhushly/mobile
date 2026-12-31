@@ -11,8 +11,24 @@ import { eventBookingRow, hotelBookingRow } from '@/features/customer/schemas/bo
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
 import { useSignInPrompt } from '@/features/customer/hooks/useSignInPrompt';
 import { PayScreen } from '@/features/customer/screens/PayScreen';
+import type { WalletWay } from '@/features/customer/hooks/useWalletWay';
 
 // Factories, not automocks: an automock loads the real module (supabase → native storage).
+const mockWay = jest.fn<WalletWay, unknown[]>();
+jest.mock('@/features/customer/hooks/useWalletWay', () => ({
+  useWalletWay: (...asked: unknown[]) => mockWay(...asked),
+}));
+const WAY: WalletWay = {
+  choice: null,
+  picked: 'card',
+  pick: jest.fn(),
+  step: null,
+  hasMoney: false,
+  settled: true,
+  updating: false,
+  credited: null,
+  add: jest.fn(),
+};
 jest.mock('@/features/customer/hooks/usePayment', () => ({ usePayment: jest.fn() }));
 jest.mock('@/features/customer/hooks/useBooking', () => ({ useBooking: jest.fn() }));
 jest.mock('@/features/customer/hooks/useProfile', () => ({
@@ -154,6 +170,11 @@ function setPayment(state: FlowState, over: Partial<Pay> = {}) {
   pay = {
     state,
     pay: jest.fn(),
+    payWithWallet: jest.fn(),
+    fromWallet: false,
+    usedWallet: false,
+    notice: null,
+    repriced: false,
     retry: jest.fn(),
     checkAgain: jest.fn(),
     leave: jest.fn(),
@@ -202,6 +223,7 @@ function setRow(row: unknown, error = false) {
 
 const handlers = {
   onBack: jest.fn(),
+  onAddMoney: jest.fn(),
   onBookings: jest.fn(),
   onStartAgain: jest.fn(),
   onViewTickets: jest.fn(),
@@ -210,6 +232,7 @@ const handlers = {
   onTrip: jest.fn(),
   onDone: jest.fn(),
   onHelp: jest.fn(),
+  onWallet: jest.fn(),
 };
 
 async function renderPay(
@@ -241,6 +264,7 @@ function removeScreen(): Removal {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWay.mockReturnValue(WAY);
   mockListeners.clear();
   mockFlags.payments = true;
   mockListing.data = undefined;
@@ -961,5 +985,148 @@ describe('signed out (a deep link to /pay)', () => {
     useSignInPrompt.setState({ reason: null });
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(useSignInPrompt.getState().reason).toBe('book');
+  });
+});
+
+describe('the wallet', () => {
+  const ENOUGH: WalletWay = {
+    ...WAY,
+    choice: {
+      state: 'enough',
+      label: 'Wallet, ₦110,500',
+      line: 'You’ll have ₦8,000 left',
+      shortBy: 0,
+    },
+    hasMoney: true,
+  };
+  const PAY = { action: 'pay', note: 'Paid straight away from your wallet', hello: null } as const;
+
+  it('is offered beside the card, for exactly the total on screen', async () => {
+    mockWay.mockReturnValue(ENOUGH);
+    await renderPay('hotel');
+    expect(mockWay).toHaveBeenLastCalledWith(
+      'u1',
+      { type: 'hotel', id: ID },
+      { total: 102500, name: 'Ada', clearing: false },
+    );
+    expect(screen.getByRole('radio', { name: /^Card, transfer, USSD and more/ })).toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: /^Wallet, ₦110,500/ }));
+    expect(ENOUGH.pick).toHaveBeenCalledWith('wallet');
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay ₦102,500' }));
+    expect(pay.pay).toHaveBeenCalledTimes(1);
+    expect(pay.payWithWallet).not.toHaveBeenCalled();
+  });
+
+  it('picked: Pay takes it from the wallet, and doesn’t mention Paystack', async () => {
+    mockWay.mockReturnValue({ ...ENOUGH, picked: 'wallet', step: PAY });
+    await renderPay('hotel');
+    expect(screen.getByText('Paid straight away from your wallet')).toBeTruthy();
+    expect(screen.queryByText(/You’ll pay on Paystack/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay ₦102,500' }));
+    expect(pay.payWithWallet).toHaveBeenCalledWith(102500);
+    expect(pay.pay).not.toHaveBeenCalled();
+  });
+
+  it('short: Add money, and nothing is paid', async () => {
+    mockWay.mockReturnValue({
+      ...ENOUGH,
+      picked: 'wallet',
+      step: {
+        action: 'add',
+        amount: 8000,
+        shortBy: 8000,
+        note: 'Add it, then come back here to pay',
+        hello: null,
+      },
+    });
+    await renderPay('hotel');
+    expect(screen.queryByTestId('pay-button')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add ₦8,000' }));
+    expect(WAY.add).toHaveBeenCalledTimes(1);
+    expect(handlers.onAddMoney).toHaveBeenCalledTimes(1);
+    expect(pay.payWithWallet).not.toHaveBeenCalled();
+  });
+
+  it('back from adding: says so, and waits for the tap', async () => {
+    const hello = {
+      title: 'Your ₦8,000 is in your wallet, Ada',
+      line: 'You can pay for your stay now.',
+    };
+    const back: WalletWay = {
+      ...ENOUGH,
+      picked: 'wallet',
+      credited: 8000,
+      step: { ...PAY, note: 'Nothing is paid until you tap Pay', hello },
+    };
+    mockWay.mockReturnValue({ ...back, updating: true });
+    const again = await renderPay('hotel');
+    expect(screen.queryByText(hello.title)).toBeNull();
+    mockWay.mockReturnValue(back);
+    await again();
+    expect(screen.getByText(hello.title)).toBeTruthy();
+    expect(screen.getByText('Nothing is paid until you tap Pay')).toBeTruthy();
+    expect(pay.payWithWallet).not.toHaveBeenCalled();
+  });
+
+  it('the hold ended while they were adding', async () => {
+    setPayment({ step: 'holdEnded' });
+    mockWay.mockReturnValue({ ...WAY, credited: 8000 });
+    await renderPay('hotel');
+    expect(screen.getByText('Your ₦8,000 is in your wallet, Ada')).toBeTruthy();
+    expect(screen.getByText(/hold has ended, so nothing was paid/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start again' })).toBeTruthy();
+  });
+
+  it('says why they are back on the page', async () => {
+    setPayment(
+      { step: 'review' },
+      { notice: 'The price has changed, so nothing was taken. Check it, then pay.' },
+    );
+    await renderPay('hotel');
+    expect(screen.getByText('The price has changed, so nothing was taken')).toBeTruthy();
+  });
+
+  it('shows the new price, not the one this phone kept', async () => {
+    setRow({ ...HOTEL_ROW, total_amount: 120000 });
+    setPayment({ step: 'review' }, { entry: ENTRY, repriced: true });
+    await renderPay('hotel');
+    expect(screen.getByRole('button', { name: 'Pay ₦123,000' })).toBeTruthy();
+  });
+
+  it('a lost answer never says they weren’t charged', async () => {
+    setPayment(
+      {
+        step: 'startError',
+        words: 'We couldn’t tell if this was paid. Try again: you won’t be charged twice.',
+        action: 'tryAgain',
+      },
+      { usedWallet: true },
+    );
+    await renderPay('hotel');
+    expect(screen.getByText('We couldn’t tell if this was paid')).toBeTruthy();
+    expect(screen.queryByText(/weren’t charged/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(pay.checkAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('sent back: where the money is, and the way there', async () => {
+    setRow({ ...HOTEL_ROW, booking_status: 'cancelled' });
+    setPayment({ step: 'refunded', pending: false }, { fromWallet: true });
+    await renderPay('hotel');
+    expect(
+      screen.getByText('It was cancelled, and your money is back in your wallet.'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'See my wallet' }));
+    expect(handlers.onWallet).toHaveBeenCalledTimes(1);
+  });
+
+  it('being confirmed: never “you went to Paystack”', async () => {
+    setPayment(
+      { step: 'stillChecking', reference: 'W1', paymentStartedAt: 0 },
+      { fromWallet: true },
+    );
+    await renderPay('hotel');
+    expect(screen.getByText('You paid from your wallet')).toBeTruthy();
+    expect(screen.queryByText(/Paystack/)).toBeNull();
   });
 });

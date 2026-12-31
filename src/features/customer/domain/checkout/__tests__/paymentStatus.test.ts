@@ -234,3 +234,20 @@ describe('test listings (web #245)', () => {
     expect(startErrorAction(e)).toBe('tryAgain');
   });
 });
+
+describe('money sent back', () => {
+  it('is an ending of its own, not “still checking”', () => {
+    expect(fromPaymentState(state('refunded', false))).toBe('refunded');
+    expect(fromPaymentState(state('refund_pending', false))).toBe('refunding');
+    expect(fromVerified({ verified: false, status: 'refunded', refunded: true })).toBe('refunded');
+    expect(fromVerified({ verified: false, status: 'pending', refunded: true })).toBe('refunding');
+    expect(settleVerdict(null, state('refund_pending', false))).toBe('refunded');
+    expect(settleVerdict({ verified: false, status: 'refunded' }, null)).toBe('refunded');
+  });
+});
+
+it('an event that is over can’t be paid for, and Try again isn’t offered', () => {
+  const e: ApiError = { kind: 'conflict', code: 'event_ended' };
+  expect(startErrorWords(e)).toBe('This event is over, so it can’t be paid for.');
+  expect(startErrorAction(e)).toBeNull();
+});

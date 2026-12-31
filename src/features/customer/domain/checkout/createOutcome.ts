@@ -143,6 +143,7 @@ const EVENT_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['invalid_quantity', 'Check your ticket numbers.'],
   ['ticket_type_unavailable', 'One of these ticket types isn’t available any more.'],
   ['sold_out', 'Not enough tickets left.'],
+  ['event_ended', 'This event is over, so it can’t be booked.'],
   ['not_free', 'This event has paid tickets.'],
   ['zero_total', PROMO_ZERO_WORDS],
 ]);

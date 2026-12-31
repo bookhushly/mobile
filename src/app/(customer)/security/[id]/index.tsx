@@ -17,6 +17,9 @@ export default function SecurityRequestRoute() {
         if (router.canGoBack()) router.back();
         else router.replace('/bookings');
       }}
+      onAddMoney={() => {
+        router.push({ pathname: '/wallet/add', params: { for: `security:${id}` } });
+      }}
       onSeeQuotes={() => {
         router.push({ pathname: '/security/[id]/quotes', params: { id } });
       }}

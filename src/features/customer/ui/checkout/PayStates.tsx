@@ -17,6 +17,8 @@ type Props = {
   onCheckAgain: () => void;
   onBookings: () => void;
   onStartAgain: () => void;
+  /** Sent back to their wallet: where they can see it. Null when it went elsewhere. */
+  onWallet: (() => void) | null;
 };
 
 /** One main button for each state (the states rule), and Bookings where the answer may turn up. */
@@ -27,6 +29,7 @@ export function PayStateFooter({
   onCheckAgain,
   onBookings,
   onStartAgain,
+  onWallet,
 }: Props) {
   // Haptic only, never the gate's sounds (not loaded).
   const [feedback] = useState(createFeedback);
@@ -47,6 +50,10 @@ export function PayStateFooter({
       ? { label: 'Go to Bookings', onPress: onBookings }
       : { label: 'Start again', onPress: onStartAgain },
     cancelled: { label: 'Go to Bookings', onPress: onBookings },
+    refunded:
+      onWallet === null
+        ? { label: 'Go to Bookings', onPress: onBookings }
+        : { label: 'See my wallet', onPress: onWallet },
   }[state];
   const waiting = state === 'unconfirmed' || state === 'stillChecking' || state === 'failed';
   return (

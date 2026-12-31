@@ -8,6 +8,7 @@ import {
   serviceCharge as serviceChargeSchema,
   stayCreated,
   verified,
+  walletPaid,
   type CheckStatus,
   type EventCreated,
   type Initialized,
@@ -17,6 +18,7 @@ import {
   type ServiceCharge,
   type StayCreated,
   type Verified,
+  type WalletPaid,
 } from '@/features/customer/schemas/checkout';
 import type { ApiClient } from '@/shared/api/client';
 import type { ApiError } from '@/shared/lib/errors';
@@ -130,6 +132,29 @@ export function checkPayment(
     method: 'POST',
     body: { requestId: bookingId, requestType: kind },
     schema: checkStatus,
+  });
+}
+
+// It takes the money and confirms the booking in one go.
+const PAYS_AND_CONFIRMS_MS = 45_000;
+
+/**
+ * Pays from the customer's wallet. `shownAmount`: the total on the screen; if it is no longer the
+ * price, nothing is taken. Safe to send again, but never by itself here: after a lost answer the
+ * caller has to know that it may have been taken.
+ */
+export function payFromWallet(
+  c: Requester,
+  kind: 'event' | StayKind | 'car_rental' | 'logistics' | 'security',
+  bookingId: string,
+  shownAmount: number,
+): Api<WalletPaid> {
+  return c.request('/api/wallet/pay', {
+    method: 'POST',
+    body: { requestType: kind, requestId: bookingId, shownAmount },
+    schema: walletPaid,
+    idempotent: false,
+    timeoutMs: PAYS_AND_CONFIRMS_MS,
   });
 }
 

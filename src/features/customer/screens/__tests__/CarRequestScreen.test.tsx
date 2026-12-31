@@ -8,7 +8,23 @@ import { useCarRequest } from '@/features/customer/hooks/useCarRequests';
 import type { CarOffer, CarRequest } from '@/features/customer/schemas/carRental';
 import { CarQuoteScreen } from '@/features/customer/screens/CarQuoteScreen';
 import { CarRequestScreen } from '@/features/customer/screens/CarRequestScreen';
+import type { WalletWay } from '@/features/customer/hooks/useWalletWay';
 
+const mockWay = jest.fn<WalletWay, unknown[]>();
+jest.mock('@/features/customer/hooks/useWalletWay', () => ({
+  useWalletWay: (...asked: unknown[]) => mockWay(...asked),
+}));
+const WAY: WalletWay = {
+  choice: null,
+  picked: 'card',
+  pick: jest.fn(),
+  step: null,
+  hasMoney: false,
+  settled: true,
+  updating: false,
+  credited: null,
+  add: jest.fn(),
+};
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 // Jest's window has text at 2x; the pick-up buttons' row is checked at the normal size.
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -108,6 +124,8 @@ let actions: { select: jest.Mock; cancel: jest.Mock; confirmDone: jest.Mock; bus
 let pay: {
   state: { kind: 'idle' };
   pay: jest.Mock;
+  payWithWallet: jest.Mock;
+  unsure: boolean;
   checkAgain: jest.Mock;
   paymentOpen: jest.Mock;
 };
@@ -125,6 +143,7 @@ function show(r: CarRequest) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWay.mockReturnValue(WAY);
   actions = {
     select: jest.fn(() => Promise.resolve({ kind: 'ok', value: {} })),
     cancel: jest.fn(() => Promise.resolve({ kind: 'ok', value: { refund: 'none' } })),
@@ -140,6 +159,8 @@ beforeEach(() => {
   pay = {
     state: { kind: 'idle' },
     pay: jest.fn(),
+    payWithWallet: jest.fn(),
+    unsure: false,
     checkAgain: jest.fn(),
     paymentOpen: jest.fn(() => Promise.resolve('clear')),
   };
@@ -151,6 +172,7 @@ const screenFor = (over: Partial<Parameters<typeof CarRequestScreen>[0]> = {}) =
     userId="u1"
     id="r1"
     onBack={jest.fn()}
+    onAddMoney={jest.fn()}
     onSeeQuotes={jest.fn()}
     onAskAgain={jest.fn()}
     {...over}
@@ -315,5 +337,67 @@ describe('CarQuoteScreen', () => {
       screen.getByText('That quote isn’t available any more. Choose another one.'),
     ).toBeTruthy();
     expect(onChosen).not.toHaveBeenCalled();
+  });
+});
+
+describe('paying a chosen quote from the wallet', () => {
+  const chosen = () => {
+    show(request({ status: 'matched', selectedOffer: offer({ status: 'accepted' }) }));
+  };
+  const ENOUGH: WalletWay = {
+    ...WAY,
+    choice: {
+      state: 'enough',
+      label: 'Wallet, ₦120,000',
+      line: 'You’ll have ₦6,000 left',
+      shortBy: 0,
+    },
+    hasMoney: true,
+  };
+
+  it('Choose and pay waits for someone with money in their wallet to choose', async () => {
+    chosen();
+    mockWay.mockReturnValue({ ...ENOUGH, settled: false });
+    usePayOnOpen.getState().ask('r1');
+    const view = await render(screenFor());
+    expect(pay.pay).not.toHaveBeenCalled();
+    mockWay.mockReturnValue(ENOUGH);
+    await view.rerender(screenFor());
+    expect(pay.pay).not.toHaveBeenCalled();
+    expect(usePayOnOpen.getState().id).toBeNull();
+    expect(screen.getByRole('radio', { name: /^Wallet, ₦120,000/ })).toBeTruthy();
+  });
+
+  it('Pay sends the total on screen', async () => {
+    chosen();
+    mockWay.mockReturnValue({
+      ...ENOUGH,
+      picked: 'wallet',
+      step: { action: 'pay', note: 'Paid straight away from your wallet', hello: null },
+    });
+    await render(screenFor());
+    await fireEvent.press(screen.getByTestId('car-pay'));
+    expect(pay.payWithWallet).toHaveBeenCalledWith(114000);
+    expect(pay.pay).not.toHaveBeenCalled();
+  });
+
+  it('short: Add money', async () => {
+    chosen();
+    const onAddMoney = jest.fn();
+    mockWay.mockReturnValue({
+      ...ENOUGH,
+      picked: 'wallet',
+      step: {
+        action: 'add',
+        amount: 8000,
+        shortBy: 8000,
+        note: 'Add it, then come back here to pay',
+        hello: null,
+      },
+    });
+    await render(screenFor({ onAddMoney }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add ₦8,000' }));
+    expect(onAddMoney).toHaveBeenCalledTimes(1);
+    expect(pay.payWithWallet).not.toHaveBeenCalled();
   });
 });

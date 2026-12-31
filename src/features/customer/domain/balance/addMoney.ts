@@ -44,6 +44,22 @@ export const quickAmounts = (can: CanAdd): number[] =>
 /** What is filled in when they arrive. */
 export const usualAmount = (can: CanAdd): number => Math.max(can.min, Math.min(USUAL, most(can)));
 
+/**
+ * How much to suggest when a booking costs `shortBy` more than they have. `no_room`: the wallet
+ * can't take all of it today, so adding wouldn't pay for the booking.
+ */
+export function amountToAdd(
+  shortBy: number,
+  can: CanAdd,
+): { amount: number; note: 'minimum' | 'in_parts' | null } | { amount: null; note: 'no_room' } {
+  const amount = Math.max(shortBy, can.min);
+  const times = Math.ceil(kobo(amount) / kobo(can.max));
+  if (kobo(amount) > kobo(can.room) || times > can.left_today)
+    return { amount: null, note: 'no_room' };
+  if (times > 1) return { amount: can.max, note: 'in_parts' };
+  return { amount, note: amount > shortBy ? 'minimum' : null };
+}
+
 export type AddProblem = {
   code: 'no_amount' | 'below_minimum' | 'above_maximum' | 'wallet_full' | 'card_blocked';
   words: string;

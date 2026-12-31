@@ -3,7 +3,14 @@ import type { ApiError } from '@/shared/lib/errors';
 
 // What a payment answer means for the customer (P14, P15). 'unknown' is for an answer we couldn't
 // get (network, 404 or 5xx from status/verify): it is never read as a refusal.
-export type PayVerdict = 'paid' | 'failed' | 'pending' | 'unknown';
+// 'refunding' and 'refunded': the booking could no longer be paid for, and the money is going, or
+// has gone, back. Both are final.
+export type PayVerdict = 'paid' | 'failed' | 'refunding' | 'refunded' | 'pending' | 'unknown';
+
+const REFUND_VERDICTS: ReadonlyMap<string, 'refunding' | 'refunded'> = new Map([
+  ['refund_pending', 'refunding'],
+  ['refunded', 'refunded'],
+]);
 
 const TRY_AGAIN = 'Couldn’t start payment. Try again';
 const FAILED_STATUSES: ReadonlySet<string> = new Set(['failed', 'expired', 'abandoned']);
@@ -13,7 +20,7 @@ export function fromPaymentState(p: PaymentState): PayVerdict {
   const { status, fulfilled } = p.payment;
   // 'success' is a legacy spelling of 'completed'.
   if (status === 'completed' || status === 'success') return fulfilled ? 'paid' : 'pending';
-  return FAILED_STATUSES.has(status) ? 'failed' : 'pending';
+  return REFUND_VERDICTS.get(status) ?? (FAILED_STATUSES.has(status) ? 'failed' : 'pending');
 }
 
 /**
@@ -23,6 +30,11 @@ export function fromPaymentState(p: PaymentState): PayVerdict {
 export function fromVerified(v: Verified): PayVerdict {
   if (v.verified && v.status === 'completed') return 'paid';
   if (!v.verified && v.status === 'failed') return 'failed';
+  if (!v.verified) {
+    const back = REFUND_VERDICTS.get(v.status);
+    if (back !== undefined) return back;
+    if (v.refunded === true) return 'refunding';
+  }
   return 'pending';
 }
 
@@ -36,6 +48,7 @@ const CODED_WORDS: ReadonlyMap<string, string> = new Map([
   ['conflict:booking_total_invalid', 'This booking’s price couldn’t be confirmed. Start again'],
   ['conflict:already_paid', 'This booking is already paid.'],
   ['conflict:booking_cancelled', 'This booking has ended. Start again to book.'],
+  ['conflict:event_ended', 'This event is over, so it can’t be paid for.'],
   // Web #245: test listings pay only by card in Paystack test mode; crypto, or test mode switched
   // off on the server, still answers 409 test_listing.
   ['conflict:test_listing', 'Payment isn’t available for this test listing. No money was taken.'],
@@ -81,8 +94,11 @@ export function isDefinitiveFailure(v: Verified): boolean {
 export function settleVerdict(
   v: Verified | null,
   s: PaymentState | null,
-): 'paid' | 'failed' | 'unknown' {
-  if (s !== null && fromPaymentState(s) === 'paid') return 'paid';
+): 'paid' | 'failed' | 'refunded' | 'unknown' {
+  const status = s === null ? null : fromPaymentState(s);
+  if (status === 'paid') return 'paid';
+  const verified = v === null ? null : fromVerified(v);
+  if ([status, verified].some((x) => x === 'refunded' || x === 'refunding')) return 'refunded';
   if (v !== null && isDefinitiveFailure(v)) return 'failed';
   return 'unknown';
 }
@@ -111,7 +127,7 @@ export function startErrorAction(e: ApiError): StartErrorAction {
     if (code === 'already_paid') return 'paid';
   }
   if (e.kind === 'unknown' && code === 'email_required') return null;
-  if (e.kind === 'conflict' && code === 'test_listing') return null;
+  if (e.kind === 'conflict' && (code === 'test_listing' || code === 'event_ended')) return null;
   if (e.kind === 'unavailable' && code === 'record_failed') return 'checkAgain';
   if (e.kind === 'forbidden' || e.kind === 'notFound') return null;
   return 'tryAgain';
