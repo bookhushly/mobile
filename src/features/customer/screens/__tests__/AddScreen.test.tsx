@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { Pressable } from 'react-native';
 
 import * as money from '@/features/customer/api/balanceApi';
+import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
 import * as browser from '@/features/customer/hooks/checkoutBrowser';
 import { makeQueryClient, wrapper } from '@/features/customer/hooks/__tests__/customerTestUtils';
 import { topupStore } from '@/features/customer/offline/topupStore';
@@ -144,6 +145,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await plainKv.delete('bh.intents');
   await topupStore.wipe();
+  useBalanceHidden.setState({ hidden: false });
   open.mockResolvedValue('back');
   api.addOptions.mockResolvedValue(ok(CAN));
   api.activityList.mockResolvedValue(ok({ data: [newest], next: null }));
@@ -175,6 +177,18 @@ it('pays on Paystack’s page, then shows it in the wallet once the server says 
   await waitFor(async () => {
     expect(await topupStore.list('u1')).toEqual([]);
   });
+});
+
+it('a hidden balance isn’t told here either, before or after', async () => {
+  useBalanceHidden.setState({ hidden: true });
+  await show();
+  expect(await screen.findByText('Enter an amount')).toBeTruthy();
+  holds(72500);
+  api.getTopup.mockResolvedValue(ok(started({ status: 'credited' })));
+  await press('Add ₦20,000');
+  expect(await screen.findByText('It’s in your wallet, Ada')).toBeTruthy();
+  expect(screen.queryByText('Balance now')).toBeNull();
+  expect(screen.queryByText('₦72,500')).toBeNull();
 });
 
 it('coming back without paying is not an error, and the same page opens again', async () => {

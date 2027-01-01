@@ -4,6 +4,7 @@ import * as money from '@/features/customer/api/balanceApi';
 import type { PayFor } from '@/features/customer/domain/checkout/walletChoice';
 import { payTopup } from '@/features/customer/hooks/payTopup';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
+import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
 import { useWalletWay } from '@/features/customer/hooks/useWalletWay';
 import { ok } from '@/shared/lib/result';
 
@@ -44,6 +45,7 @@ async function setup(over: Partial<About> = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
   payTopup.clear();
+  useBalanceHidden.setState({ hidden: false });
   holds(52500);
   api.addOptions.mockResolvedValue(
     ok({
@@ -122,4 +124,15 @@ it('a balance that can’t be read, or a price not known yet, leaves the card al
   });
   await rerender({ total: null });
   expect(result.current).toMatchObject({ choice: null, picked: 'card', step: null });
+});
+
+it('a hidden balance stays hidden; the price and what is missing are still said', async () => {
+  useBalanceHidden.setState({ hidden: true });
+  const { result, rerender } = await setup();
+  expect(result.current.choice).toMatchObject({
+    label: 'Wallet',
+    line: 'You have enough for this stay',
+  });
+  await rerender({ total: 60000 });
+  expect(result.current.choice).toMatchObject({ label: 'Wallet', line: 'You’re ₦7,500 short' });
 });

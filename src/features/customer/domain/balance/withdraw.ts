@@ -125,6 +125,34 @@ const TOOK_NOTHING: readonly string[] = [
 /** What a withdrawal's key is kept under. Not the split: it can change while an answer is lost, and the money is the same. */
 export const withdrawalName = (amount: number): string => `withdraw:${String(kobo(amount))}`;
 
+const DAY_MS = 86_400_000;
+
+/**
+ * The newest withdrawal of another amount that never got an answer, or null. The same amount is
+ * not one: its key is kept, so it can't be sent twice. After a day their wallet has long said how
+ * it ended.
+ */
+export function earlierUnsure(
+  unanswered: readonly { what: string; at: number }[],
+  amount: number,
+  now: number,
+): number | null {
+  const [newest] = unanswered
+    .filter(({ what, at }) => what !== withdrawalName(amount) && now - at < DAY_MS)
+    .flatMap(({ what, at }) => {
+      const [, asked] = /^withdraw:(\d+)$/.exec(what) ?? [];
+      return asked === undefined ? [] : [{ amount: Number(asked) / 100, at }];
+    })
+    .sort((a, b) => b.at - a.at);
+  return newest?.amount ?? null;
+}
+
+/** Said before they send another amount: this one would be a second withdrawal. */
+export const earlierWords = (amount: number): { heading: string; line: string } => ({
+  heading: 'An earlier withdrawal may have gone through',
+  line: `You asked for ${formatNaira(amount)} and we never heard back. Check your wallet before you send this one too.`,
+});
+
 export const codeOf = (e: ApiError): string | null => ('code' in e ? (e.code ?? null) : null);
 
 /**

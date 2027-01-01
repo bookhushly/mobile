@@ -1,5 +1,6 @@
 // The Pay screens open right now, by booking. Resume (P5) skips a booking whose Pay screen is
-// open: that screen owns its reference and settles it itself (A1). Plain module state, no React.
+// open: that screen owns its reference and settles it itself (A1). Top-ups work the same way.
+// Plain module state, no React.
 
 const open = new Map<string, number>();
 

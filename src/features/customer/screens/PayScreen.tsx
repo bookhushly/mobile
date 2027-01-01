@@ -117,6 +117,8 @@ const CANCEL_WORDS: Record<Exclude<ReviewCancel, 'cancelled'>, string> = {
 /** G5: web's free route can answer before the tickets exist. */
 const TICKETS_PREPARING = 'Your tickets are being prepared — they’ll appear in Bookings shortly';
 const TICKETS_RECHECK_MS = 5000;
+/** Longest the page under the heading waits for the wallet and the charge. */
+const BODY_WAIT_MS = 2500;
 
 /** What the page says: a cancelled booking is never paid for (A2b). */
 function shownState(step: FlowState['step'], cancelled: boolean): PayWordsState {
@@ -342,6 +344,25 @@ function Pay({
       clearing: p.providerPending,
     },
   );
+  // "Pay with" arriving late would push the page down under their thumb: what is under the heading
+  // comes in at once, the first time only.
+  const [bodyReady, setBodyReady] = useState(false);
+  // Offline (paused) or retrying after a failure: the page says why Pay is waiting.
+  const chargeChecking =
+    chargeQ.fetchStatus === 'paused' || (chargeQ.isPending && chargeQ.failureCount > 0);
+  const bodyWaits =
+    CHECKOUT_PAYMENTS_ENABLED && !chargeChecking && (!way.settled || chargeQ.isPending);
+  const priced = total !== null;
+  if (!bodyReady && priced && !bodyWaits) setBodyReady(true);
+  useEffect(() => {
+    if (bodyReady || !priced) return;
+    const t = setTimeout(() => {
+      setBodyReady(true);
+    }, BODY_WAIT_MS);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [bodyReady, priced]);
   const startAgain = () => {
     onStartAgain(startAgainTarget(kind, entry, row));
   };
@@ -565,7 +586,7 @@ function Pay({
           payable={payableTotal(total, charge)}
           starting={busy || way.updating}
           // The label must carry the charge: Pay waits for the estimate (or its failure).
-          canPay={p.canPay && !chargeQ.isPending && !cancelling}
+          canPay={p.canPay && !chargeQ.isPending && !cancelling && bodyReady}
           payInApp={CHECKOUT_PAYMENTS_ENABLED}
           wallet={way.step}
           onPay={() => {
@@ -580,28 +601,31 @@ function Pay({
       }
     >
       {sheet}
-      <PayMethod way={way} disabled={busy || cancelling} />
-      <PayReview
-        event={isEvent}
-        email={guestEmail}
-        price={priceLines(kind, entry?.pricing ?? null)}
-        total={total}
-        charge={charge}
-        chargeUnknown={chargeQ.isError}
-        // Offline (paused) or retrying after a failure: say why Pay is waiting.
-        chargeChecking={
-          chargeQ.fetchStatus === 'paused' || (chargeQ.isPending && chargeQ.failureCount > 0)
-        }
-        refund={refund}
-        // Events have no hold (P8), whatever the hook says.
-        holdUntil={
-          isEvent || p.holdEndsAt === null
-            ? null
-            : lagosClock12(new Date(p.holdEndsAt).toISOString())
-        }
-        clearing={p.providerPending}
-      />
-      {cancel}
+      {!bodyReady ? (
+        <SkeletonRows count={3} />
+      ) : (
+        <>
+          <PayMethod way={way} disabled={busy || cancelling} />
+          <PayReview
+            event={isEvent}
+            email={guestEmail}
+            price={priceLines(kind, entry?.pricing ?? null)}
+            total={total}
+            charge={charge}
+            chargeUnknown={chargeQ.isError}
+            chargeChecking={chargeChecking}
+            refund={refund}
+            // Events have no hold (P8), whatever the hook says.
+            holdUntil={
+              isEvent || p.holdEndsAt === null
+                ? null
+                : lagosClock12(new Date(p.holdEndsAt).toISOString())
+            }
+            clearing={p.providerPending}
+          />
+          {cancel}
+        </>
+      )}
     </PayPage>
   );
 }

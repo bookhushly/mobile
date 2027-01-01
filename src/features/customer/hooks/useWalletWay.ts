@@ -1,10 +1,11 @@
 import { useIsFocused } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   walletChoice,
   walletStep,
   whatOf,
+  withoutBalance,
   type PayFor,
   type WalletChoice,
   type WalletStep,
@@ -12,6 +13,7 @@ import {
 import { payTopup, useCredited, useShortBy } from '@/features/customer/hooks/payTopup';
 import { useAddOptions } from '@/features/customer/hooks/useAddMoney';
 import { useWalletBalance } from '@/features/customer/hooks/useBalance';
+import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
 
 export type PayWay = 'card' | 'wallet';
 export type WalletWay = {
@@ -64,11 +66,17 @@ export function useWalletWay(
   const [chosen, setChosen] = useState<PayWay | null>(null);
   const canAdd = options.isError ? undefined : options.data;
   const what = whatOf(pay.type);
-  const settled = userId === '' || !((wallet === null && reading) || options.isPending);
+  const { hidden, load } = useBalanceHidden();
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const settled =
+    userId === '' || !((wallet === null && reading) || options.isPending || hidden === null);
   const now = settled ? walletChoice({ wallet, canAdd, total, what, clearing }) : null;
   const [last, setLast] = useState(now);
   if (!unsure && now !== last && JSON.stringify(now) !== JSON.stringify(last)) setLast(now);
-  const choice = unsure ? last : now;
+  const known = unsure ? last : now;
+  const choice = known === null || hidden === false ? known : withoutBalance(known, what);
   const wants = chosen ?? (credited === null ? 'card' : 'wallet');
   const picked = choice === null || choice.state === 'off' ? 'card' : wants;
   const step =

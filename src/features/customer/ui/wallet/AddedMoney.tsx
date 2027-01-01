@@ -6,6 +6,7 @@ import { Pressable, View } from 'react-native';
 import { withinReach, type Reachable } from '@/features/customer/domain/balance/addMoney';
 import { CARD_IMAGE_WIDTH, thumbnailUrl } from '@/features/customer/domain/thumbnail';
 import { useAfterTopup } from '@/features/customer/hooks/useAddMoney';
+import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
 import { useSaved } from '@/features/customer/hooks/useSaved';
 import { useSavedFacts } from '@/features/customer/hooks/useSavedFacts';
 import type { Started } from '@/features/customer/offline/topupStore';
@@ -66,6 +67,7 @@ function Place({ place, onPress }: { place: Reachable; onPress: () => void }) {
 /** Shown once our server says the money is in, never before. */
 export function AddedMoney({ userId, topup, heading, onDone, onDetails, onOpenListing }: Props) {
   const after = useAfterTopup(userId, topup);
+  const hidden = useBalanceHidden((s) => s.hidden);
   const { items } = useSaved(userId);
   const { facts } = useSavedFacts(items);
   const stacked = useStacked();
@@ -94,7 +96,7 @@ export function AddedMoney({ userId, topup, heading, onDone, onDetails, onOpenLi
         amount={topup.amount}
         entries={data?.entries ?? []}
       />
-      {after.isError ? null : (
+      {after.isError || hidden !== false ? null : (
         <View>
           {data?.had == null ? null : <ResultRow label="You had" value={formatNaira(data.had)} />}
           <ResultRow

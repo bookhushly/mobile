@@ -1,10 +1,5 @@
-import {
-  useInfiniteQuery,
-  useQuery,
-  type InfiniteData,
-  type UseQueryOptions,
-} from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import {
   activityEntry,
@@ -13,6 +8,11 @@ import {
   getBalance,
   withdrawOptions,
 } from '@/features/customer/api/balanceApi';
+import {
+  withNewest,
+  withOlder,
+  type Listed,
+} from '@/features/customer/domain/balance/activityPages';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
 import { apiErrorOf, discoverRetry } from '@/features/customer/hooks/discoverRetry';
 import { useFocusRefetch } from '@/features/customer/hooks/useFocusRefetch';
@@ -20,7 +20,6 @@ import { balanceStore } from '@/features/customer/offline/balanceStore';
 import type {
   Activity,
   ActivityDetail,
-  ActivityPage,
   Balance,
   CanAdd,
   CanWithdraw,
@@ -110,24 +109,37 @@ export type WalletView = {
 
 /** Everything the Wallet page reads, and the last balance when it can't be read. */
 export function useBalance(userId: string, isFocused: boolean): WalletView {
-  const activity = useInfiniteQuery<
-    ActivityPage,
-    Error,
-    InfiniteData<ActivityPage, string | null>,
-    ReturnType<typeof customerKeys.activity>,
-    string | null
-  >({
+  const qc = useQueryClient();
+  const listKey = customerKeys.activity(userId);
+  /** They asked for a refresh themselves: what was listed further down is let go as well. */
+  const startOver = useRef(false);
+  const activity = useQuery<Listed>({
     ...moneyQuery,
-    queryKey: customerKeys.activity(userId),
-    queryFn: ({ pageParam }) => read(activityList(api, pageParam)),
-    initialPageParam: null,
-    getNextPageParam: (last) => last.next,
+    queryKey: listKey,
+    queryFn: async () => {
+      const over = startOver.current;
+      startOver.current = false;
+      const newest = await read(activityList(api, null));
+      // Read after the answer: older ones may have been added while it was on its way.
+      const before = over ? undefined : qc.getQueryData<Listed>(listKey);
+      return withNewest(before, newest);
+    },
     enabled: userId !== '',
-    refetchInterval: (q) =>
-      isFocused && isMoving(q.state.data?.pages.flatMap((p) => p.data)) ? WATCH_MS : false,
+    // Further down nothing is read again, so looking again wouldn't change it.
+    refetchInterval: ({ state: { data } }) =>
+      isFocused && isMoving(data?.data.slice(0, data.top)) ? WATCH_MS : false,
   });
-  const entries = useMemo(() => activity.data?.pages.flatMap((p) => p.data), [activity.data]);
-  const watch = isFocused && isMoving(entries) ? WATCH_MS : false;
+  const older = useMutation({
+    networkMode: 'always',
+    mutationFn: (after: string) => read(activityList(api, after)),
+    onSuccess: (page, after) => {
+      // The newest ones weren't read now, so how old they are stays as it was.
+      const updatedAt = qc.getQueryState(listKey)?.dataUpdatedAt;
+      qc.setQueryData<Listed>(listKey, (now) => now && withOlder(now, after, page), { updatedAt });
+    },
+  });
+  const entries = activity.data?.data;
+  const watch = isFocused && isMoving(entries?.slice(0, activity.data?.top)) ? WATCH_MS : false;
   const balance = useSeenBalance(userId, watch);
   const withdraw = useQuery({
     ...moneyQuery,
@@ -160,16 +172,15 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
   });
 
   const seen = balance.data;
-  const first = activity.data?.pages[0]?.data;
   const fresh = !balance.isError && !activity.isError;
   useEffect(() => {
-    if (!fresh || seen === undefined || first === undefined) return;
+    if (!fresh || seen === undefined || entries === undefined) return;
     void balanceStore
-      .save(userId, { savedAt: seen.at, balance: seen.balance, entries: first }, seen.gen)
+      .save(userId, { savedAt: seen.at, balance: seen.balance, entries }, seen.gen)
       .catch(() => undefined);
-  }, [userId, fresh, seen, first]);
+  }, [userId, fresh, seen, entries]);
 
-  const older = unseen ? saved.data : undefined;
+  const kept = unseen ? saved.data : undefined;
   const status =
     seen !== undefined
       ? balance.isError
@@ -177,14 +188,14 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
         : 'ready'
       : !unseen || saved.isPending
         ? 'loading'
-        : older == null
+        : kept == null
           ? 'never'
           : 'lost';
-  const listed = entries ?? older?.entries;
+  const listed = entries ?? kept?.entries;
   return {
     status: userId === '' ? 'never' : status,
-    wallet: seen?.balance ?? older?.balance ?? null,
-    at: seen?.at ?? older?.savedAt ?? 0,
+    wallet: seen?.balance ?? kept?.balance ?? null,
+    at: seen?.at ?? kept?.savedAt ?? 0,
     entries: listed,
     listFailed: activity.isError && listed === undefined,
     canWithdraw: withdraw.isError ? undefined : withdraw.data,
@@ -193,13 +204,17 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
     // Either read says it: the list alone may be the one that failed.
     vendor: seen?.balance.vendor === true || isVendorWallet(apiErrorOf(activity.error)),
     trying: balance.isFetching,
-    hasMore: activity.hasNextPage && status === 'ready',
-    loadingMore: activity.isFetchingNextPage,
-    moreFailed: activity.isFetchNextPageError,
+    hasMore: activity.data?.next != null && status === 'ready',
+    loadingMore: older.isPending,
+    moreFailed: older.isError,
     loadMore: () => {
-      if (!activity.isFetching) void activity.fetchNextPage();
+      const after = activity.data?.next;
+      if (after != null && !older.isPending) older.mutate(after);
     },
-    refresh,
+    refresh: () => {
+      startOver.current = true;
+      return refresh();
+    },
   };
 }
 

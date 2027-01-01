@@ -154,7 +154,7 @@ export function SecurityRequestScreen({
           amount={v.payTotal}
           note={v.payNote}
           wallet={v.way.step}
-          waiting={v.way.updating}
+          waiting={v.payWaiting}
           onPay={v.payNow}
           onAdd={() => {
             v.way.add();

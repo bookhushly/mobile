@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 
 import DeleteAccountRoute from '@/app/delete-account';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { intentStore } from '@/features/customer/offline/intentStore';
 
 const mockCheckSignOut = jest.fn<Promise<{ unsynced: number; unsyncable: number }>, [string]>();
 const mockRefreshSession = jest.fn<Promise<{ error: unknown }>, []>();
@@ -55,6 +56,7 @@ async function fillAndDelete() {
 }
 
 it('wipes by the captured user id, even when the session is already gone, then leaves', async () => {
+  const forget = jest.spyOn(intentStore, 'forget');
   await render(<DeleteAccountRoute />);
   expect(screen.getByText('ada@b.co')).toBeTruthy();
   // A banned refresh can emit SIGNED_OUT before the delete resolves: the id must survive it.
@@ -71,6 +73,7 @@ it('wipes by the captured user id, even when the session is already gone, then l
     expect(replace).toHaveBeenCalledWith('/');
   });
   expect(checkPassword).toHaveBeenCalledWith('Abcdefg1!');
+  expect(forget).toHaveBeenCalledWith('u1');
 });
 
 it('leaves as soon as the session is gone', async () => {

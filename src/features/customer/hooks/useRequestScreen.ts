@@ -13,6 +13,8 @@ import { chargeEstimate, payableTotal } from '@/features/customer/domain/checkou
 import { CAR_TRY_AGAIN, carRefusedWords } from '@/features/customer/ui/car/carActionWords';
 import { formatNaira } from '@/shared/lib/formatNaira';
 
+/** Longest the page works towards the checkout by itself. Then Pay is theirs to press. */
+const OPENING_MS = 8000;
 const SUPPORT = 'support@bookhushly.com';
 
 /**
@@ -102,6 +104,17 @@ export function useRequestScreen<R extends RfqRow, B>(
       takePayOnOpen(id);
     };
   }, [isFocused, id, takePayOnOpen]);
+  // "Choose and pay" was tapped and the wallet or the price is still being read: say so on Pay.
+  const opening = isFocused && !cancelling && asked && matched && !(way.settled && priced);
+  useEffect(() => {
+    if (!opening) return;
+    const t = setTimeout(() => {
+      takePayOnOpen(id);
+    }, OPENING_MS);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [opening, id, takePayOnOpen]);
   const payNow = () => {
     // Pressed before the wallet was read: it isn't opened a second time by itself.
     takePayOnOpen(id);
@@ -182,6 +195,8 @@ export function useRequestScreen<R extends RfqRow, B>(
     review,
     pay,
     way,
+    /** Pay is working: the checkout is about to open, or the new balance is being read. */
+    payWaiting: opening || way.updating,
     payNow,
     payTotal,
     payNote,

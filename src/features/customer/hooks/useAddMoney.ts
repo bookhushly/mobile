@@ -19,7 +19,8 @@ import {
 import { checkoutAndBack } from '@/features/customer/hooks/checkoutBrowser';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { apiErrorOf } from '@/features/customer/hooks/discoverRetry';
-import { endTopup } from '@/features/customer/hooks/topupEnd';
+import { holdPayScreen } from '@/features/customer/hooks/openPayScreens';
+import { endTopup, TOPUP } from '@/features/customer/hooks/topupEnd';
 import { moneyQuery, read } from '@/features/customer/hooks/useBalance';
 import { useFocusRefetch } from '@/features/customer/hooks/useFocusRefetch';
 import { useServerMinute } from '@/features/customer/hooks/useServerNow';
@@ -88,13 +89,17 @@ export function useAddMoney(userId: string) {
   const [chosen, setChosen] = useState<{ amount: number; method: WayKey } | null>(null);
   const sending = useRef(false);
   const here = useRef(true);
+  /** Lets go of the top-up this page is asking about. */
+  const release = useRef<() => void>(() => undefined);
   useEffect(() => {
     here.current = true;
     return () => {
       here.current = false;
+      release.current();
     };
   }, []);
 
+  const gone = () => !here.current;
   const pay = async ({ id, amount, method }: StartedTopup, url: string) => {
     const started = { id, amount, method };
     try {
@@ -103,7 +108,14 @@ export function useAddMoney(userId: string) {
       setSaid(NO_SPACE);
       return;
     }
-    if ((await checkoutAndBack(url)) === 'failed') setSaid(NOT_OPENED);
+    // They left while it was being saved: Paystack isn't opened over something else.
+    if (gone()) return;
+    // Before Paystack opens: coming back to the app is itself when open top-ups are asked about.
+    release.current();
+    release.current = holdPayScreen(userId, TOPUP, id);
+    const back = await checkoutAndBack(url);
+    if (gone() || back === 'failed') release.current();
+    if (back === 'failed') setSaid(NOT_OPENED);
     else setWatched({ ...started, since: clock.serverNow() });
   };
 
@@ -149,6 +161,7 @@ export function useAddMoney(userId: string) {
     },
     /** Back to the form. */
     again: () => {
+      release.current();
       setWatched(null);
       setSaid(null);
     },

@@ -24,7 +24,7 @@ type Props = {
   note: string | null;
   /** The wallet is picked: what its button does. */
   wallet: WalletStep | null;
-  /** The balance is being read again after money came in. */
+  /** The checkout is about to open, or the balance is being read again after money came in. */
   waiting: boolean;
   onPay: () => void;
   onAdd: () => void;

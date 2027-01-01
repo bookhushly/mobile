@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { useCarActions, useCarReview } from '@/features/customer/hooks/useCarActions';
@@ -354,6 +354,27 @@ describe('paying a chosen quote from the wallet', () => {
     },
     hasMoney: true,
   };
+
+  it('shows Pay working while the wallet is read, then leaves it to them after a while', async () => {
+    jest.useFakeTimers();
+    try {
+      chosen();
+      mockWay.mockReturnValue({ ...WAY, settled: false });
+      usePayOnOpen.getState().ask('r1');
+      const view = await render(screenFor());
+      expect(screen.getByTestId('car-pay').props.accessibilityState).toMatchObject({ busy: true });
+      await act(() => {
+        jest.advanceTimersByTime(8000);
+      });
+      expect(screen.getByTestId('car-pay').props.accessibilityState).toMatchObject({ busy: false });
+      // Read at last: too late to open a payment page over them.
+      mockWay.mockReturnValue(WAY);
+      await view.rerender(screenFor());
+      expect(pay.pay).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it('Choose and pay waits for someone with money in their wallet to choose', async () => {
     chosen();
