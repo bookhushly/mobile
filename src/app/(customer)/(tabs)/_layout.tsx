@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Compass, Heart, Ticket, UserRound } from 'lucide-react-native';
+import { Compass, Heart, Ticket, UserRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,7 +18,7 @@ const LABEL_MAX_SCALE = 1.3;
 const STROKE_ON = 2.25;
 const STROKE_OFF = 1.75;
 
-// Spec 4b D1: Explore · Saved · Bookings · Account. A bottom bar on every size.
+// Explore · Saved · Bookings · Wallet · Account (spec 4b D1; Wallet added by the owner, 2027-01-01). A bottom bar on every size.
 export default function CustomerTabsLayout() {
   const d = useDensity();
   const tabBarPad = useTabBarPad(LABEL_MAX_SCALE);
@@ -116,6 +116,15 @@ export default function CustomerTabsLayout() {
                 title: 'Bookings',
                 tabBarIcon: ({ color: tint, size, focused }) => (
                   <Ticket color={tint} size={size} strokeWidth={focused ? STROKE_ON : STROKE_OFF} />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name="balance"
+              options={{
+                title: 'Wallet',
+                tabBarIcon: ({ color: tint, size, focused }) => (
+                  <Wallet color={tint} size={size} strokeWidth={focused ? STROKE_ON : STROKE_OFF} />
                 ),
               }}
             />

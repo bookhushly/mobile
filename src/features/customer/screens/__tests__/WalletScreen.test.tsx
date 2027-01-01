@@ -95,7 +95,7 @@ function answers(
   api.addOptions.mockResolvedValue(say<CanAdd>(o.add ?? ADD));
 }
 
-async function open(about?: WalletCard) {
+async function open(about?: WalletCard, tab = false) {
   const h = {
     onAdd: jest.fn(),
     onBack: jest.fn(),
@@ -107,9 +107,17 @@ async function open(about?: WalletCard) {
     onAccount: jest.fn(),
   };
   const qc = makeQueryClient();
-  await render(<WalletScreen userId="u1" {...(about ? { about } : {})} {...h} />, {
-    wrapper: wrapper(qc),
-  });
+  await render(
+    <WalletScreen
+      userId="u1"
+      {...(about ? { about } : {})}
+      {...h}
+      {...(tab ? { onBack: undefined } : {})}
+    />,
+    {
+      wrapper: wrapper(qc),
+    },
+  );
   return { ...h, qc };
 }
 
@@ -135,6 +143,17 @@ it('shows the balance, what just happened, and the list; a row opens its page', 
   await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
   expect(h.onWithdraw).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('button', { name: 'Add money' })).toBeNull();
+});
+
+it('as a tab it has no Back, also for a vendor', async () => {
+  await open(undefined, true);
+  expect(await screen.findByRole('header', { name: 'Wallet' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  await screen.unmount();
+  answers({ wallet: wallet({ vendor: true }) });
+  await open(undefined, true);
+  expect(await screen.findByText('Your money is in your earnings')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
 });
 
 it('keeps a copy for when there is no connection, with when it was read', async () => {

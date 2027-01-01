@@ -40,7 +40,8 @@ type Props = {
   userId: string;
   /** In place of what the page would say by itself: money they are adding now. */
   about?: WalletCard;
-  onBack: () => void;
+  /** Left out on the Wallet tab. */
+  onBack?: (() => void) | undefined;
   onAdd: () => void;
   onWithdraw: () => void;
   onBank: () => void;

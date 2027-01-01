@@ -1,4 +1,4 @@
-import { Heart, Mail, QrCode, Ticket } from 'lucide-react-native';
+import { Heart, Mail, QrCode, ReceiptText, Ticket, Wallet } from 'lucide-react-native';
 
 import type { Category } from '@/features/customer/domain/discover';
 import { BenefitList, type Benefit } from '@/features/customer/ui/BenefitList';
@@ -7,7 +7,7 @@ import { CoverPage } from '@/features/customer/ui/CoverPage';
 import { Button, SectionHeader, Stack } from '@/shared/ui';
 
 /** Account has its own signed-out page (SignedOutAccount). */
-export type SignedOutTabName = 'saved' | 'bookings';
+export type SignedOutTabName = 'saved' | 'bookings' | 'wallet';
 
 type Props = {
   tab: SignedOutTabName;
@@ -84,6 +84,30 @@ const COPY: Record<SignedOutTabName, Copy> = {
       },
     ],
     browseTitle: 'Find something to save',
+  },
+  // Only what the wallet does for everyone today: adding and withdrawing have their own switches.
+  wallet: {
+    page: 'Wallet',
+    cover: HOTEL,
+    photos: [EVENT, APARTMENT, TRIP],
+    kind: 'booking',
+    photosLabel: 'Three booking cards',
+    title: 'Your Bookhushly wallet',
+    message: 'Your balance, ready for your next booking',
+    benefitsTitle: 'What it does',
+    benefits: [
+      {
+        icon: Wallet,
+        title: 'Pay with your balance',
+        line: 'Hotels, apartments, events, cars and more',
+      },
+      {
+        icon: ReceiptText,
+        title: 'Every payment in one list',
+        line: 'What came in, what went out and when',
+      },
+    ],
+    browseTitle: 'Find something to book',
   },
 };
 

@@ -63,7 +63,7 @@ function SignedInAccount({ userId, email }: { userId: string; email: string }) {
         router.push('/edit-profile');
       }}
       onWallet={() => {
-        router.push('/wallet');
+        router.navigate('/balance');
       }}
       onOpenBooking={(kind, id) => {
         router.push({ pathname: '/my-booking/[kind]/[id]', params: { kind, id } });

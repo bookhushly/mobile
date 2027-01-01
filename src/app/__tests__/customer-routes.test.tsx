@@ -178,9 +178,9 @@ it('customer mode lands on the Explore tab (4b D1)', () => {
   expect(unstable_settings).toEqual({ initialRouteName: '(tabs)' });
 });
 
-it('has Explore, Saved, Bookings and Account tabs, in that order, active in violet 700 with no wash', async () => {
+it('has Explore, Saved, Bookings, Wallet and Account tabs, in that order, active in violet 700 with no wash', async () => {
   await render(<CustomerTabsLayout />);
-  expect(mockNav.tabNames).toEqual(['explore', 'saved', 'bookings', 'account']);
+  expect(mockNav.tabNames).toEqual(['explore', 'saved', 'bookings', 'balance', 'account']);
   expect(mockNav.tabs).toMatchObject({
     tabBarPosition: 'bottom',
     tabBarActiveTintColor: color.actionPressed,

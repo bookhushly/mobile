@@ -21,7 +21,8 @@ export const HIDDEN = '••••••';
 const isWeb = (url: string | null): url is string => url !== null && /^https:\/\//i.test(url);
 
 type Props = {
-  onBack: () => void;
+  /** Left out on the Wallet tab, where the title moves left as on the other tabs. */
+  onBack?: (() => void) | undefined;
   hidden: boolean | null;
   onToggleHidden: () => void;
   label: string;
@@ -124,9 +125,17 @@ export function BalanceHeader({
         style={[StyleSheet.absoluteFill, { backgroundColor: color.wallet.tint }]}
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s5 }}>
-        <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />
+        {onBack === undefined ? null : (
+          <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />
+        )}
         <View style={{ flex: 1 }}>
-          <Text variant="headline" tone="onInverse" align="center" accessibilityRole="header">
+          <Text
+            variant={onBack === undefined ? 'display' : 'headline'}
+            tone="onInverse"
+            align={onBack === undefined ? 'left' : 'center'}
+            {...(onBack === undefined ? { maxScale: 1.2 } : {})}
+            accessibilityRole="header"
+          >
             Wallet
           </Text>
         </View>
