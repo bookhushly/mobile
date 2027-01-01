@@ -1,9 +1,10 @@
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { CreditCard, Landmark } from 'lucide-react-native';
 import { useIsFocused } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
+import type { Listed } from '@/features/customer/domain/balance/activityPages';
 import { amountText, readAmount } from '@/features/customer/domain/balance/amount';
 import {
   amountHint,
@@ -20,7 +21,7 @@ import { useProfile } from '@/features/customer/hooks/useProfile';
 import { useServerMinute } from '@/features/customer/hooks/useServerNow';
 import { useWithdraw, type Refused } from '@/features/customer/hooks/useWithdraw';
 import { useWithdrawOptions } from '@/features/customer/hooks/useWithdrawOptions';
-import type { ActivityPage, BankAccount, CanWithdraw } from '@/features/customer/schemas/balance';
+import type { BankAccount, CanWithdraw } from '@/features/customer/schemas/balance';
 import { FactRow, type FactRowProps } from '@/features/customer/ui/FactRow';
 import { HelpRow } from '@/features/customer/ui/HelpRow';
 import { AmountField } from '@/features/customer/ui/wallet/AmountField';
@@ -188,13 +189,13 @@ function Page({ flow, ...p }: Props & { flow: Flow }) {
 
   if (flow.sent !== null) {
     const { sent } = flow;
-    const seen = qc.getQueryData<InfiniteData<ActivityPage>>(customerKeys.activity(p.userId));
+    const seen = qc.getQueryData<Listed>(customerKeys.activity(p.userId));
     const known = balance.wallet?.known;
     return (
       <SentWithdrawal
         sent={sent}
         name={name}
-        entries={seen?.pages.flatMap((page) => page.data) ?? []}
+        entries={seen?.data ?? []}
         left={
           balance.reading
             ? undefined
@@ -293,7 +294,7 @@ function Page({ flow, ...p }: Props & { flow: Flow }) {
           onBank={p.onBank}
           onHelp={p.onHelp}
           onContinue={(split) => {
-            flow.ask(split, bank ?? null);
+            void flow.ask(split, bank ?? null);
           }}
         />
       );

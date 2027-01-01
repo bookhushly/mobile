@@ -68,7 +68,7 @@ type Props = {
   chosen: { amount: number; method: WayKey } | null;
   /** How much a booking costs over what they have, when they are adding for one. */
   short: number | null;
-  /** Undefined while it isn't known. */
+  /** Undefined while it isn't known, or they hid it. */
   spendable: number | undefined;
   busy: boolean;
   said: AddSaid | null;

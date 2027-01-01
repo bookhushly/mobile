@@ -5,6 +5,7 @@ import { getBankAccount, withdraw, withdrawOptions } from '@/features/customer/a
 import {
   codeOf,
   doubtWords,
+  earlierUnsure,
   splitFor,
   withdrawalName,
   withdrawAnswer,
@@ -18,6 +19,8 @@ import type { ApiError } from '@/shared/lib/errors';
 
 /** Older than this when we asked: the server had it from an earlier try. */
 const EARLIER_MS = 30_000;
+const CANT_KEEP =
+  'Your phone couldn’t save what we need to send it safely. Free up some space, then try again.';
 
 /** What they are asked to confirm, kept as it was shown: the page may read new amounts behind it. */
 export type Asked = Split & {
@@ -25,6 +28,8 @@ export type Asked = Split & {
   bank: BankAccount | null;
   /** The split isn't the one they first saw. */
   changed: boolean;
+  /** An earlier withdrawal of another amount never got an answer: how much it was. */
+  earlier: number | null;
   /** We can't tell whether the money was taken. */
   doubt: { heading: string; line: string; signIn: boolean } | null;
 };
@@ -75,10 +80,8 @@ export function useWithdraw(userId: string) {
     try {
       kept = await intentStore.open(userId, what);
     } catch {
-      const words =
-        'Your phone couldn’t save what we need to send it safely. Free up some space, then try again.';
-      if (unsure.current) doubtful({ refusal: words });
-      else refuse(words);
+      if (unsure.current) doubtful({ refusal: CANT_KEEP });
+      else refuse(CANT_KEEP);
       return;
     }
     const triedHere = unsure.current;
@@ -122,6 +125,7 @@ export function useWithdraw(userId: string) {
             toBank: split.toBank,
             toSource: split.toSource,
             changed: true,
+            earlier: a.earlier,
             doubt: null,
           });
           return;
@@ -149,10 +153,18 @@ export function useWithdraw(userId: string) {
     busy,
     refused,
     sent,
-    ask: (split: Split, bank: BankAccount | null) => {
+    ask: async (split: Split, bank: BankAccount | null) => {
+      const unanswered = await intentStore.unanswered(userId).catch(() => null);
+      if (!here.current || sending.current) return;
+      // One may be there that they should hear about first, so nothing is asked yet.
+      if (unanswered === null) {
+        refuse(CANT_KEEP);
+        return;
+      }
+      const earlier = earlierUnsure(unanswered, split.amount, clock.serverNow());
       unsure.current = false;
       setRefused(null);
-      setAsked({ ...split, bank, changed: false, doubt: null });
+      setAsked({ ...split, bank, changed: false, earlier, doubt: null });
       setOpen(true);
     },
     close: () => {

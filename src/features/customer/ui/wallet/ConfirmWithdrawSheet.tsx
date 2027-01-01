@@ -8,7 +8,7 @@ import {
 } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { confirmView } from '@/features/customer/domain/balance/withdraw';
+import { confirmView, earlierWords } from '@/features/customer/domain/balance/withdraw';
 import type { Asked } from '@/features/customer/hooks/useWithdraw';
 import type { BankAccount } from '@/features/customer/schemas/balance';
 import { FactRow } from '@/features/customer/ui/FactRow';
@@ -44,7 +44,8 @@ export function ConfirmWithdrawSheet({
   onDismissed,
 }: Props) {
   const view = confirmView(asked, bank);
-  const { doubt } = asked;
+  const { doubt, earlier } = asked;
+  const unsure = doubt ?? (earlier === null ? null : earlierWords(earlier));
   return (
     <Sheet
       visible={visible}
@@ -64,17 +65,22 @@ export function ConfirmWithdrawSheet({
               onPress={onSend}
             />
           )}
-          {doubt === null ? (
+          {unsure === null ? (
             <Button variant="tonal" label="Not now" disabled={busy} onPress={onClose} />
           ) : (
-            <Button variant="tonal" label="Check my wallet" onPress={onWallet} />
+            <Button variant="tonal" label="Check my wallet" disabled={busy} onPress={onWallet} />
           )}
         </>
       }
     >
       {/* First: it is the news, and on a small phone the end of the sheet is out of sight. */}
-      {doubt === null ? null : (
-        <Banner tone="neutral" title={doubt.heading} message={doubt.line} testID="withdraw-doubt" />
+      {unsure === null ? null : (
+        <Banner
+          tone="neutral"
+          title={unsure.heading}
+          message={unsure.line}
+          testID="withdraw-doubt"
+        />
       )}
       <View style={{ gap: space.s2 }}>
         <Text variant="title" align="center" accessibilityRole="header">

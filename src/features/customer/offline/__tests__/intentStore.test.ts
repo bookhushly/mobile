@@ -1,7 +1,11 @@
-import { createIntentStore } from '@/features/customer/offline/intentStore';
-import { memoryKv } from '@/shared/lib/kv';
+import { createIntentStore as create } from '@/features/customer/offline/intentStore';
+import { memoryKv, type KeyValue } from '@/shared/lib/kv';
+
+jest.mock('@/shared/api/instance', () => ({ clock: { serverNow: () => 0 } }));
 
 const WHAT = 'withdraw:40000';
+const NOW = 1_000_000;
+const createIntentStore = (kv: KeyValue, newKey: () => string) => create(kv, newKey, () => NOW);
 function keys() {
   let n = 0;
   return () => `key-0000000${String(++n)}`;
@@ -62,4 +66,51 @@ it('a damaged entry doesn’t take the other keys with it', async () => {
     key: 'key-kept-01',
     isNew: false,
   });
+});
+
+it('keeps the keys as an older version reads them, so a rolled-back update can’t lose one', async () => {
+  const kv = memoryKv();
+  const { key } = await createIntentStore(kv, keys()).open('u1', WHAT);
+  expect(JSON.parse(kv.dump()['bh.intents'] ?? '')).toEqual({ [`u1:${WHAT}`]: key });
+});
+
+it('lists what one person never got an answer to, and when they last asked', async () => {
+  const kv = memoryKv();
+  let now = 1000;
+  const s = create(kv, keys(), () => now);
+  const first = await s.open('u1', WHAT);
+  await s.open('u2', 'withdraw:20000');
+  now = 5000;
+  expect(await s.open('u1', WHAT)).toEqual({ key: first.key, isNew: false });
+  expect(await s.unanswered('u1')).toEqual([{ what: WHAT, at: 5000 }]);
+  // The time went missing: it counts as just now, so they are warned.
+  await kv.delete('bh.intentTimes');
+  now = 9000;
+  expect(await s.unanswered('u1')).toEqual([{ what: WHAT, at: 9000 }]);
+  await s.close('u1', WHAT);
+  expect(await s.unanswered('u1')).toEqual([]);
+});
+
+it('a time that can’t be saved never costs the key', async () => {
+  const kv = memoryKv();
+  const s = createIntentStore(
+    {
+      ...kv,
+      set: (k, v) => (k === 'bh.intentTimes' ? Promise.reject(new Error('full')) : kv.set(k, v)),
+    },
+    keys(),
+  );
+  const { key } = await s.open('u1', WHAT);
+  expect(await s.open('u1', WHAT)).toEqual({ key, isNew: false });
+});
+
+it('forgets everything of a deleted account, and nobody else’s', async () => {
+  const kv = memoryKv();
+  const s = createIntentStore(kv, keys());
+  await s.open('u1', WHAT);
+  await s.open('u1', 'add:20000:card');
+  const other = await s.open('u2', WHAT);
+  await s.forget('u1');
+  expect(JSON.stringify(kv.dump())).not.toContain('u1:');
+  expect(await s.open('u2', WHAT)).toEqual({ key: other.key, isNew: false });
 });

@@ -1130,3 +1130,27 @@ describe('the wallet', () => {
     expect(screen.queryByText(/Paystack/)).toBeNull();
   });
 });
+
+it('holds back what is under the heading until the wallet is read, for a moment at most', async () => {
+  jest.useFakeTimers();
+  try {
+    mockWay.mockReturnValue({ ...WAY, settled: false });
+    await renderPay('hotel');
+    expect(screen.queryByTestId('pay-details')).toBeNull();
+    expect(screen.getByTestId('pay-button')).toBeTruthy();
+    await act(() => {
+      jest.advanceTimersByTime(2500);
+    });
+    expect(screen.getByTestId('pay-details')).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('once shown, a later read of the wallet never takes it away again', async () => {
+  const again = await renderPay('hotel');
+  expect(screen.getByTestId('pay-details')).toBeTruthy();
+  mockWay.mockReturnValue({ ...WAY, settled: false });
+  await again();
+  expect(screen.getByTestId('pay-details')).toBeTruthy();
+});

@@ -14,6 +14,7 @@ import {
   type Watched,
 } from '@/features/customer/hooks/useAddMoney';
 import { isVendorWallet, useWalletBalance } from '@/features/customer/hooks/useBalance';
+import { useBalanceHidden } from '@/features/customer/hooks/useBalanceHidden';
 import { useProfile } from '@/features/customer/hooks/useProfile';
 import { HelpRow } from '@/features/customer/ui/HelpRow';
 import { AddedMoney } from '@/features/customer/ui/wallet/AddedMoney';
@@ -78,6 +79,10 @@ function Form({ flow, notice, ...p }: Props & { flow: Flow; notice: WalletCard |
   const { wallet } = useWalletBalance(p.userId, isFocused);
   const { profile } = useProfile(p.userId);
   const { userId } = p;
+  const { hidden, load } = useBalanceHidden();
+  useEffect(() => {
+    void load();
+  }, [load]);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: customerKeys.money(userId) });
   };
@@ -145,7 +150,7 @@ function Form({ flow, notice, ...p }: Props & { flow: Flow; notice: WalletCard |
           can={can}
           chosen={flow.chosen}
           short={short}
-          spendable={wallet?.known?.spendable}
+          spendable={hidden === false ? wallet?.known?.spendable : undefined}
           busy={flow.busy}
           said={flow.said}
           notice={notice}

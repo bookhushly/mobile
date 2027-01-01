@@ -258,6 +258,59 @@ it('older ones come on request', async () => {
   expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
 });
 
+it('looking again reads only the newest page, and keeps the older ones', async () => {
+  answers({ next: 'cursor' });
+  const h = await open();
+  const more = await screen.findByRole('button', { name: 'Show older' });
+  api.activityList.mockResolvedValue(
+    ok({ data: [entry({ id: 'refund:0', title: 'Lagos Jazz Night' })], next: null }),
+  );
+  await fireEvent.press(more);
+  await screen.findByText('Lagos Jazz Night');
+  answers({ entries: [entry({ id: 'refund:2', title: 'Ocean View' }), entry()], next: 'cursor' });
+  api.activityList.mockClear();
+  await act(async () => {
+    await h.qc.invalidateQueries();
+  });
+  expect(await screen.findByText('Ocean View')).toBeTruthy();
+  expect(screen.getByText('Lagos Jazz Night')).toBeTruthy();
+  expect(api.activityList.mock.calls).toEqual([[{}, null]]);
+});
+
+it('pulling to refresh starts the list again', async () => {
+  answers({ next: 'cursor' });
+  await open();
+  const more = await screen.findByRole('button', { name: 'Show older' });
+  api.activityList.mockResolvedValue(
+    ok({ data: [entry({ id: 'refund:0', title: 'Lagos Jazz Night' })], next: null }),
+  );
+  await fireEvent.press(more);
+  await screen.findByText('Lagos Jazz Night');
+  answers({ next: 'cursor' });
+  const [scroll] = screen.container.queryAll((n) => n.props.refreshControl !== undefined);
+  const { refreshControl } = scroll?.props as {
+    refreshControl: { props: { onRefresh: () => void } };
+  };
+  await act(async () => {
+    refreshControl.props.onRefresh();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(screen.queryByText('Lagos Jazz Night')).toBeNull();
+  });
+  expect(screen.getByRole('button', { name: 'Show older' })).toBeTruthy();
+});
+
+it('older ones that can’t be read can be tried again', async () => {
+  answers({ next: 'cursor' });
+  await open();
+  const more = await screen.findByRole('button', { name: 'Show older' });
+  api.activityList.mockResolvedValue(err(DOWN));
+  await fireEvent.press(more);
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.getByText('The Lagoon House Ikoyi')).toBeTruthy();
+});
+
 it('only the list failed: the balance stands, and the list can be tried again', async () => {
   answers({ entries: DOWN });
   await open();

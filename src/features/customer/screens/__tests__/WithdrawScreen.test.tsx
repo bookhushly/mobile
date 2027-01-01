@@ -199,6 +199,28 @@ it('uses the same key after the app was closed, and says it was already sent', a
   expect(new Set(keysSent()).size).toBe(1);
 });
 
+it('a lost answer, then another amount: says the first may have gone, before anything is sent', async () => {
+  api.withdraw.mockResolvedValueOnce(err({ kind: 'timeout' }));
+  const first = await open();
+  await fireEvent.changeText(await screen.findByLabelText('Amount in naira'), '30000');
+  await press('Continue');
+  await press('Send ₦30,000');
+  await screen.findByText('We don’t know yet if it went through');
+  await first.view.unmount();
+
+  const h = await open();
+  await fireEvent.changeText(await screen.findByLabelText('Amount in naira'), '20000');
+  await press('Continue');
+  expect(await screen.findByText('An earlier withdrawal may have gone through')).toBeTruthy();
+  expect(screen.getByText(/You asked for ₦30,000 and we never heard back/)).toBeTruthy();
+  expect(api.withdraw).toHaveBeenCalledTimes(1);
+  await press('Check my wallet');
+  await waitFor(() => {
+    expect(h.onDone).toHaveBeenCalledTimes(1);
+  });
+  expect(api.withdraw).toHaveBeenCalledTimes(1);
+});
+
 it('sends nothing when the key can’t be kept on the phone', async () => {
   jest.spyOn(plainKv, 'set').mockRejectedValue(new Error('disk full'));
   await open();

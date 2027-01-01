@@ -2,7 +2,9 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { getTopup } from '@/features/customer/api/balanceApi';
 import { customerKeys } from '@/features/customer/hooks/customerKeys';
+import { holdPayScreen } from '@/features/customer/hooks/openPayScreens';
 import { useResumePayments } from '@/features/customer/hooks/useResumePayments';
+import { TOPUP } from '@/features/customer/hooks/topupEnd';
 import { intentStore } from '@/features/customer/offline/intentStore';
 import { topupStore } from '@/features/customer/offline/topupStore';
 import type { Topup } from '@/features/customer/schemas/balance';
@@ -67,4 +69,13 @@ it.each([
   const invalidated = await start();
   expect(await topupStore.list(USER)).toHaveLength(1);
   expect(invalidated).not.toHaveBeenCalled();
+});
+
+it('leaves one alone while its own page is open, and asks about the others', async () => {
+  await topupStore.put(USER, { ...T, id: 't0' });
+  const release = holdPayScreen(USER, TOPUP, 't0');
+  get.mockResolvedValue(is('pending'));
+  await start();
+  release();
+  expect(get).not.toHaveBeenCalledWith({}, 't0');
 });

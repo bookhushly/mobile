@@ -81,6 +81,19 @@ export function walletChoice({
   return off('Not enough for this booking');
 }
 
+/**
+ * The same, for someone who hid their balance. "Exactly enough" would tell it too. What is missing
+ * is still said: they can't pay without it.
+ */
+export const withoutBalance = (choice: WalletChoice, what: What): WalletChoice => ({
+  ...choice,
+  label: 'Wallet',
+  line:
+    choice.state === 'enough'
+      ? `You have enough for this ${what === 'stay' ? what : 'booking'}`
+      : choice.line,
+});
+
 export type Hello = { title: string; line: string };
 export type WalletStep = { note: string; hello: Hello | null } & (
   { action: 'pay' } | { action: 'add'; amount: number; shortBy: number }
