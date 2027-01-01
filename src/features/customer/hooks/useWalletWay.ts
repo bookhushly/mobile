@@ -75,7 +75,10 @@ export function useWalletWay(
   const now = settled ? walletChoice({ wallet, canAdd, total, what, clearing }) : null;
   const [last, setLast] = useState(now);
   if (!unsure && now !== last && JSON.stringify(now) !== JSON.stringify(last)) setLast(now);
-  const known = unsure ? last : now;
+  // A page opened again has nothing from before: it offers the wallet only if it covers this, and
+  // never asks for more.
+  const fresh = now?.state === 'enough' ? now : null;
+  const known = unsure ? (last ?? fresh) : now;
   const choice = known === null || hidden === false ? known : withoutBalance(known, what);
   const wants = chosen ?? (credited === null ? 'card' : 'wallet');
   const picked = choice === null || choice.state === 'off' ? 'card' : wants;

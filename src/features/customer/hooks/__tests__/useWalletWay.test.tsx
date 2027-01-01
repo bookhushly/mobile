@@ -136,3 +136,14 @@ it('a hidden balance stays hidden; the price and what is missing are still said'
   await rerender({ total: 60000 });
   expect(result.current.choice).toMatchObject({ label: 'Wallet', line: 'You’re ₦7,500 short' });
 });
+
+it('opened again while it may have been paid: never asks for more money', async () => {
+  holds(8000); // it was taken
+  const { result } = await setup({ unsure: true });
+  expect(result.current).toMatchObject({ choice: null, picked: 'card', step: null });
+});
+
+it('opened again while it may have been paid: the wallet stays if it still covers this', async () => {
+  const { result } = await setup({ unsure: true });
+  expect(result.current.choice).toMatchObject({ state: 'enough' });
+});

@@ -12,6 +12,7 @@ import { getSecurity } from '@/features/customer/api/securityApi';
 import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { CAR_KIND, LOGISTICS_KIND, SECURITY_KIND } from '@/features/customer/hooks/rfqKinds';
 import { useCarPayment, useRfqPayment } from '@/features/customer/hooks/useCarPayment';
+import { walletTries } from '@/features/customer/hooks/walletTries';
 import { carPayStore } from '@/features/customer/offline/carPayStore';
 
 import { makeQueryClient, wrapper } from './customerTestUtils';
@@ -60,6 +61,7 @@ const pendingAt = (iso: string) => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  walletTries.reset();
   mocked.store.get.mockResolvedValue(null);
   mocked.store.put.mockResolvedValue(undefined);
   mocked.store.drop.mockResolvedValue(undefined);
@@ -377,5 +379,104 @@ it('an earlier payment nobody can speak for stops the wallet', async () => {
   expect(result.current.state).toMatchObject({
     kind: 'error',
     words: expect.stringMatching(/couldn’t check your earlier payment/) as string,
+  });
+});
+
+describe('they leave while it is being started', () => {
+  const held = <T,>() => {
+    let give: (v: T) => void = () => undefined;
+    const answer = new Promise<T>((resolve) => {
+      give = resolve;
+    });
+    return { answer, give };
+  };
+  const flush = () =>
+    act(async () => {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+
+  it('before it is asked for: no payment is started', async () => {
+    const h = held<typeof none>();
+    mocked.check.mockReturnValue(h.answer);
+    const { result, unmount } = await hook();
+    await act(() => {
+      result.current.pay();
+    });
+    await unmount();
+    h.give(none);
+    await flush();
+    expect(mocked.init).not.toHaveBeenCalled();
+    expect(mocked.browser).not.toHaveBeenCalled();
+  });
+
+  it('after it is asked for: kept to settle later, never opened over another page', async () => {
+    mocked.check.mockResolvedValue(none);
+    const started = await mocked.init({} as never, 'car_rental', 'r1');
+    mocked.init.mockClear();
+    const h = held<typeof started>();
+    mocked.init.mockReturnValue(h.answer);
+    const { result, unmount } = await hook();
+    await act(() => {
+      result.current.pay();
+    });
+    await flush();
+    expect(mocked.init).toHaveBeenCalledTimes(1);
+    await unmount();
+    h.give(started);
+    await flush();
+    expect(mocked.store.put.mock.calls).toEqual([
+      ['u1', 'car_rental:r1', expect.objectContaining({ reference: 'ref1' }), 0],
+    ]);
+    expect(mocked.browser).not.toHaveBeenCalled();
+  });
+
+  it('a lost wallet answer is remembered when they come back', async () => {
+    mocked.check.mockResolvedValue(none);
+    mocked.wallet.mockResolvedValueOnce({ ok: false, error: { kind: 'timeout' } });
+    const first = await hook();
+    await act(() => {
+      first.result.current.payWithWallet(114000);
+    });
+    await flush();
+    expect(mocked.wallet).toHaveBeenCalledTimes(1);
+    await first.unmount();
+    mocked.check.mockResolvedValue({ ok: false, error: { kind: 'network' } });
+    const back = await hook();
+    expect(back.result.current.unsure).toBe(true);
+    // Cancelling now could lose sight of money that was taken.
+    mocked.check.mockResolvedValueOnce(none);
+    expect(await back.result.current.paymentOpen()).toBe('unknown');
+    await act(() => {
+      back.result.current.payWithWallet(114000);
+    });
+    await flush();
+    expect(back.result.current.state).toMatchObject({
+      words: expect.stringMatching(/couldn’t tell if this was paid/) as string,
+    });
+  });
+
+  it('back after a wallet payment that did go through: it finds it by itself, and sends nothing', async () => {
+    mocked.check.mockResolvedValue(none);
+    mocked.wallet.mockResolvedValueOnce({ ok: false, error: { kind: 'timeout' } });
+    const first = await hook();
+    await act(() => {
+      first.result.current.payWithWallet(114000);
+    });
+    await flush();
+    await first.unmount();
+    mocked.check.mockResolvedValue({
+      ok: true,
+      value: {
+        hasPaid: true,
+        payment: { reference: 'W1', status: 'completed', created_at: '', provider: 'wallet' },
+      },
+    });
+    const { result } = await renderHook(() => useCarPayment('u1', 'r1', true), {
+      wrapper: wrapper(makeQueryClient()),
+    });
+    await flush();
+    expect(result.current.state).toEqual({ kind: 'paid' });
+    expect(mocked.wallet).toHaveBeenCalledTimes(1);
+    expect(mocked.init).not.toHaveBeenCalled();
   });
 });

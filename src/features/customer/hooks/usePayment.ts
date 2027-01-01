@@ -39,12 +39,12 @@ import {
   NOT_SURE,
   NOT_TAKEN,
   STILL_CLEARING,
-  walletPayAnswer,
 } from '@/features/customer/domain/checkout/walletPay';
 import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { checkoutKeys, customerKeys } from '@/features/customer/hooks/customerKeys';
 import { holdPayScreen } from '@/features/customer/hooks/openPayScreens';
 import { useServerNow } from '@/features/customer/hooks/useServerNow';
+import { useWalletUnclear, walletTries, walletTryKey } from '@/features/customer/hooks/walletTries';
 import { checkoutStore, type CheckoutEntry } from '@/features/customer/offline/checkoutStore';
 import { api, clock } from '@/shared/api/instance';
 import type { ApiError } from '@/shared/lib/errors';
@@ -148,6 +148,8 @@ export function usePayment(
   canPay: boolean;
   /** The latest verify for this booking says Paystack is still clearing it: Review warns (V4). */
   providerPending: boolean;
+  /** A wallet payment got no clear answer: it may have been taken. */
+  unsure: boolean;
   entry: CheckoutEntry | null;
 } {
   const qc = useQueryClient();
@@ -172,8 +174,9 @@ export function usePayment(
   const [repriced, setRepriced] = useState(false);
   /** The wallet total last sent, or null when the card was last used: what Try again repeats. */
   const walletShown = useRef<number | null>(null);
-  /** A wallet payment got no clear answer: it may have been taken. */
-  const unsure = useRef(false);
+  /** Where this booking's wallet payment is remembered, also after they leave the page. */
+  const tryKey = walletTryKey(userId, kind, bookingId);
+  const unsure = useWalletUnclear(tryKey);
   const now = useServerNow();
   // A call, not a read: TypeScript would keep `live.current` narrowed across an await.
   const alive = useCallback(() => live.current, []);
@@ -222,7 +225,9 @@ export function usePayment(
   const email = entry?.guestEmail ?? booking.email;
   const { title, total, rowState, fromSelect } = booking;
   const rowSettled = rowState === 'paid' || rowState === 'cancelled';
-  const canPay = !holdUnknown && !rowSettled && !(holdEndsAt !== null && now >= holdEndsAt);
+  const holdEnded = holdEndsAt !== null && now >= holdEndsAt;
+  // After a lost wallet answer Pay stays: it asks the server first how that one ended.
+  const canPay = !holdUnknown && !rowSettled && (!holdEnded || unsure);
   const providerPending = providerStillProcessing(providerStatus);
 
   const holdOver = useCallback(
@@ -233,8 +238,8 @@ export function usePayment(
   // P8: the hold ends on the server clock; Pay turns into Start again.
   useEffect(() => {
     // Not while a wallet payment may have been taken: Try again finds out.
-    if (holdEndsAt !== null && now >= holdEndsAt && !unsure.current) send({ type: 'holdExpired' });
-  }, [now, holdEndsAt, send]);
+    if (holdEnded && !unsure) send({ type: 'holdExpired' });
+  }, [holdEnded, unsure, send]);
 
   const openBrowser = useCallback(
     async (reference: string, url: string, paymentStartedAt: number) => {
@@ -427,6 +432,9 @@ export function usePayment(
 
   /** In `starting`: check-status, then the pay plan (P4, P26). Never initialises on doubt. */
   const start = useCallback(async () => {
+    // A wallet payment sent before they left and came back: its answer comes first.
+    await walletTries.settled(tryKey);
+    if (!alive()) return;
     const c = await checkPayment(api, kind, bookingId);
     if (!alive()) return;
     if (!c.ok) {
@@ -452,6 +460,7 @@ export function usePayment(
       case 'check': {
         // Theirs from the wallet, after a lost answer: verify finishes one that isn't confirmed.
         const wallet = check.hasPaid && check.payment.provider === 'wallet';
+        if (check.hasPaid) walletTries.clear(tryKey);
         setFromWallet(wallet);
         send({
           type: 'paid',
@@ -489,7 +498,7 @@ export function usePayment(
         return;
       }
     }
-  }, [kind, bookingId, userId, send, openBrowser, initialize, alive, reuse, verifyOnce]);
+  }, [kind, bookingId, userId, send, openBrowser, initialize, alive, reuse, verifyOnce, tryKey]);
 
   /** In `starting`, with the wallet. Asks for a payment that already exists before taking money. */
   const startWallet = useCallback(
@@ -505,10 +514,12 @@ export function usePayment(
       const cantTell = () => {
         send({
           type: 'startFailed',
-          words: unsure.current ? NOT_SURE : NOT_TAKEN,
+          words: walletTries.isUnclear(tryKey) ? NOT_SURE : NOT_TAKEN,
           action: 'tryAgain',
         });
       };
+      await walletTries.settled(tryKey);
+      if (!alive()) return;
       const c = await checkPayment(api, kind, bookingId);
       if (!alive()) return;
       if (!c.ok) {
@@ -517,7 +528,7 @@ export function usePayment(
       }
       if (c.value.hasPaid) {
         const { payment } = c.value;
-        unsure.current = false;
+        walletTries.clear(tryKey);
         sawPayment.current = true;
         setSawPay(true);
         setFromWallet(payment.provider === 'wallet');
@@ -559,7 +570,7 @@ export function usePayment(
           return;
         }
       }
-      if (holdOver() && !unsure.current) {
+      if (holdOver() && !walletTries.isUnclear(tryKey)) {
         send({ type: 'lookAgain' });
         send({ type: 'holdExpired' });
         return;
@@ -572,11 +583,9 @@ export function usePayment(
       entryRef.current = startedEntry;
       if (!alive()) return;
       setEntry(startedEntry);
-      const r = await payFromWallet(api, kind, bookingId, shown);
-      const answer = walletPayAnswer(r, { unsure: unsure.current });
-      if (answer.next === 'try_again') unsure.current = answer.unsure;
-      // Signed out says nothing about the try before it.
-      else if (r.ok || r.error.kind !== 'auth') unsure.current = false;
+      const { r, answer } = await walletTries.send(tryKey, () =>
+        payFromWallet(api, kind, bookingId, shown),
+      );
       if (answer.next === 'confirm') {
         const startedAt = clock.serverNow();
         const payment = { reference: answer.reference, paymentUrl: '', startedAt };
@@ -632,6 +641,7 @@ export function usePayment(
       recordStart,
       email,
       startFailed,
+      tryKey,
     ],
   );
 
@@ -642,7 +652,7 @@ export function usePayment(
       if (holdUnknown || rowSettled) return;
       setNotice(null);
       // After a lost wallet answer the server is asked first: the hold says nothing about the money.
-      if (holdOver() && !unsure.current) {
+      if (holdOver() && !walletTries.isUnclear(tryKey)) {
         send({ type: 'retry' });
         send({ type: 'holdExpired' });
         return;
@@ -656,7 +666,7 @@ export function usePayment(
         void start();
       } else void startWallet(shown);
     },
-    [holdUnknown, rowSettled, holdOver, send, stepNow, start, startWallet],
+    [holdUnknown, rowSettled, holdOver, send, stepNow, start, startWallet, tryKey],
   );
 
   const pay = useCallback(() => {
@@ -838,6 +848,7 @@ export function usePayment(
     holdEndsAt,
     canPay,
     providerPending,
+    unsure,
     entry,
   };
 }

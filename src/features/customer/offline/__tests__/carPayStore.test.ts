@@ -62,4 +62,21 @@ describe('carPayStore', () => {
     t = 31 * 60_000;
     expect(await s.get('u1', 'r1')).toEqual({ ...e(0), url: '' });
   });
+
+  it('changes at the same moment never lose each other', async () => {
+    const s = createCarPayStore(memoryKv(), () => 1000);
+    await s.put('u1', 'r1', e(1000));
+    await Promise.all([s.drop('u1', 'r1'), s.put('u1', 'r2', e(999))]);
+    expect(await s.get('u1', 'r1')).toBeNull();
+    expect(await s.get('u1', 'r2')).toEqual(e(999));
+  });
+
+  it('an older payment’s ending leaves a newer one in place', async () => {
+    const s = createCarPayStore(memoryKv(), () => 1000);
+    await s.put('u1', 'r1', e(1000));
+    await s.drop('u1', 'r1', 'ref-1');
+    expect(await s.get('u1', 'r1')).toEqual(e(1000));
+    await s.drop('u1', 'r1', 'ref-1000');
+    expect(await s.get('u1', 'r1')).toBeNull();
+  });
 });

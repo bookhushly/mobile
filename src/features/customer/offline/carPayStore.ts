@@ -23,6 +23,13 @@ const keyOf = (userId: string, requestId: string) => `${userId}:${requestId}`;
 
 export function createCarPayStore(kv: KeyValue, now: () => number = Date.now) {
   let generation = 0;
+  // One change at a time: two at once would each write back without the other's payment.
+  let queue: Promise<unknown> = Promise.resolve();
+  const enqueue = <T>(op: () => Promise<T>): Promise<T> => {
+    const run = queue.then(op);
+    queue = run.catch(() => undefined);
+    return run;
+  };
   async function read(): Promise<Record<string, CarPayEntry>> {
     try {
       const raw = await kv.get(CAR_PAY_KEY);
@@ -49,22 +56,29 @@ export function createCarPayStore(kv: KeyValue, now: () => number = Date.now) {
      * Throws when the write fails: the caller must not open a checkout it can't find again.
      * `gen`: a sign-out since then drops the write.
      */
-    async put(userId: string, requestId: string, e: CarPayEntry, gen = generation): Promise<void> {
-      const all = { ...(await read()), [keyOf(userId, requestId)]: e };
-      const kept = Object.entries(all)
-        .sort(([, a], [, b]) => b.startedAt - a.startedAt)
-        .slice(0, CAR_PAY_MAX);
-      if (gen !== generation) return;
-      await kv.set(CAR_PAY_KEY, JSON.stringify(Object.fromEntries(kept)));
+    put(userId: string, requestId: string, e: CarPayEntry, gen = generation): Promise<void> {
+      return enqueue(async () => {
+        const all = { ...(await read()), [keyOf(userId, requestId)]: e };
+        const kept = Object.entries(all)
+          .sort(([, a], [, b]) => b.startedAt - a.startedAt)
+          .slice(0, CAR_PAY_MAX);
+        if (gen !== generation) return;
+        await kv.set(CAR_PAY_KEY, JSON.stringify(Object.fromEntries(kept)));
+      });
     },
-    async drop(userId: string, requestId: string): Promise<void> {
-      const k = keyOf(userId, requestId);
-      const kept = Object.entries(await read()).filter(([key]) => key !== k);
-      await kv.set(CAR_PAY_KEY, JSON.stringify(Object.fromEntries(kept)));
+    /** With `reference`, only while that payment is the one kept: a newer one stays. */
+    drop(userId: string, requestId: string, reference?: string): Promise<void> {
+      return enqueue(async () => {
+        const all = await read();
+        const k = keyOf(userId, requestId);
+        if (reference !== undefined && all[k]?.reference !== reference) return;
+        const kept = Object.entries(all).filter(([key]) => key !== k);
+        await kv.set(CAR_PAY_KEY, JSON.stringify(Object.fromEntries(kept)));
+      });
     },
-    async wipe(): Promise<void> {
+    wipe(): Promise<void> {
       generation += 1;
-      await kv.delete(CAR_PAY_KEY);
+      return enqueue(() => kv.delete(CAR_PAY_KEY));
     },
   };
 }

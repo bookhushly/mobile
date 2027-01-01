@@ -8,6 +8,7 @@ import {
   verifyPayment,
 } from '@/features/customer/api/checkoutApi';
 import { usePayment, type PayKind } from '@/features/customer/hooks/usePayment';
+import { walletTries } from '@/features/customer/hooks/walletTries';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
 import type {
   CheckStatus,
@@ -75,6 +76,7 @@ beforeEach(async () => {
   verify.mockResolvedValue(verified({}));
   poll.mockResolvedValue(polled('completed', true));
   await checkoutStore.wipe();
+  walletTries.reset();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -294,3 +296,55 @@ it.each([null, undefined])(
     expect(payIt).toHaveBeenCalledTimes(1);
   },
 );
+
+it('a lost answer is remembered after they leave the page and come back', async () => {
+  payIt.mockResolvedValueOnce(err({ kind: 'timeout' }));
+  const first = await setup();
+  await first.press('pay');
+  await first.unmount();
+  const back = await setup();
+  check.mockResolvedValue(err({ kind: 'network' }));
+  await back.press('pay');
+  expect(payIt).toHaveBeenCalledTimes(1);
+  expect(back.result.current.state).toMatchObject({
+    words: expect.stringMatching(/couldn’t tell if this was paid/) as string,
+  });
+});
+
+it('back while it is still being sent: the card waits for its answer, and finds it', async () => {
+  let answer: (v: Awaited<ReturnType<typeof payFromWallet>>) => void = () => undefined;
+  payIt.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  const first = await setup();
+  await first.press('pay');
+  await first.unmount();
+  const back = await setup();
+  check.mockClear();
+  await act(() => {
+    back.result.current.pay();
+  });
+  await wait(1000);
+  expect(check).not.toHaveBeenCalled();
+  check.mockResolvedValue(hasPaid('wallet'));
+  answer(paid());
+  await wait(10);
+  expect(check).toHaveBeenCalledTimes(1);
+  expect(initializePayment).not.toHaveBeenCalled();
+  expect(back.result.current.fromWallet).toBe(true);
+});
+
+it('back after the hold ended, with an answer lost: Pay still works, and asks first', async () => {
+  payIt.mockResolvedValueOnce(err({ kind: 'timeout' }));
+  const first = await setup();
+  await first.press('pay');
+  await first.unmount();
+  const back = await setup('hotel', NOW - 40 * MIN);
+  expect(back.result.current.canPay).toBe(true);
+  check.mockResolvedValue(hasPaid('wallet'));
+  await back.press('pay');
+  expect(payIt).toHaveBeenCalledTimes(1);
+  expect(back.result.current.fromWallet).toBe(true);
+});

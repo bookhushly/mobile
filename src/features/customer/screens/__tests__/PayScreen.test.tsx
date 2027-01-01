@@ -185,6 +185,7 @@ function setPayment(state: FlowState, over: Partial<Pay> = {}) {
     holdEndsAt: null,
     canPay: true,
     providerPending: false,
+    unsure: false,
     entry: null,
     ...over,
   };
@@ -1011,7 +1012,7 @@ describe('the wallet', () => {
     expect(mockWay).toHaveBeenLastCalledWith(
       'u1',
       { type: 'hotel', id: ID },
-      { total: 102500, name: 'Ada', clearing: false },
+      { total: 102500, name: 'Ada', clearing: false, unsure: false },
     );
     expect(screen.getByRole('radio', { name: /^Card, transfer, USSD and more/ })).toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: /^Wallet, ₦110,500/ }));

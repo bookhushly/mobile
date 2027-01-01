@@ -355,6 +355,7 @@ function Pay({
           : null,
       name: firstName,
       clearing: p.providerPending,
+      unsure: p.unsure,
     },
   );
   // "Pay with" arriving late would push the page down under their thumb: what is under the heading
