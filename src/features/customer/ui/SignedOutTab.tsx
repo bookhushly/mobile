@@ -103,7 +103,7 @@ const COPY: Record<SignedOutTabName, Copy> = {
       },
       {
         icon: ReceiptText,
-        title: 'Every payment in one list',
+        title: 'Every wallet payment in one list',
         line: 'What came in, what went out and when',
       },
     ],

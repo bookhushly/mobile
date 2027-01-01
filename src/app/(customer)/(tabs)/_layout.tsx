@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Compass, Heart, Ticket, UserRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useNotificationPrimer } from '@/features/customer/hooks/useNotificationPrimer';
@@ -14,6 +14,11 @@ import { borderWidth, color } from '@/shared/theme';
 import { TabScreens, Text, useDensity, useTabBarPad } from '@/shared/ui';
 
 const LABEL_MAX_SCALE = 1.3;
+const TABS = 5;
+// "Bookings", the longest label, is 59 pt wide when active (Hanken 600 at 13).
+const LONGEST_LABEL = 60;
+// The router pads each tab button by this; the labels take it back, or five wouldn't fit.
+const TAB_PADDING = 5;
 // The active icon draws a touch heavier, so the state reads without colour.
 const STROKE_ON = 2.25;
 const STROKE_OFF = 1.75;
@@ -21,7 +26,11 @@ const STROKE_OFF = 1.75;
 // Explore · Saved · Bookings · Wallet · Account (spec 4b D1; Wallet added by the owner, 2027-01-01). A bottom bar on every size.
 export default function CustomerTabsLayout() {
   const d = useDensity();
-  const tabBarPad = useTabBarPad(LABEL_MAX_SCALE);
+  const { width } = useWindowDimensions();
+  // Labels follow Dynamic Type up to 1.3× (ruling B6), or as far as five fit side by side: a cut
+  // "Bookin…" says less than a slightly smaller word.
+  const labelScale = Math.max(1, Math.min(LABEL_MAX_SCALE, width / TABS / LONGEST_LABEL));
+  const tabBarPad = useTabBarPad(labelScale);
   const state = useAuth((s) => s.state);
   const recovery = useAuth((s) => s.recovery);
   // No tour during a mode lookup: the account signing in may yet be staff.
@@ -75,13 +84,12 @@ export default function CustomerTabsLayout() {
                 ...tabBarPad,
               },
               tabBarItemStyle: { minHeight: d.controlHeight },
-              // Labels follow Dynamic Type up to 1.3× so the fixed-height bar never clips (ruling B6).
               tabBarLabel: ({ color: tint, focused, children }) => (
                 <Text
                   variant={focused ? 'labelSm' : 'caption'}
-                  maxScale={LABEL_MAX_SCALE}
+                  maxScale={labelScale}
                   numberOfLines={1}
-                  style={{ color: tint }}
+                  style={{ color: tint, marginHorizontal: -TAB_PADDING }}
                 >
                   {children}
                 </Text>

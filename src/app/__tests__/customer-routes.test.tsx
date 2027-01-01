@@ -24,6 +24,11 @@ const mockNav: {
   params: Record<string, unknown>;
 } = { tabs: null, tabNames: [], stack: {}, params: {} };
 
+const mockWidth = { current: 430 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: mockWidth.current, height: 700, scale: 2, fontScale: 1 }),
+}));
 const mockFocused = { current: true };
 jest.mock('expo-router', () => {
   const Tabs = ({ screenOptions, children }: { screenOptions: Options; children: ReactNode }) => {
@@ -195,6 +200,25 @@ it('has Explore, Saved, Bookings, Wallet and Account tabs, in that order, active
   expect(renderLabel({ color: color.linkText, children: 'Bookings' }).props.maxScale).toBe(1.3);
   // D15: the tour is on, so its marker is read for the signed-in user.
   expect(mockTour).toHaveBeenCalledWith('u1');
+});
+
+it.each([
+  [320, 1.07],
+  [375, 1.25],
+  [430, 1.3],
+])('on a %i pt wide phone all five labels fit: they grow up to %f×', async (width, scale) => {
+  mockWidth.current = width;
+  await render(<CustomerTabsLayout />);
+  mockWidth.current = 430;
+  const label = mockNav.tabs?.tabBarLabel as (p: {
+    focused: boolean;
+    children: string;
+  }) => ReactElement<{ maxScale: number; style: object }>;
+  expect(label({ focused: true, children: 'Bookings' }).props.maxScale).toBeCloseTo(scale, 2);
+  // The router's own 5 pt beside each label is given back to it.
+  expect(label({ focused: true, children: 'Bookings' }).props.style).toMatchObject({
+    marginHorizontal: -5,
+  });
 });
 
 it('after the tour, covers the tabs with the notifications primer when it is due', async () => {
