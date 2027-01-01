@@ -32,11 +32,11 @@ import {
   CANT_CHECK_EARLIER,
   NOT_SURE,
   NOT_TAKEN,
-  walletPayAnswer,
 } from '@/features/customer/domain/checkout/walletPay';
 import { checkoutKeys, customerKeys } from '@/features/customer/hooks/customerKeys';
 import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
 import { CAR_KIND, type RfqKind, type RfqRow } from '@/features/customer/hooks/rfqKinds';
+import { useWalletUnclear, walletTries, walletTryKey } from '@/features/customer/hooks/walletTries';
 import { carPayStore } from '@/features/customer/offline/carPayStore';
 import { api, clock } from '@/shared/api/instance';
 
@@ -109,12 +109,13 @@ export function useRfqPayment<R extends RfqRow, B>(
   const qc = useQueryClient();
   // Payment records are kept per service and request (ids are unique per table, not across).
   const payKey = `${kind.requestType}:${id}`;
+  const tryKey = walletTryKey(userId, kind.requestType, id);
   const [state, setState] = useState<CarPayState>({ kind: 'idle' });
   const alive = useRef(true);
   // Single flight: a second tap before React re-renders must not start another charge.
   const busy = useRef(false);
   const appSub = useRef<NativeEventSubscription | null>(null);
-  const [unsure, setUnsure] = useState(false);
+  const unsure = useWalletUnclear(tryKey);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -122,6 +123,9 @@ export function useRfqPayment<R extends RfqRow, B>(
       appSub.current?.remove();
     };
   }, []);
+
+  // A call, not a read: TypeScript would keep `alive.current` narrowed across an await.
+  const here = () => alive.current;
 
   const set = (s: CarPayState) => {
     if (alive.current) setState(s);
@@ -144,9 +148,11 @@ export function useRfqPayment<R extends RfqRow, B>(
   /** One verify, then the request polled on the shared schedule (up to 3 minutes). */
   const settle = async (reference: string, wallet = false) => {
     set({ kind: 'checking' });
+    // Once they have left, a page opened since may have saved a newer payment: that one stays.
+    const mine = () => (here() ? undefined : reference);
     const v = await verifyPayment(api, reference);
     if (v.ok && isLateRefund(v.value)) {
-      await carPayStore.drop(userId, payKey).catch(() => undefined);
+      await carPayStore.drop(userId, payKey, mine()).catch(() => undefined);
       await refresh();
       set(
         wallet
@@ -156,7 +162,7 @@ export function useRfqPayment<R extends RfqRow, B>(
       return;
     }
     if (v.ok && isDefinitiveFailure(v.value)) {
-      await carPayStore.drop(userId, payKey).catch(() => undefined);
+      await carPayStore.drop(userId, payKey, mine()).catch(() => undefined);
       set({ kind: 'failed' });
       return;
     }
@@ -164,7 +170,7 @@ export function useRfqPayment<R extends RfqRow, B>(
     const began = Date.now();
     for (let attempt = 0; alive.current; attempt += 1) {
       if (await readsPaid()) {
-        await carPayStore.drop(userId, payKey).catch(() => undefined);
+        await carPayStore.drop(userId, payKey, mine()).catch(() => undefined);
         await refresh();
         set({ kind: 'paid' });
         return;
@@ -203,6 +209,9 @@ export function useRfqPayment<R extends RfqRow, B>(
 
   /** A new charge: initialise, save the reference, then (only then) open the checkout. */
   const startNew = async () => {
+    // They left before it was asked for: nothing is started behind their back.
+    if (!here()) return;
+    const gen = carPayStore.generation();
     const r = await initializePayment(api, kind.requestType, id);
     if (!r.ok) {
       // Another checkout is open or paid but not settled yet: check that one, never charge again.
@@ -215,8 +224,9 @@ export function useRfqPayment<R extends RfqRow, B>(
         // Kept on disk like a reference we started, so a reopened screen settles it too. No URL:
         // this device never opened that checkout, so it is checked, never reopened.
         await carPayStore
-          .put(userId, payKey, { reference: ref, url: '', startedAt: clock.serverNow() })
+          .put(userId, payKey, { reference: ref, url: '', startedAt: clock.serverNow() }, gen)
           .catch(() => undefined);
+        if (!here()) return;
         await settle(ref);
         return;
       }
@@ -229,12 +239,14 @@ export function useRfqPayment<R extends RfqRow, B>(
       return;
     }
     try {
-      await carPayStore.put(userId, payKey, { reference, url, startedAt: clock.serverNow() });
+      await carPayStore.put(userId, payKey, { reference, url, startedAt: clock.serverNow() }, gen);
     } catch {
       // Without the reference on disk a checkout we can't find again is never opened.
       set({ kind: 'error', words: 'Couldn’t save this payment on your phone. Try again.' });
       return;
     }
+    // They left: kept on disk and settled when they come back, never opened over another page.
+    if (!here()) return;
     await openBrowser(url);
     await settle(reference);
   };
@@ -250,6 +262,8 @@ export function useRfqPayment<R extends RfqRow, B>(
   const pay = () => {
     run(async () => {
       set({ kind: 'starting' });
+      // A wallet payment sent before they left and came back: its answer comes first.
+      await walletTries.settled(tryKey);
       const [c, stored] = await Promise.all([
         checkPayment(api, kind.requestType, id),
         carPayStore.get(userId, payKey),
@@ -264,6 +278,7 @@ export function useRfqPayment<R extends RfqRow, B>(
           await settle(plan.reference);
           return;
         case 'reopen':
+          if (!here()) return;
           await openBrowser(plan.url);
           await settle(plan.reference);
           return;
@@ -290,16 +305,17 @@ export function useRfqPayment<R extends RfqRow, B>(
   const payWithWallet = (shown: number) => {
     run(async () => {
       const cantTell = () => {
-        set({ kind: 'error', words: unsure ? NOT_SURE : NOT_TAKEN });
+        set({ kind: 'error', words: walletTries.isUnclear(tryKey) ? NOT_SURE : NOT_TAKEN });
       };
       set({ kind: 'starting' });
+      await walletTries.settled(tryKey);
       const c = await checkPayment(api, kind.requestType, id);
       if (!c.ok) {
         cantTell();
         return;
       }
       if (c.value.hasPaid) {
-        setUnsure(false);
+        walletTries.clear(tryKey);
         await settle(c.value.payment.reference, c.value.payment.provider === 'wallet');
         return;
       }
@@ -321,13 +337,11 @@ export function useRfqPayment<R extends RfqRow, B>(
         }
       }
       // They left before it was sent: nothing is taken behind their back.
-      if (!alive.current) return;
+      if (!here()) return;
       const gen = carPayStore.generation();
-      const r = await payFromWallet(api, kind.requestType, id, shown);
-      const answer = walletPayAnswer(r, { unsure });
-      if (answer.next === 'try_again') setUnsure(answer.unsure);
-      // Signed out says nothing about the try before it.
-      else if (r.ok || r.error.kind !== 'auth') setUnsure(false);
+      const { answer } = await walletTries.send(tryKey, () =>
+        payFromWallet(api, kind.requestType, id, shown),
+      );
       switch (answer.next) {
         case 'confirm':
           // Kept so an app closed now still settles it when the request is opened again.
@@ -373,6 +387,7 @@ export function useRfqPayment<R extends RfqRow, B>(
 
   const checkAgain = () => {
     run(async () => {
+      await walletTries.settled(tryKey);
       const [c, stored] = await Promise.all([
         checkPayment(api, kind.requestType, id),
         carPayStore.get(userId, payKey),
@@ -381,6 +396,9 @@ export function useRfqPayment<R extends RfqRow, B>(
         c.ok && (c.value.hasPaid || c.value.hasPending)
           ? c.value.payment.reference
           : stored?.reference;
+      if (c.ok && c.value.hasPaid) {
+        walletTries.clear(tryKey);
+      }
       if (ref !== undefined) {
         await settle(ref, c.ok && c.value.hasPaid && c.value.payment.provider === 'wallet');
         return;
@@ -398,7 +416,12 @@ export function useRfqPayment<R extends RfqRow, B>(
     if (!matched || resumed.current || userId === '') return;
     resumed.current = true;
     void carPayStore.get(userId, payKey).then((s) => {
-      if (s === null || !alive.current) return;
+      if (!here()) return;
+      if (s === null) {
+        // They left before a wallet payment was answered: ask how it ended, and only ask.
+        if (walletTries.isUnclear(tryKey)) checkAgain();
+        return;
+      }
       run(() => settle(s.reference));
     });
     // settle and run are recreated each render; this runs once per screen.
@@ -411,10 +434,12 @@ export function useRfqPayment<R extends RfqRow, B>(
    * pending one; 'unknown' when it couldn't say. Only 'clear' may cancel.
    */
   const paymentOpen = async (): Promise<'clear' | 'open' | 'unknown'> => {
+    await walletTries.settled(tryKey);
     const c = await checkPayment(api, kind.requestType, id);
     if (!c.ok) return 'unknown';
     const plan = planCarPay(c.value, null, clock.serverNow());
-    if (plan.kind === 'start') return 'clear';
+    // A wallet payment whose answer was lost may still land.
+    if (plan.kind === 'start') return walletTries.isUnclear(tryKey) ? 'unknown' : 'clear';
     if (plan.kind !== 'verifyThenStart') return 'open';
     // An older open payment may be a transfer still clearing: Paystack says which.
     const v = await verifyPayment(api, plan.reference);

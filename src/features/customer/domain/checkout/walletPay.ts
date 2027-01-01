@@ -20,8 +20,11 @@ export type WalletPayAnswer =
   | { next: 'try_again'; words: string; unsure: boolean };
 
 const NOT_TAKEN_CODES = ['unavailable', 'listing_check_failed'];
-/** Nothing had been sent, or the server said nothing was taken. */
-export const NOT_TAKEN = 'We couldn’t take this payment. Nothing was taken, so try again.';
+/**
+ * Nothing was sent this time, or the server said nothing was taken. "Just now": after the app was
+ * closed we can't speak for an earlier try.
+ */
+export const NOT_TAKEN = 'We couldn’t take this payment. Nothing was taken just now, so try again.';
 export const NOT_SURE = 'We couldn’t tell if this was paid. Try again: you won’t be charged twice.';
 export const STILL_CLEARING =
   'Your earlier payment is still going through. Paying again now could charge you twice.';
