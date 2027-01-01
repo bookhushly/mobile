@@ -53,8 +53,8 @@ import { PayPage, type PayAbout } from '@/features/customer/ui/checkout/PayPage'
 import { PaySheet } from '@/features/customer/ui/checkout/PaySheet';
 import { PayStateFooter } from '@/features/customer/ui/checkout/PayStates';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
-import { lagosClock12 } from '@/shared/lib/lagosDay';
-import { Button, ErrorState, formatNaira, SkeletonRows, Text } from '@/shared/ui';
+import { daysBetween, lagosClock12 } from '@/shared/lib/lagosDay';
+import { Button, ErrorState, formatNaira, Skeleton, SkeletonRows, Text } from '@/shared/ui';
 
 type Props = {
   /** Null when the route params are off-shape. */
@@ -119,6 +119,8 @@ const TICKETS_PREPARING = 'Your tickets are being prepared — they’ll appear 
 const TICKETS_RECHECK_MS = 5000;
 /** Longest the page under the heading waits for the wallet and the charge. */
 const BODY_WAIT_MS = 2500;
+/** About a stay's card, so the page doesn't jump when it comes. */
+const STAY_CARD = 272;
 
 /** What the page says: a cancelled booking is never paid for (A2b). */
 function shownState(step: FlowState['step'], cancelled: boolean): PayWordsState {
@@ -255,6 +257,7 @@ function Pay({
             policy: row.refund_policy,
             checkIn: row.check_in_date,
             checkInTime: row.booked_check_in_time,
+            nights: daysBetween(row.check_in_date, row.check_out_date),
           },
           minute,
         )
@@ -360,8 +363,13 @@ function Pay({
   // Offline (paused) or retrying after a failure: the page says why Pay is waiting.
   const chargeChecking =
     chargeQ.fetchStatus === 'paused' || (chargeQ.isPending && chargeQ.failureCount > 0);
+  // A copy from the bookings list comes first, and it has no terms.
+  const termsUnread =
+    !isEvent && (row == null || !('check_in_date' in row) || row.refund_policy === undefined);
   const bodyWaits =
-    CHECKOUT_PAYMENTS_ENABLED && !chargeChecking && (!way.settled || chargeQ.isPending);
+    // The booking has the terms: what comes back if they cancel.
+    (termsUnread && !b.error) ||
+    (CHECKOUT_PAYMENTS_ENABLED && !chargeChecking && (!way.settled || chargeQ.isPending));
   const priced = total !== null;
   if (!bodyReady && priced && !bodyWaits) setBodyReady(true);
   useEffect(() => {
@@ -459,7 +467,10 @@ function Pay({
             }}
           />
         ) : (
-          <SkeletonRows count={4} />
+          <>
+            {isEvent ? null : <Skeleton height={STAY_CARD} radius="r4" />}
+            <SkeletonRows count={isEvent ? 4 : 2} />
+          </>
         )}
       </PayPage>
     );
@@ -492,7 +503,14 @@ function Pay({
               stay: summary.stay,
               // The same amount as on Pay, so not before the service charge is known.
               total:
-                total === null ? null : chargeQ.isPending ? undefined : payableTotal(total, charge),
+                total === null
+                  ? null
+                  : !chargeQ.isPending
+                    ? payableTotal(total, charge)
+                    : settled
+                      ? null
+                      : undefined,
+              withoutCharge: chargeQ.isError,
             }
           : null,
       };
@@ -614,7 +632,7 @@ function Pay({
       onBack={busy ? null : onBack}
       footer={
         <PayFooter
-          payable={payableTotal(total, charge)}
+          payable={chargeQ.isPending ? null : payableTotal(total, charge)}
           starting={busy || way.updating}
           // The label must carry the charge: Pay waits for the estimate (or its failure).
           canPay={p.canPay && !chargeQ.isPending && !cancelling && bodyReady}
@@ -644,7 +662,12 @@ function Pay({
             total={total}
             charge={charge}
             chargeUnknown={chargeQ.isError}
-            chargeChecking={chargeChecking}
+            chargeChecking={chargeQ.isPending}
+            // Nothing said about refunds must never look like nothing to say.
+            termsUnread={termsUnread}
+            onReadTerms={() => {
+              void b.refetch();
+            }}
             refund={refund}
             // Events have no hold (P8), whatever the hook says.
             holdUntil={

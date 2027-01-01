@@ -60,7 +60,8 @@ describe('what can be added', () => {
 
   it('shows the balance under the amount until something is wrong', () => {
     expect(addHint(null, 52500)).toEqual({ words: 'You have ₦52,500 now', wrong: false });
-    expect(addHint(null, undefined).words).toBe('Enter an amount');
+    expect(addHint(null, undefined).words).toBe('This goes into your wallet');
+    expect(addHint(addProblem(CAN, null, 'card'), undefined).words).toBe('Enter an amount');
     expect(addHint(addProblem(CAN, 500, 'card'), 52500).wrong).toBe(true);
     expect(addHint(addProblem(CAN, null, 'card'), 52500).wrong).toBe(false);
   });

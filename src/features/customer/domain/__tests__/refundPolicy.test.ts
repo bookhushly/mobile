@@ -31,7 +31,9 @@ describe('stayRefund', () => {
     policy: string | null | undefined,
     now: string,
     kind: 'hotel' | 'apartment' = 'hotel',
-  ) => stayRefund({ policy, checkIn: '2027-01-22', checkInTime: null, kind }, Date.parse(now));
+    nights = 3,
+  ) =>
+    stayRefund({ policy, checkIn: '2027-01-22', checkInTime: null, nights, kind }, Date.parse(now));
   const EARLY = '2027-01-05T09:00:00Z';
 
   it('gives the last moment for a full refund, from 2 pm when no check-in time is set', () => {
@@ -56,12 +58,32 @@ describe('stayRefund', () => {
       title: 'No refunds',
       after: 'Any caution deposit comes back in full',
     });
+    expect(at('flexible', EARLY, 'apartment')?.after).toBe(
+      'After that, 50% back. Any caution deposit comes back in full',
+    );
+  });
+
+  it('still says the terms after check-in time, while the server still takes a cancel', () => {
+    const TONIGHT = '2027-01-22T16:00:00Z';
+    expect(at('non_refundable', TONIGHT)?.title).toBe('No refunds');
+    expect(at('flexible', TONIGHT)?.title).toBe('50% back if you cancel');
+    expect(at('strict', TONIGHT)?.title).toBe('No refund if you cancel now');
+    expect(at(null, TONIGHT)?.title).toBe('Full refund if you cancel today');
+  });
+
+  it('one night charged is the whole of a one-night stay', () => {
+    expect(at('first_night_24h', EARLY, 'hotel', 1)?.after).toBe(
+      'After that, your night isn’t refunded',
+    );
+    expect(at('first_night_24h', '2027-01-22T09:00:00Z', 'hotel', 1)?.title).toBe(
+      'Your night isn’t refunded if you cancel',
+    );
   });
 
   it('promises nothing it can’t check', () => {
     expect(at(undefined, EARLY)).toBeNull();
     expect(at('brand_new', EARLY)).toBeNull();
-    expect(at('flexible', '2027-01-22T14:00:00Z')).toBeNull();
+    expect(at('flexible', '2027-01-22T23:30:00Z')).toBeNull();
     expect(at(null, EARLY)?.title).toBe('Full refund if you cancel before check-in');
   });
 });

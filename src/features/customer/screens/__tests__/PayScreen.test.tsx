@@ -91,6 +91,8 @@ const CREATED = '2026-10-21T09:00:00Z';
 
 const HOTEL_ROW = hotelBookingRow.parse({
   id: ID,
+  refund_policy: null,
+  booked_check_in_time: null,
   check_in_date: '2026-10-24',
   check_out_date: '2026-10-27',
   adults: 2,
@@ -684,7 +686,7 @@ it('already paid has no retry button beside its words (W1)', async () => {
 });
 
 it('an apartment discount reads as a minus line on Review (W3)', async () => {
-  setRow(undefined);
+  setRow(undefined, true);
   setCharge({ data: null });
   setPayment(
     { step: 'review' },
@@ -1179,4 +1181,20 @@ it('says what comes back from the terms the stay was booked under', async () => 
   await renderPay('hotel');
   expect(screen.getByText('Full refund until Fri 23 Oct, 2:00 pm')).toBeTruthy();
   expect(screen.getByText('After that, 50% back')).toBeTruthy();
+});
+
+it('no amount on Pay, and no total, until the service charge is known', async () => {
+  setCharge({ isPending: true, fetchStatus: 'paused' });
+  await renderPay('hotel');
+  expect(screen.getByRole('button', { name: 'Pay' })).toBeDisabled();
+  expect(screen.queryByLabelText(/^Total, \d/)).toBeNull();
+});
+
+it('says when the refund terms couldn’t be read, and reads them again', async () => {
+  setRow(undefined, true);
+  setPayment({ step: 'review' }, { entry: ENTRY });
+  await renderPay('hotel');
+  expect(screen.getByText('We couldn’t load the refund terms')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Try again'));
+  expect(refetchRow).toHaveBeenCalledTimes(1);
 });

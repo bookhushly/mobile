@@ -175,6 +175,8 @@ function hotelBooking(n: number, h: number, r: number, extra: Row): Row {
     hotel_id: ho.id,
     room_type_id: rt.id,
     check_in_date: day(10),
+    refund_policy: 'moderate',
+    booked_check_in_time: '14:00:00',
     check_out_date: day(13),
     adults: 2,
     children: 0,
@@ -212,11 +214,15 @@ function hotelBooking(n: number, h: number, r: number, extra: Row): Row {
 export const HOTEL_BOOKINGS: Row[] = [
   hotelBooking(6001, 2001, 2101, {
     check_in_date: day(0),
+    refund_policy: 'moderate',
+    booked_check_in_time: '14:00:00',
     check_out_date: day(2),
     check_in_code: 'TDY4CODE',
   }),
   hotelBooking(6002, 2001, 2102, {
     check_in_date: day(30),
+    refund_policy: 'moderate',
+    booked_check_in_time: '14:00:00',
     check_out_date: day(37),
     adults: 4,
     children: 2,
@@ -224,6 +230,8 @@ export const HOTEL_BOOKINGS: Row[] = [
   }),
   hotelBooking(6003, 2002, 2201, {
     check_in_date: day(-1),
+    refund_policy: 'moderate',
+    booked_check_in_time: '14:00:00',
     check_out_date: day(2),
     booking_status: 'checked_in',
     checked_in: true,
@@ -256,6 +264,8 @@ function apartmentBooking(n: number, a: number, extra: Row): Row {
     user_id: C,
     apartment_id: apt(a).id,
     check_in_date: day(18),
+    refund_policy: 'moderate',
+    booked_check_in_time: '14:00:00',
     check_out_date: day(22),
     number_of_guests: 2,
     payment_status: 'paid',

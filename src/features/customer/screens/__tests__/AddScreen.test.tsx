@@ -182,7 +182,7 @@ it('pays on Paystack’s page, then shows it in the wallet once the server says 
 it('a hidden balance isn’t told here either, before or after', async () => {
   useBalanceHidden.setState({ hidden: true });
   await show();
-  expect(await screen.findByText('Enter an amount')).toBeTruthy();
+  expect(await screen.findByText('This goes into your wallet')).toBeTruthy();
   holds(72500);
   api.getTopup.mockResolvedValue(ok(started({ status: 'credited' })));
   await press('Add ₦20,000');

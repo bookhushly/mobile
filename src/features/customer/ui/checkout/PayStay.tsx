@@ -1,15 +1,17 @@
 import { Image } from 'expo-image';
-import { PixelRatio, View } from 'react-native';
+import { PixelRatio, useWindowDimensions, View } from 'react-native';
 
 import type { StaySummary } from '@/features/customer/domain/checkout/reviewText';
 import { spokenNaira } from '@/features/customer/ui/PriceTag';
 import { usePosterPhoto } from '@/features/customer/ui/usePosterPhoto';
 import { useStacked } from '@/features/customer/ui/useStacked';
 import { shortDate } from '@/shared/lib/lagosDay';
-import { borderWidth, color, radius, space } from '@/shared/theme';
+import { borderWidth, cardSize, color, largeTextScale, radius, space } from '@/shared/theme';
 import { formatNaira, Skeleton, Text } from '@/shared/ui';
 
-const PHOTO = 96;
+const PHOTO = cardSize.rowImage;
+/** One line of the amount, so the card doesn't grow when it comes. */
+const TOTAL_LINE = 28;
 
 export type PayStayFacts = {
   title: string;
@@ -18,6 +20,8 @@ export type PayStayFacts = {
   stay: StaySummary | null;
   /** What Pay will take. Undefined while it is being worked out; null when it isn't known. */
   total: number | null | undefined;
+  /** The service charge couldn't be read: the total is without it. */
+  withoutCharge: boolean;
 };
 
 function Photo({ uri }: { uri: string }) {
@@ -44,9 +48,13 @@ function Photo({ uri }: { uri: string }) {
   );
 }
 
-function Day({ label, date }: { label: string; date: string }) {
+function Day({ label, date, large }: { label: string; date: string; large: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${label}, ${date}`} style={{ flex: 1 }}>
+    <View
+      accessible
+      accessibilityLabel={`${label}, ${date}`}
+      style={{ flexGrow: 1, flexBasis: large ? 'auto' : 0 }}
+    >
       <Text variant="bodySm" tone="textSecondary">
         {label}
       </Text>
@@ -56,8 +64,10 @@ function Day({ label, date }: { label: string; date: string }) {
 }
 
 /** What they are paying for, for a hotel or an apartment: the place, the dates and the total. */
-export function PayStay({ title, image, stay, total }: PayStayFacts) {
+export function PayStay({ title, image, stay, total, withoutCharge }: PayStayFacts) {
   const stacked = useStacked();
+  const { fontScale } = useWindowDimensions();
+  const large = fontScale >= largeTextScale;
   const ruled = {
     marginHorizontal: space.s5,
     paddingVertical: space.s5,
@@ -107,17 +117,27 @@ export function PayStay({ title, image, stay, total }: PayStayFacts) {
         </View>
       </View>
       {stay === null ? null : (
-        <View style={{ ...ruled, flexDirection: 'row', gap: space.s5 }}>
-          <Day label="Check in" date={shortDate(stay.checkIn)} />
-          <View style={{ width: borderWidth.hairline, backgroundColor: color.border }} />
-          <Day label="Check out" date={shortDate(stay.checkOut)} />
+        <View
+          style={{
+            ...ruled,
+            flexDirection: large ? 'column' : 'row',
+            gap: large ? space.s3 : space.s5,
+          }}
+        >
+          <Day label="Check in" date={shortDate(stay.checkIn)} large={large} />
+          {large ? null : (
+            <View style={{ width: borderWidth.hairline, backgroundColor: color.border }} />
+          )}
+          <Day label="Check out" date={shortDate(stay.checkOut)} large={large} />
         </View>
       )}
       {total === null ? null : (
         <View
           accessible
           accessibilityLabel={
-            total === undefined ? 'Total, loading' : `Total, ${spokenNaira(total)}`
+            total === undefined
+              ? 'Total, loading'
+              : `Total, ${spokenNaira(total)}${withoutCharge ? ', plus any service charge' : ''}`
           }
           style={{
             ...ruled,
@@ -128,9 +148,16 @@ export function PayStay({ title, image, stay, total }: PayStayFacts) {
             gap: space.s3,
           }}
         >
-          <Text variant="body">Total</Text>
+          <View style={{ flexShrink: 1 }}>
+            <Text variant="body">Total</Text>
+            {withoutCharge ? (
+              <Text variant="bodySm" tone="textSecondary">
+                Plus any service charge
+              </Text>
+            ) : null}
+          </View>
           {total === undefined ? (
-            <Skeleton width={PHOTO} height={space.s7} />
+            <Skeleton width={PHOTO} height={TOTAL_LINE * fontScale} />
           ) : (
             <Text variant="title" tabular testID="pay-stay-total">
               {formatNaira(total)}

@@ -19,10 +19,13 @@ type ReviewProps = {
   charge: PriceLine | null;
   /** The service charge couldn't be read: the total is shown without it. */
   chargeUnknown: boolean;
-  /** The charge read is paused (offline) or retrying: Pay waits, and the screen says so. */
+  /** The charge isn't known yet: Pay waits, and the screen says so. */
   chargeChecking: boolean;
   /** What comes back if they cancel; null when it can't be said for certain. */
   refund: RefundNote | null;
+  /** The booking, and its refund terms, couldn't be read. */
+  termsUnread: boolean;
+  onReadTerms: () => void;
   /** Stays: "7:42 pm"; null for events. */
   holdUntil: string | null;
   /** Paystack is still clearing a payment for this booking (V4). */
@@ -39,6 +42,8 @@ export function PayReview({
   chargeUnknown,
   chargeChecking,
   refund,
+  termsUnread,
+  onReadTerms,
   holdUntil,
   clearing,
 }: ReviewProps) {
@@ -50,9 +55,19 @@ export function PayReview({
           icon={Mail}
           title={event ? `Tickets go to ${email}` : `Confirmation goes to ${email}`}
           sub="And to Bookings in the app"
-          ruled={refund !== null || holdUntil !== null || clearing}
+          ruled={refund !== null || termsUnread || holdUntil !== null || clearing}
           testID="pay-details"
         />
+        {termsUnread ? (
+          <FactRow
+            icon={Undo2}
+            title="We couldn’t load the refund terms"
+            sub="Check what you get back if you cancel before you pay"
+            below={<TextLink label="Try again" onPress={onReadTerms} />}
+            ruled={holdUntil !== null || clearing}
+            testID="pay-terms-unread"
+          />
+        ) : null}
         {refund === null ? null : (
           <FactRow
             icon={Undo2}
@@ -130,7 +145,8 @@ export function PayCancel({ onCancel, cancelling, error, disabled }: CancelProps
 }
 
 type FooterProps = {
-  payable: number;
+  /** Null while the service charge is still being read. */
+  payable: number | null;
   starting: boolean;
   canPay: boolean;
   /** CHECKOUT_PAYMENTS_ENABLED: off keeps the 4a web hand-off in place of Pay. */
@@ -183,7 +199,7 @@ export function PayFooter({
         />
       ) : payInApp ? (
         <Button
-          label={`Pay ${formatNaira(payable)}`}
+          label={payable === null ? 'Pay' : `Pay ${formatNaira(payable)}`}
           loading={starting}
           disabled={!canPay}
           onPress={onPay}
