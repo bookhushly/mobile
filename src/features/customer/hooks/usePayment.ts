@@ -26,10 +26,10 @@ import {
   type RowPayState,
 } from '@/features/customer/domain/checkout/paymentFlow';
 import {
+  chargeOpen,
   fromPaymentState,
   fromVerified,
   isDefinitiveFailure,
-  providerStillProcessing,
   startErrorAction,
   startErrorWords,
   type PayVerdict,
@@ -146,7 +146,7 @@ export function usePayment(
   holdEndsAt: number | null;
   /** Pay can start: the stay's age is known, its hold hasn't ended, the row isn't paid or cancelled. */
   canPay: boolean;
-  /** The latest verify for this booking says Paystack is still clearing it: Review warns (V4). */
+  /** The latest verify says Paystack is clearing this payment, or took it: Review warns (V4). */
   providerPending: boolean;
   /** A wallet payment got no clear answer: it may have been taken. */
   unsure: boolean;
@@ -165,8 +165,8 @@ export function usePayment(
   // Render-time copies of the two refs above, for `willCancelOnLeave`.
   const [sawPay, setSawPay] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  /** Paystack's status from the latest verify for this booking, if any (V4). */
-  const [providerStatus, setProviderStatus] = useState<string | null>(null);
+  /** From the latest verify for this booking, if any (V4). */
+  const [providerPending, setProviderPending] = useState(false);
   const appSub = useRef<NativeEventSubscription | null>(null);
   const [fromWallet, setFromWallet] = useState(false);
   const [usedWallet, setUsedWallet] = useState(false);
@@ -228,7 +228,6 @@ export function usePayment(
   const holdEnded = holdEndsAt !== null && now >= holdEndsAt;
   // After a lost wallet answer Pay stays: it asks the server first how that one ended.
   const canPay = !holdUnknown && !rowSettled && (!holdEnded || unsure);
-  const providerPending = providerStillProcessing(providerStatus);
 
   const holdOver = useCallback(
     () => holdEndsAt !== null && clock.serverNow() >= holdEndsAt,
@@ -277,8 +276,9 @@ export function usePayment(
       const v = await verifyPayment(api, reference);
       if (!v.ok) return { verdict: 'unknown', definitive: false, provider: null };
       const provider = v.value.provider_status ?? null;
-      if (alive()) setProviderStatus(provider);
-      return { verdict: fromVerified(v.value), definitive: isDefinitiveFailure(v.value), provider };
+      const verdict = fromVerified(v.value);
+      if (alive()) setProviderPending(chargeOpen(verdict, provider));
+      return { verdict, definitive: isDefinitiveFailure(v.value), provider };
     },
     [alive],
   );
@@ -561,7 +561,7 @@ export function usePayment(
           });
           return;
         }
-        if (providerStillProcessing(v.provider)) {
+        if (chargeOpen(v.verdict, v.provider)) {
           lookAgain(STILL_CLEARING);
           return;
         }

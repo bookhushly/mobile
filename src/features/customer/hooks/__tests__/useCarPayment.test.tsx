@@ -59,6 +59,12 @@ const pendingAt = (iso: string) => ({
   },
 });
 
+/** Paystack took it, but not the amount or currency we asked for: a person checks it. */
+const takenUnmatched = {
+  ok: true as const,
+  value: { verified: false, status: 'pending', provider_status: 'success' },
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   walletTries.reset();
@@ -172,6 +178,13 @@ describe('paymentOpen (before a cancel)', () => {
       ok: true,
       value: { verified: false, status: 'pending', provider_status: 'processing' },
     });
+    const { result } = await hook();
+    await expect(result.current.paymentOpen()).resolves.toBe('open');
+  });
+
+  it('an older payment that was taken but not matched counts as open', async () => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:00:00Z'));
+    mocked.verify.mockResolvedValue(takenUnmatched);
     const { result } = await hook();
     await expect(result.current.paymentOpen()).resolves.toBe('open');
   });
@@ -363,6 +376,22 @@ describe('from the wallet', () => {
     });
   });
 });
+
+it.each(['pay', 'payWithWallet'] as const)(
+  'an older payment that was taken but not matched: %s checks it and charges nothing',
+  async (how) => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:00:00Z'));
+    mocked.verify.mockResolvedValue(takenUnmatched);
+    const { result } = await hook();
+    await act(async () => {
+      result.current[how](114000);
+      await Promise.resolve();
+    });
+    expect(mocked.verify).toHaveBeenLastCalledWith({}, 'old');
+    expect(mocked.init).not.toHaveBeenCalled();
+    expect(mocked.wallet).not.toHaveBeenCalled();
+  },
+);
 
 it('an earlier payment nobody can speak for stops the wallet', async () => {
   mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:55:00Z'));

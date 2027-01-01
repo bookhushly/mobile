@@ -201,6 +201,16 @@ it('a card payment still going through: nothing is sent, and it says why', async
   expect(result.current.notice).toMatch(/still going through/);
 });
 
+it('a card payment that was taken but not matched stops the wallet', async () => {
+  check.mockResolvedValue(pending);
+  verify.mockResolvedValue(verified({ provider_status: 'success' }));
+  const { result, press } = await setup();
+  await press('pay');
+  expect(payIt).not.toHaveBeenCalled();
+  expect(result.current.state).toEqual({ step: 'review' });
+  expect(result.current.providerPending).toBe(true);
+});
+
 it('a card payment they gave up on doesn’t stop the wallet', async () => {
   check.mockResolvedValue(pending);
   verify.mockResolvedValue(verified({ provider_status: 'abandoned' }));

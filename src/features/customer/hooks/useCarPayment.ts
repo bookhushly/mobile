@@ -23,9 +23,9 @@ import {
   nextPollDelay,
 } from '@/features/customer/domain/checkout/paymentFlow';
 import {
+  chargeOpen,
   fromVerified,
   isDefinitiveFailure,
-  providerStillProcessing,
   startErrorWords,
 } from '@/features/customer/domain/checkout/paymentStatus';
 import {
@@ -166,7 +166,7 @@ export function useRfqPayment<R extends RfqRow, B>(
       set({ kind: 'failed' });
       return;
     }
-    const clearing = v.ok && providerStillProcessing(v.value.provider_status);
+    const clearing = v.ok && chargeOpen(fromVerified(v.value), v.value.provider_status);
     const began = Date.now();
     for (let attempt = 0; alive.current; attempt += 1) {
       if (await readsPaid()) {
@@ -288,7 +288,7 @@ export function useRfqPayment<R extends RfqRow, B>(
             set({ kind: 'error', words: TRY_AGAIN });
             return;
           }
-          if (v.value.verified || providerStillProcessing(v.value.provider_status)) {
+          if (v.value.verified || chargeOpen(fromVerified(v.value), v.value.provider_status)) {
             await settle(plan.reference);
             return;
           }
@@ -326,7 +326,7 @@ export function useRfqPayment<R extends RfqRow, B>(
           cantTell();
           return;
         }
-        if (v.value.verified || providerStillProcessing(v.value.provider_status)) {
+        if (v.value.verified || chargeOpen(fromVerified(v.value), v.value.provider_status)) {
           await settle(reference);
           return;
         }
@@ -444,7 +444,9 @@ export function useRfqPayment<R extends RfqRow, B>(
     // An older open payment may be a transfer still clearing: Paystack says which.
     const v = await verifyPayment(api, plan.reference);
     if (!v.ok) return 'unknown';
-    return v.value.verified || providerStillProcessing(v.value.provider_status) ? 'open' : 'clear';
+    return v.value.verified || chargeOpen(fromVerified(v.value), v.value.provider_status)
+      ? 'open'
+      : 'clear';
   };
 
   return { state, pay, payWithWallet, unsure, checkAgain, paymentOpen };

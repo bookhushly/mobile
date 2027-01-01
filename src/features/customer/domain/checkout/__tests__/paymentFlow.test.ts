@@ -287,6 +287,16 @@ describe('afterPendingVerify', () => {
     },
   );
 
+  it('taken but not matched waits at any age, whatever the row says', () => {
+    expect(afterPendingVerify('pending', 'success', created, at(5 * HOUR))).toBe('wait');
+    expect(afterPendingVerify('failed', 'success', created, at(5 * HOUR))).toBe('wait');
+  });
+
+  it('a payment that is settled, or sent back, is not held up by Paystack’s "success"', () => {
+    expect(afterPendingVerify('paid', 'success', created, at(HOUR))).toBe('done');
+    expect(afterPendingVerify('refunded', 'success', created, at(HOUR))).toBe('initialize');
+  });
+
   it('an unreadable created_at waits, never initialises', () => {
     expect(afterPendingVerify('pending', null, 'garbage', at(HOUR))).toBe('wait');
   });
