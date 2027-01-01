@@ -40,6 +40,15 @@ it('Saved has its own title, words and photos', async () => {
   expect(screen.queryByText('Terms')).toBeNull();
 });
 
+it('Wallet says what it does today, and nothing about adding or withdrawing', async () => {
+  await show({ tab: 'wallet' });
+  expect(screen.getByRole('header', { name: 'Wallet' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Your Bookhushly wallet' })).toBeTruthy();
+  expect(screen.queryByText(/add money|withdraw/i)).toBeNull();
+  // Card payments aren't in it, only the wallet's own.
+  expect(screen.getByText('Every wallet payment in one list')).toBeTruthy();
+});
+
 it('Sign in and Create account call their handlers, 16 pt apart', async () => {
   const onSignIn = jest.fn();
   const onCreateAccount = jest.fn();

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 
 import AccountRoute from '../(customer)/(tabs)/account';
 import BookingsRoute from '../(customer)/(tabs)/bookings';
+import BalanceRoute from '../(customer)/(tabs)/balance';
 import SavedRoute from '../(customer)/(tabs)/saved';
 
 jest.mock('expo-router', () => ({
@@ -39,6 +40,12 @@ jest.mock('@/features/customer/screens/BookingsScreen', () => ({
     return null;
   },
 }));
+jest.mock('@/features/customer/screens/WalletScreen', () => ({
+  WalletScreen: () => {
+    mockHook('WalletScreen');
+    return null;
+  },
+}));
 jest.mock('@/features/customer/screens/AccountScreen', () => ({
   AccountScreen: () => {
     mockHook('AccountScreen');
@@ -53,6 +60,7 @@ beforeEach(() => {
 it.each([
   ['saved', SavedRoute, 'Keep the places you like'],
   ['bookings', BookingsRoute, 'Your bookings live here'],
+  ['wallet', BalanceRoute, 'Your Bookhushly wallet'],
   ['account', AccountRoute, 'Welcome to Bookhushly'],
 ])('%s signed out shows the sign-in tab and mounts no account hooks', async (_n, Route, title) => {
   await render(<Route />);
@@ -67,6 +75,7 @@ it.each([
 it.each([
   ['saved', SavedRoute],
   ['bookings', BookingsRoute],
+  ['wallet', BalanceRoute],
 ])('%s signed out still opens the listings from its tiles', async (_n, Route) => {
   await render(<Route />);
   await fireEvent.press(screen.getByRole('button', { name: 'Apartments' }));
