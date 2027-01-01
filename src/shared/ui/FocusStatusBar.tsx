@@ -1,5 +1,12 @@
 import { useIsFocused } from 'expo-router';
 import { StatusBar, type StatusBarStyle } from 'expo-status-bar';
+import { createContext, useContext } from 'react';
+
+/**
+ * True around screens that something other than a route covers (the tour, the notifications
+ * primer): they are still focused beneath it, but the clock belongs to the cover.
+ */
+export const StatusBarCover = createContext(false);
 
 type Props = { style: StatusBarStyle };
 
@@ -10,5 +17,6 @@ type Props = { style: StatusBarStyle };
  * only (`useIsFocused`).
  */
 export function FocusStatusBar({ style }: Props) {
-  return useIsFocused() ? <StatusBar style={style} /> : null;
+  const covered = useContext(StatusBarCover);
+  return useIsFocused() && !covered ? <StatusBar style={style} /> : null;
 }

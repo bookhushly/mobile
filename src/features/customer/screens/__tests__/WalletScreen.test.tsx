@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import * as money from '@/features/customer/api/balanceApi';
@@ -13,7 +13,8 @@ import { err, ok } from '@/shared/lib/result';
 
 const NOW = Date.parse('2026-12-31T13:20:00Z'); // 2:20 pm in Lagos
 
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+const mockFocused = { current: true };
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused.current }));
 jest.mock('@/shared/api/instance', () => ({
   api: {},
   clock: { serverNow: () => Date.parse('2026-12-31T13:20:00Z') },
@@ -379,3 +380,33 @@ it('never shows a vendor’s earnings as a wallet, also when the list can’t be
   await open();
   expect(await screen.findByText('Your money is in your earnings')).toBeTruthy();
 });
+
+it.each([
+  [true, 2],
+  [false, 1],
+])(
+  'back in the app with the tab in front (%s): each part is read %i times',
+  async (front, times) => {
+    mockFocused.current = front;
+    await open();
+    await waitFor(() => {
+      expect(api.addOptions).toHaveBeenCalledTimes(1);
+      expect(api.getBalance).toHaveBeenCalledTimes(1);
+    });
+    // Older than the 15 s a reading stays good.
+    const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    later.mockRestore();
+    focusManager.setFocused(undefined);
+    mockFocused.current = true;
+    for (const part of [api.getBalance, api.activityList, api.withdrawOptions, api.addOptions])
+      expect(part).toHaveBeenCalledTimes(times);
+  },
+);

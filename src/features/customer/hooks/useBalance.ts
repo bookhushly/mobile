@@ -29,6 +29,9 @@ import type { ApiError } from '@/shared/lib/errors';
 import type { Result } from '@/shared/lib/result';
 
 const STALE_MS = 15_000;
+// `refetchOnWindowFocus: isFocused` below: a tab stays mounted once opened, so coming back to the app
+// on another tab read all of this again. Opening the page reads what has gone stale
+// (useFocusRefetch).
 /** While money is on its way the page looks again by itself. */
 export const WATCH_MS = 20_000;
 
@@ -57,7 +60,7 @@ export const isVendorWallet = (e: ApiError | null): boolean =>
 type Seen = { balance: Balance; at: number; gen: number };
 
 type Interval = UseQueryOptions<Seen>['refetchInterval'];
-function useSeenBalance(userId: string, refetchInterval: Interval) {
+function useSeenBalance(userId: string, isFocused: boolean, refetchInterval: Interval) {
   return useQuery<Seen>({
     ...moneyQuery,
     queryKey: customerKeys.balance(userId),
@@ -66,13 +69,14 @@ function useSeenBalance(userId: string, refetchInterval: Interval) {
       return { balance: await read(getBalance(api)), at: clock.serverNow(), gen };
     },
     enabled: userId !== '',
+    refetchOnWindowFocus: isFocused,
     refetchInterval,
   });
 }
 
 /** The balance on its own. `watch`: money may be on its way in, so it is looked at again. */
 export function useWalletBalance(userId: string, isFocused: boolean, watch = false) {
-  const q = useSeenBalance(userId, ({ state }) =>
+  const q = useSeenBalance(userId, isFocused, ({ state }) =>
     isFocused && (watch || state.status === 'error') ? WATCH_MS : false,
   );
   useFocusRefetch(isFocused && userId !== '', q);
@@ -125,6 +129,7 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
       return withNewest(before, newest);
     },
     enabled: userId !== '',
+    refetchOnWindowFocus: isFocused,
     // Further down nothing is read again, so looking again wouldn't change it.
     refetchInterval: ({ state: { data } }) =>
       isFocused && isMoving(data?.data.slice(0, data.top)) ? WATCH_MS : false,
@@ -140,12 +145,13 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
   });
   const entries = activity.data?.data;
   const watch = isFocused && isMoving(entries?.slice(0, activity.data?.top)) ? WATCH_MS : false;
-  const balance = useSeenBalance(userId, watch);
+  const balance = useSeenBalance(userId, isFocused, watch);
   const withdraw = useQuery({
     ...moneyQuery,
     queryKey: customerKeys.withdrawOptions(userId),
     queryFn: () => read(withdrawOptions(api)),
     enabled: userId !== '',
+    refetchOnWindowFocus: isFocused,
     refetchInterval: watch,
   });
   const add = useQuery({
@@ -153,6 +159,7 @@ export function useBalance(userId: string, isFocused: boolean): WalletView {
     queryKey: customerKeys.addOptions(userId),
     queryFn: () => read(addOptions(api)),
     enabled: userId !== '',
+    refetchOnWindowFocus: isFocused,
   });
   const unseen = balance.isError && balance.data === undefined;
   const saved = useQuery({
