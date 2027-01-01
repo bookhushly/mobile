@@ -17,6 +17,8 @@ export default function PayRoute() {
   const state = useAuth((s) => s.state);
   return (
     <PayScreen
+      // One payment's state never shows on another: a link can reuse an open page.
+      key={`${params.kind}:${params.bookingId}`}
       booking={bookingRefParams(params.kind, params.bookingId)}
       free={params.free === '1'}
       fromSelect={params.from === 'select'}
