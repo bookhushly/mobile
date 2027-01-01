@@ -1,5 +1,5 @@
 import type { CheckStatus, Initialized } from '@/features/customer/schemas/checkout';
-import { providerStillProcessing, type PayVerdict, type StartErrorAction } from './paymentStatus';
+import { chargeOpen, type PayVerdict, type StartErrorAction } from './paymentStatus';
 
 // ── Polling after the browser closes (P6) ───────────────────────────────────────────────────────
 
@@ -127,7 +127,7 @@ export function acceptReuse(init: Initialized, pendingReference: string): boolea
 
 /**
  * After verifying a pending reference we have no URL for (P26, V2). Never initialises on doubt:
- * a charge Paystack still reports as clearing waits at any age.
+ * a charge Paystack reports as clearing, or as taken but not matched, waits at any age.
  * 'done' comes from verify, which doesn't report `fulfilled`: the caller dispatches `paid`, which
  * moves to Checking, and Done still waits for the status poll.
  */
@@ -137,7 +137,7 @@ export function afterPendingVerify(
   pendingCreatedAtIso: string,
   nowMs: number,
 ): 'done' | 'initialize' | 'wait' {
-  if (providerStillProcessing(providerStatus)) return 'wait';
+  if (chargeOpen(v, providerStatus)) return 'wait';
   if (v === 'paid') return 'done';
   if (v === 'failed' || v === 'refunded' || v === 'refunding') return 'initialize';
   const created = Date.parse(pendingCreatedAtIso);

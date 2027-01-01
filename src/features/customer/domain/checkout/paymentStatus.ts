@@ -75,6 +75,17 @@ export function providerStillProcessing(providerStatus: string | null | undefine
 }
 
 /**
+ * This charge has their money, or may still take it: never pay again over it, at any age. Either
+ * it is clearing, or Paystack took it (`success`) but not the amount or currency we asked for, so
+ * it isn't verified and a person has to check it (web #369).
+ */
+export function chargeOpen(v: PayVerdict, providerStatus: string | null | undefined): boolean {
+  if (providerStillProcessing(providerStatus)) return true;
+  const settled = v === 'paid' || v === 'refunding' || v === 'refunded';
+  return providerStatus === 'success' && !settled;
+}
+
+/**
  * The only failure shown as final ("You weren't charged"): verify wrote `failed` because Paystack
  * says `failed` or `reversed`. Anything else (abandoned, in progress, unknown) is not.
  */

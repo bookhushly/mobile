@@ -656,6 +656,22 @@ describe('usePayment', () => {
     expect(result.current.state.step).toBe('inBrowser');
   });
 
+  it('an old payment that was taken but not matched is never paid for again', async () => {
+    withPlatform('ios');
+    checkMock.mockResolvedValue(pendingRef('ref9', new Date(NOW - 40 * MIN).toISOString()));
+    verifyMock.mockResolvedValue(verified(false, 'pending', 'success'));
+    const { result } = await setup();
+    await act(() => {
+      result.current.pay();
+    });
+    await flush();
+    expect(initMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual({ step: 'pendingElsewhere' });
+    // So the page says "still going through", not "if you didn't finish it, try again".
+    expect(result.current.providerPending).toBe(true);
+  });
+
   it('a lost initialise answer is not retried and Check again runs check-status', async () => {
     withPlatform('ios');
     checkMock.mockResolvedValue(noPayment);
