@@ -11,6 +11,8 @@ export default function SecurityRequestRoute() {
   const id = bookingIdParam(params.id) ?? '';
   return (
     <SecurityRequestScreen
+      // One payment's state never shows on another: a link can reuse an open page.
+      key={id}
       userId={state.status === 'signedIn' ? state.userId : ''}
       id={id}
       onBack={() => {

@@ -91,6 +91,8 @@ const CREATED = '2026-10-21T09:00:00Z';
 
 const HOTEL_ROW = hotelBookingRow.parse({
   id: ID,
+  refund_policy: null,
+  booked_check_in_time: null,
   check_in_date: '2026-10-24',
   check_out_date: '2026-10-27',
   adults: 2,
@@ -281,7 +283,9 @@ it('review shows the server total and a Pay label that includes the service char
   expect(screen.getByText('Room')).toBeTruthy();
   expect(screen.getByText('Service charge (estimate)')).toBeTruthy();
   expect(screen.getByText('₦2,500')).toBeTruthy();
-  expect(screen.getByText('₦102,500')).toBeTruthy();
+  // On the card and under Price details: the same amount as on Pay.
+  expect(screen.getByTestId('pay-stay-total')).toHaveTextContent('₦102,500');
+  expect(screen.getAllByText('₦102,500')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Pay ₦102,500' })).toBeTruthy();
   expect(screen.getByText(/Paystack’s secure page/)).toBeTruthy();
   expect(screen.getByText('Confirmation goes to ada.lovelace@example.com')).toBeTruthy();
@@ -301,7 +305,7 @@ it('review shows the server total and a Pay label that includes the service char
 it('total-only layout without cached pricing', async () => {
   setCharge({ data: null });
   await renderPay('hotel');
-  // Nothing to break down: the ticket carries the one amount.
+  // Nothing to break down: the card carries the one amount.
   expect(screen.queryByTestId('price-details')).toBeNull();
   expect(screen.getByText('₦100,000')).toBeTruthy();
   expect(screen.queryByText('Room')).toBeNull();
@@ -641,8 +645,8 @@ it('a 503 start error reads try-again words, and Try again re-runs Pay', async (
   expect(
     screen.getByText('You weren’t charged just now, and your booking is still here.'),
   ).toBeTruthy();
-  // Never read as a refusal, and the ticket stays on the page.
-  expect(screen.getByTestId('pay-ticket')).toBeTruthy();
+  // Never read as a refusal, and what they chose stays on the page.
+  expect(screen.getByTestId('pay-stay')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
 });
@@ -682,7 +686,7 @@ it('already paid has no retry button beside its words (W1)', async () => {
 });
 
 it('an apartment discount reads as a minus line on Review (W3)', async () => {
-  setRow(undefined);
+  setRow(undefined, true);
   setCharge({ data: null });
   setPayment(
     { step: 'review' },
@@ -865,7 +869,7 @@ it('on a short screen, a new state scrolls its words into view', async () => {
   setPayment({ step: 'failed', reference: 'r1' });
   await tree();
   expect(screen.getByTestId('pay-failed')).toBeTruthy();
-  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 232 }));
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 288 }));
   scrollTo.mockRestore();
   size.mockRestore();
 });
@@ -1153,4 +1157,44 @@ it('once shown, a later read of the wallet never takes it away again', async () 
   mockWay.mockReturnValue({ ...WAY, settled: false });
   await again();
   expect(screen.getByTestId('pay-details')).toBeTruthy();
+});
+
+it('a stay is a plain card: the place, the room, the dates and the total, never a ticket', async () => {
+  await renderPay('hotel');
+  expect(screen.queryByTestId('pay-ticket')).toBeNull();
+  expect(screen.queryByTestId('event-stage-photo')).toBeNull();
+  expect(screen.getByLabelText('Harbour Suites, Deluxe king, 3 nights, 2 guests')).toBeTruthy();
+  expect(screen.getByLabelText('Check in, Sat 24 Oct')).toBeTruthy();
+  expect(screen.getByLabelText('Check out, Tue 27 Oct')).toBeTruthy();
+  expect(screen.getByText('Check your stay, then pay.')).toBeTruthy();
+});
+
+it('the card’s total waits for the service charge, as Pay does', async () => {
+  setCharge({ isPending: true });
+  await renderPay('hotel');
+  expect(screen.queryByTestId('pay-stay-total')).toBeNull();
+  expect(screen.getByLabelText('Total, loading')).toBeTruthy();
+});
+
+it('says what comes back from the terms the stay was booked under', async () => {
+  setRow({ ...HOTEL_ROW, refund_policy: 'flexible', booked_check_in_time: '14:00:00' });
+  await renderPay('hotel');
+  expect(screen.getByText('Full refund until Fri 23 Oct, 2:00 pm')).toBeTruthy();
+  expect(screen.getByText('After that, 50% back')).toBeTruthy();
+});
+
+it('no amount on Pay, and no total, until the service charge is known', async () => {
+  setCharge({ isPending: true, fetchStatus: 'paused' });
+  await renderPay('hotel');
+  expect(screen.getByRole('button', { name: 'Pay' })).toBeDisabled();
+  expect(screen.queryByLabelText(/^Total, \d/)).toBeNull();
+});
+
+it('says when the refund terms couldn’t be read, and reads them again', async () => {
+  setRow(undefined, true);
+  setPayment({ step: 'review' }, { entry: ENTRY });
+  await renderPay('hotel');
+  expect(screen.getByText('We couldn’t load the refund terms')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Try again'));
+  expect(refetchRow).toHaveBeenCalledTimes(1);
 });

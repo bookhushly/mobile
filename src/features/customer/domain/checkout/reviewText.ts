@@ -40,7 +40,33 @@ export type ReviewSummary = {
   place: string | null;
   /** The place's first photo, for the summary card; null until the booking row has loaded. */
   image: string | null;
+  /** A hotel's or an apartment's dates and party; null for an event, or without real dates. */
+  stay: StaySummary | null;
 };
+export type StaySummary = {
+  checkIn: IsoDate;
+  checkOut: IsoDate;
+  /** "1 night, 2 guests" */
+  party: string;
+  /** The hotel room they chose. */
+  room: string | null;
+};
+
+function staySummary(
+  from: string | undefined,
+  to: string | undefined,
+  guests: string | null,
+  room: string | null = null,
+): StaySummary | null {
+  if (from === undefined || to === undefined || !isIsoDate(from) || !isIsoDate(to)) return null;
+  const nights = nightsLabel(daysBetween(from, to));
+  return {
+    checkIn: from,
+    checkOut: to,
+    party: guests === null ? nights : `${nights}, ${guests}`,
+    room,
+  };
+}
 
 // As the server rounds it (web `lib/payment/pricing.js`): the wallet pays exactly what is shown, so
 // one kobo of difference would refuse it every time.
@@ -125,6 +151,7 @@ export function reviewSummary(
     if (row != null && 'listing' in row) {
       const b = fromEvent(row, today);
       return {
+        stay: null,
         image: b.imageUrl,
         place: b.place,
         title: b.title ?? fallbackTitle,
@@ -136,6 +163,7 @@ export function reviewSummary(
     }
     const day = s.eventDate?.slice(0, 10);
     return {
+      stay: null,
       image: null,
       place: null,
       title: fallbackTitle,
@@ -151,6 +179,12 @@ export function reviewSummary(
       title: row.hotel?.name ?? fallbackTitle,
       when: stayWhen(row.check_in_date, row.check_out_date),
       extra: join([row.room_type?.name ?? s.roomName, guestsLine(row.adults, row.children)]),
+      stay: staySummary(
+        row.check_in_date,
+        row.check_out_date,
+        row.adults === null ? guests : guestsCount(row.adults + (row.children ?? 0)),
+        row.room_type?.name ?? s.roomName ?? null,
+      ),
     };
   }
   if (row != null && 'apartment' in row) {
@@ -160,6 +194,7 @@ export function reviewSummary(
       title: row.apartment?.name ?? fallbackTitle,
       when: stayWhen(row.check_in_date, row.check_out_date),
       extra: guestsCount(row.number_of_guests),
+      stay: staySummary(row.check_in_date, row.check_out_date, guestsCount(row.number_of_guests)),
     };
   }
   return {
@@ -168,6 +203,12 @@ export function reviewSummary(
     title: fallbackTitle,
     when: stayWhen(s.checkIn, s.checkOut),
     extra: join([kind === 'hotel' ? s.roomName : null, guests]),
+    stay: staySummary(
+      s.checkIn,
+      s.checkOut,
+      guests,
+      kind === 'hotel' ? (s.roomName ?? null) : null,
+    ),
   };
 }
 

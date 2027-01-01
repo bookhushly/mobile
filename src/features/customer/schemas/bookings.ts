@@ -8,9 +8,9 @@ import { isIsoDate } from '@/shared/lib/lagosDay';
 export const EVENT_BOOKING_COLUMNS =
   'id, status, payment_status, total_amount, refund_amount, refund_policy, booking_date, booking_time, guests, ticket_details, seat_assignments, created_at, listing:listing_id ( id, title, location, media_urls, event_date, event_end_date, event_time, require_dynamic_ticket, is_online:category_data->>is_online ), tickets:event_tickets ( id, ticket_type, ticket_index, checked_in_at, holder_id )';
 export const HOTEL_BOOKING_COLUMNS =
-  'id, check_in_date, check_out_date, adults, children, payment_status, total_amount, refund_amount, booking_status, checked_in, checked_in_at, checked_out_at, check_in_code, created_at, hotel:hotel_id ( id, name, city, state, address, image_urls, check_in_time, check_out_time ), room_type:room_type_id ( id, name, image_urls )';
+  'id, check_in_date, check_out_date, adults, children, payment_status, total_amount, refund_amount, refund_policy, booked_check_in_time, booking_status, checked_in, checked_in_at, checked_out_at, check_in_code, created_at, hotel:hotel_id ( id, name, city, state, address, image_urls, check_in_time, check_out_time ), room_type:room_type_id ( id, name, image_urls )';
 export const APARTMENT_BOOKING_COLUMNS =
-  'id, check_in_date, check_out_date, number_of_nights, number_of_guests, payment_status, total_amount, refund_amount, booking_status, checked_in_at, checked_out_at, created_at, apartment:apartment_id ( id, name, city, state, area, address, image_urls, check_in_time, check_out_time )';
+  'id, check_in_date, check_out_date, number_of_nights, number_of_guests, payment_status, total_amount, refund_amount, refund_policy, booked_check_in_time, booking_status, checked_in_at, checked_out_at, created_at, apartment:apartment_id ( id, name, city, state, area, address, image_urls, check_in_time, check_out_time )';
 
 const isoDate = z
   .string()
@@ -123,6 +123,9 @@ export const hotelBookingRow = z.object({
   payment_status: z.enum(['pending', 'completed', 'refunded', 'failed']).nullable(),
   total_amount: money,
   refund_amount: money.optional(),
+  // The terms it was booked under, and check-in as it was then (the RLS read only).
+  refund_policy: z.string().nullable().optional().catch(undefined),
+  booked_check_in_time: z.string().nullable().optional().catch(undefined),
   // `completed` is not in the table's check constraint today, but the web review rule accepts it
   // (contract review K4): read it rather than fail the row.
   booking_status: z
@@ -170,6 +173,9 @@ export const apartmentBookingRow = z.object({
     .nullable(),
   total_amount: money,
   refund_amount: money.optional(),
+  // The terms it was booked under, and check-in as it was then (the RLS read only).
+  refund_policy: z.string().nullable().optional().catch(undefined),
+  booked_check_in_time: z.string().nullable().optional().catch(undefined),
   booking_status: z
     .enum([
       'pending',

@@ -12,7 +12,7 @@ describe('payWords', () => {
     expect(payWords('review', ADA).title).toBe('Nearly yours, Ada');
     expect(payWords('review', { ...ADA, firstName: null }).title).toBe('Nearly yours');
     expect(payWords('review', ADA).line).toBe('Check your tickets, then pay.');
-    expect(payWords('review', { ...ADA, event: false }).line).toBe('Check your dates, then pay.');
+    expect(payWords('review', { ...ADA, event: false }).line).toBe('Check your stay, then pay.');
   });
 
   it('says you weren’t charged only when Paystack refused or never opened', () => {

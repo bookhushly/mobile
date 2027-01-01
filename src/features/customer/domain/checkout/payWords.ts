@@ -109,7 +109,7 @@ export function payWords(state: PayWordsState, f: Facts): PayWords {
       return {
         ...NONE,
         title: named('Nearly yours', first),
-        line: event ? 'Check your tickets, then pay.' : 'Check your dates, then pay.',
+        line: event ? 'Check your tickets, then pay.' : 'Check your stay, then pay.',
       };
     case 'startError': {
       // An earlier payment may still land: never "you weren't charged", never a plain Try again.

@@ -91,10 +91,11 @@ export function addHint(
 ): { words: string; wrong: boolean } {
   if (problem !== null && ['below_minimum', 'above_maximum', 'wallet_full'].includes(problem.code))
     return { words: problem.words, wrong: true };
-  return {
-    words: spendable === undefined ? 'Enter an amount' : `You have ${formatNaira(spendable)} now`,
-    wrong: false,
-  };
+  if (spendable !== undefined)
+    return { words: `You have ${formatNaira(spendable)} now`, wrong: false };
+  // Unknown or hidden balance: only ask for an amount when there isn't one.
+  const words = problem?.code === 'no_amount' ? problem.words : 'This goes into your wallet';
+  return { words, wrong: false };
 }
 
 function stopped(can: CanAdd): WalletCard | null {

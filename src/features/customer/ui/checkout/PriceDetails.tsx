@@ -37,6 +37,8 @@ function Row({ line, strong }: { line: PriceLine; strong?: boolean }) {
       <Text
         variant={strong ? 'bodyStrong' : 'body'}
         tone={strong ? 'textPrimary' : 'textSecondary'}
+        // Long labels wrap at large text, so the amount never leaves the card.
+        style={{ flexShrink: 1 }}
       >
         {line.label}
       </Text>
@@ -77,15 +79,18 @@ export function PriceDetails({
         {charge !== null ? (
           <Row line={{ label: `${charge.label} (estimate)`, amount: charge.amount }} />
         ) : null}
-        <View
-          style={{
-            borderTopWidth: borderWidth.hairline,
-            borderTopColor: color.border,
-            paddingTop: space.s3,
-          }}
-        >
-          <Row line={{ label: 'Total', amount: payable }} strong />
-        </View>
+        {/* Not before the charge is known: it would be less than they pay. */}
+        {chargeChecking ? null : (
+          <View
+            style={{
+              borderTopWidth: borderWidth.hairline,
+              borderTopColor: color.border,
+              paddingTop: space.s3,
+            }}
+          >
+            <Row line={{ label: 'Total', amount: payable }} strong />
+          </View>
+        )}
         {chargeChecking ? (
           <Text variant="bodySm" tone="textSecondary" testID="charge-checking">
             Checking the service charge…

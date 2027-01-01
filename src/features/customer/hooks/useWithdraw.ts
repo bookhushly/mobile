@@ -22,6 +22,9 @@ const EARLIER_MS = 30_000;
 const CANT_KEEP =
   'Your phone couldn’t save what we need to send it safely. Free up some space, then try again.';
 
+const CANT_READ =
+  'Your phone couldn’t check your earlier withdrawals. Close the app, open it again, then try again.';
+
 /** What they are asked to confirm, kept as it was shown: the page may read new amounts behind it. */
 export type Asked = Split & {
   /** The account named in the question. */
@@ -71,7 +74,10 @@ export function useWithdraw(userId: string) {
   };
   const doubtful = (about: Parameters<typeof doubtWords>[0]) => {
     const signIn = 'error' in about && about.error.kind === 'auth';
-    setAsked((a) => (a === null ? a : { ...a, doubt: { ...doubtWords(about), signIn } }));
+    setAsked((a) =>
+      // From here on this withdrawal is the one in doubt, and the one to say so about.
+      a === null ? a : { ...a, earlier: null, doubt: { ...doubtWords(about), signIn } },
+    );
   };
 
   const attempt = async (a: Asked) => {
@@ -158,7 +164,7 @@ export function useWithdraw(userId: string) {
       if (!here.current || sending.current) return;
       // One may be there that they should hear about first, so nothing is asked yet.
       if (unanswered === null) {
-        refuse(CANT_KEEP);
+        refuse(CANT_READ);
         return;
       }
       const earlier = earlierUnsure(unanswered, split.amount, clock.serverNow());
