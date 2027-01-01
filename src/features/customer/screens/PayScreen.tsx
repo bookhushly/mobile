@@ -16,6 +16,7 @@ import {
 } from '@/features/customer/domain/checkout/payWords';
 import { inWallet } from '@/features/customer/domain/checkout/walletChoice';
 import { isOnline } from '@/features/customer/domain/joinLink';
+import { stayRefund } from '@/features/customer/domain/refundPolicy';
 import { eventRefund, isOnlinePlace } from '@/features/customer/domain/eventPage';
 import { useListing } from '@/features/customer/hooks/useListing';
 import { useProfile } from '@/features/customer/hooks/useProfile';
@@ -48,10 +49,9 @@ import type { CrossSellItem } from '@/features/customer/domain/trips/trips';
 import { TripCrossSell } from '@/features/customer/ui/trips/TripCrossSell';
 import { PayCancel, PayFooter, PayReview } from '@/features/customer/ui/checkout/PayReview';
 import { PayMethod } from '@/features/customer/ui/checkout/PayMethod';
-import { PayPage } from '@/features/customer/ui/checkout/PayPage';
+import { PayPage, type PayAbout } from '@/features/customer/ui/checkout/PayPage';
 import { PaySheet } from '@/features/customer/ui/checkout/PaySheet';
 import { PayStateFooter } from '@/features/customer/ui/checkout/PayStates';
-import type { PayTicketFacts } from '@/features/customer/ui/checkout/PayTicket';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
 import { lagosClock12 } from '@/shared/lib/lagosDay';
 import { Button, ErrorState, formatNaira, SkeletonRows, Text } from '@/shared/ui';
@@ -142,7 +142,7 @@ function shownState(step: FlowState['step'], cancelled: boolean): PayWordsState 
   }
 }
 
-/** The ticket's stub: which tickets and what each cost, or the room and guests. */
+/** The ticket's stub: which tickets and what each cost. */
 function stubOf(
   row: BookingRow | null | undefined,
   extra: string | null,
@@ -248,9 +248,19 @@ function Pay({
   // The policy they booked under, kept on the booking; the event's own may have changed since.
   const booked = row != null && 'listing' in row ? row.refund_policy : undefined;
   const refund =
-    event == null
-      ? null
-      : eventRefund(booked === undefined ? event.refund_policy : booked, event, minute);
+    row != null && 'check_in_date' in row && kind !== 'event'
+      ? stayRefund(
+          {
+            kind,
+            policy: row.refund_policy,
+            checkIn: row.check_in_date,
+            checkInTime: row.booked_check_in_time,
+          },
+          minute,
+        )
+      : event == null
+        ? null
+        : eventRefund(booked === undefined ? event.refund_policy : booked, event, minute);
   const step = p.state.step;
   // Free events land here registered (web /free writes 'completed'). `?free=1` is only a hint:
   // Done waits for the row to say paid, and anything else is reviewed like any booking. A row
@@ -434,7 +444,12 @@ function Pay({
       );
     }
     return (
-      <PayPage ticket={null} testID="pay-loading" onBack={onBack} footer={null}>
+      <PayPage
+        about={isEvent ? { event: true, ticket: null } : { event: false, stay: null }}
+        testID="pay-loading"
+        onBack={onBack}
+        footer={null}
+      >
         {b.error ? (
           <ErrorState
             title="Couldn’t load this booking"
@@ -450,21 +465,37 @@ function Pay({
     );
   }
 
-  const ticket: PayTicketFacts | null =
-    summary.title === ''
-      ? null
-      : {
-          event: isEvent,
-          title: summary.title,
-          when: summary.when,
-          place: summary.place,
-          image: summary.image,
-          ...stubOf(row, summary.extra, total, [
-            ...(event?.ticket_packages ?? []).map((t) => t.price),
-            ...(typeof event?.price === 'number' ? [event.price] : []),
-          ]),
-          total,
-        };
+  const known = summary.title !== '';
+  const about: PayAbout = isEvent
+    ? {
+        event: true,
+        ticket: known
+          ? {
+              title: summary.title,
+              when: summary.when,
+              place: summary.place,
+              image: summary.image,
+              ...stubOf(row, summary.extra, total, [
+                ...(event?.ticket_packages ?? []).map((t) => t.price),
+                ...(typeof event?.price === 'number' ? [event.price] : []),
+              ]),
+              total,
+            }
+          : null,
+      }
+    : {
+        event: false,
+        stay: known
+          ? {
+              title: summary.title,
+              image: summary.image,
+              stay: summary.stay,
+              // The same amount as on Pay, so not before the service charge is known.
+              total:
+                total === null ? null : chargeQ.isPending ? undefined : payableTotal(total, charge),
+            }
+          : null,
+      };
   const failure = p.state.step === 'startError' ? p.state : null;
   // Unless the server has just said it is paid.
   const clearing = p.providerPending && failure?.action !== 'paid';
@@ -501,7 +532,7 @@ function Pay({
   if (shown !== 'review' && shown !== 'startError')
     return (
       <PayPage
-        ticket={ticket}
+        about={about}
         testID={`pay-${shown}`}
         onBack={shown === 'checking' ? null : onBack}
         footer={
@@ -566,7 +597,7 @@ function Pay({
     };
     return (
       <PayPage
-        ticket={ticket}
+        about={about}
         testID="pay-start-error"
         onBack={onBack}
         footer={<Button {...again} disabled={cancelling} />}
@@ -578,7 +609,7 @@ function Pay({
   }
   return (
     <PayPage
-      ticket={ticket}
+      about={about}
       testID="pay-review"
       onBack={busy ? null : onBack}
       footer={

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { PixelRatio, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { ticketPath } from '@/features/customer/domain/checkout/payWords';
@@ -11,38 +11,33 @@ import { useStacked } from '@/features/customer/ui/useStacked';
 import { borderWidth, color, radius, space } from '@/shared/theme';
 import { formatNaira, Text } from '@/shared/ui';
 
-/** A poster is shown whole inside this; a stay's photo fills a square of its width. */
+/** A poster is shown whole inside this. */
 const PHOTO = { width: 128, height: 160 };
 const BITE = space.s7 / 2;
 const DASH_INSET = 20;
 
 export type PayTicketFacts = {
-  event: boolean;
   title: string;
   when: string;
   place: string | null;
   image: string | null;
-  /** "2 Regular tickets", or the room and guests. */
+  /** "2 Regular tickets" */
   what: string | null;
   sub: string | null;
   /** Null until the booking has loaded. */
   total: number | null;
 };
 
-function Photo({ uri, event }: { uri: string; event: boolean }) {
-  // An event's poster was already loaded on its own page; a stay's photo is only seen small.
-  const poster = usePosterPixels();
-  const small = PixelRatio.getPixelSizeForLayoutSize(PHOTO.width);
-  const { ratio, failed, ...photo } = usePosterPhoto(uri, event ? poster : small);
+function Photo({ uri }: { uri: string }) {
+  // The size its own page loaded it at, so it downloads once.
+  const { ratio, failed, ...photo } = usePosterPhoto(uri, usePosterPixels());
   if (failed) return null;
-  const size = event
-    ? fitWhole(ratio ?? PHOTO.width / PHOTO.height, PHOTO)
-    : { width: PHOTO.width, height: PHOTO.width };
+  const size = fitWhole(ratio ?? PHOTO.width / PHOTO.height, PHOTO);
   return (
     <Image
       {...photo}
       testID="pay-ticket-photo"
-      contentFit={event ? 'contain' : 'cover'}
+      contentFit="contain"
       cachePolicy="memory-disk"
       accessible={false}
       style={{ ...size, borderRadius: radius.r3, backgroundColor: color.wash }}
@@ -54,7 +49,7 @@ function Photo({ uri, event }: { uri: string; event: boolean }) {
  * What they are paying for, as the ticket itself (owner, 2026-12-26, Review and pay A). It stays
  * put while the words under it change. Drawn, so the bites show the photo behind it.
  */
-export function PayTicket({ event, title, when, place, image, what, sub, total }: PayTicketFacts) {
+export function PayTicket({ title, when, place, image, what, sub, total }: PayTicketFacts) {
   const stacked = useStacked();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [tear, setTear] = useState<number | null>(null);
@@ -101,7 +96,7 @@ export function PayTicket({ event, title, when, place, image, what, sub, total }
           gap: space.s5,
         }}
       >
-        {image === null ? null : <Photo key={image} uri={image} event={event} />}
+        {image === null ? null : <Photo key={image} uri={image} />}
         <View
           accessible
           accessibilityLabel={[title, when, place].filter((s) => s !== null && s !== '').join(', ')}

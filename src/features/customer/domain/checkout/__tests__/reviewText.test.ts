@@ -177,6 +177,12 @@ describe('reviewSummary', () => {
       extra: 'Deluxe king · 2 adults, 1 child',
       place: 'Lagos, Lagos',
       image: null,
+      stay: {
+        checkIn: '2026-10-24',
+        checkOut: '2026-10-27',
+        party: '3 nights, 3 guests',
+        room: 'Deluxe king',
+      },
     });
   });
   it('carries the place’s first photo for the summary card (Airbnb, Booking.com)', () => {
@@ -203,6 +209,12 @@ describe('reviewSummary', () => {
       extra: 'Twin · 1 guest',
       place: null,
       image: null,
+      stay: {
+        checkIn: '2026-10-24',
+        checkOut: '2026-10-25',
+        party: '1 night, 1 guest',
+        room: 'Twin',
+      },
     });
   });
   it('shows the event time and tickets', () => {
@@ -219,7 +231,14 @@ describe('reviewSummary', () => {
         undefined,
         TODAY,
       ),
-    ).toEqual({ title: 'Jazz', when: 'Fri 30 Oct', extra: '3 tickets', place: null, image: null });
+    ).toEqual({
+      title: 'Jazz',
+      when: 'Fri 30 Oct',
+      extra: '3 tickets',
+      place: null,
+      image: null,
+      stay: null,
+    });
   });
   it('apartment guests', () => {
     expect(reviewSummary('apartment', null, aptRow, TODAY).extra).toBe('3 guests');
