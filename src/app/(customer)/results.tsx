@@ -14,13 +14,14 @@ export default function ResultsRoute() {
     q?: string;
     region?: string;
     city?: string;
+    when?: string;
   }>();
   const userId = state.status === 'signedIn' ? state.userId : '';
   const query = resultsParams(raw);
   return (
     <ResultsScreen
       // A new search starts with no filters.
-      key={`${query.category}|${query.q}|${query.state ?? ''}|${query.city ?? ''}`}
+      key={`${query.category}|${query.q}|${query.state ?? ''}|${query.city ?? ''}|${query.when ?? ''}`}
       userId={userId}
       query={query}
       onBack={() => {

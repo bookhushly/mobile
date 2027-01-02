@@ -38,6 +38,14 @@ export const EMAIL_SUPPORT = `Or email ${SUPPORT_EMAIL}`;
 /** Under the greeting, and above the composer until the first message is sent. */
 export const AI_NOTICE =
   'Replies come from an AI assistant. Don’t share card details or passwords.';
+/** Asked once, before the first chat. */
+export const CONSENT_TITLE = 'Before you chat with Nora';
+export const CONSENT_LINES = [
+  'Nora is an AI assistant. To answer you, what you write in the chat is sent to our AI provider, a company outside Bookhushly.',
+  'Don’t share card details, passwords or your NIN. You can ask for a person in the chat at any time.',
+];
+export const CONSENT_AGREE = 'Agree and chat';
+export const EMAIL_INSTEAD = 'Email us instead';
 export const sendingLabel = (text: string) => `Sending: ${text}`;
 export const noraSaid = (text: string) => `${NORA_LABEL}: ${text}`;
 export const supportSaid = (text: string) => `${AGENT_LABEL}: ${text}`;

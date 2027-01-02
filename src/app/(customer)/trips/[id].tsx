@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { z } from 'zod';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { loadFailed } from '@/features/customer/hooks/loadState';
 import { useTripScreen } from '@/features/customer/hooks/useTripScreen';
 import { TripScreen } from '@/features/customer/screens/TripScreen';
 import { SignedOutTrips } from '@/features/customer/ui/trips/SignedOutTrips';
@@ -34,7 +35,7 @@ function Trip({ userId, id }: { userId: string; id: string }) {
             ? { status: 'ready', trip: q.data, refreshing: t.refreshing, refresh: t.refresh }
             : q.data === null
               ? { status: 'error', notFound: true, retry: () => void q.refetch() }
-              : q.isError
+              : loadFailed(q)
                 ? { status: 'error', notFound: false, retry: () => void q.refetch() }
                 : { status: 'loading' }
       }

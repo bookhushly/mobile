@@ -27,6 +27,7 @@ import {
   type SendOutcome,
 } from '@/features/customer/domain/nora';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
+import { loadFailed } from '@/features/customer/hooks/loadState';
 import { noraSessionId } from '@/features/customer/hooks/noraSession';
 import { useNoraPoll } from '@/features/customer/hooks/useNoraPoll';
 import {
@@ -373,8 +374,8 @@ export function useNora(userId: string, deps: NoraDeps = LIVE, open: string | nu
   return {
     thread,
     phase,
-    loading: read.isPending,
-    loadFailed: read.isError && read.data === undefined,
+    loading: read.isPending && !loadFailed(read),
+    loadFailed: loadFailed(read),
     reload: () => {
       void refetch();
     },

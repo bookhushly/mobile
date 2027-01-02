@@ -144,28 +144,35 @@ export function createTripsDb(client: TripsClient) {
 
     /**
      * The trip, then one planned row per service (the web's two writes). `tripId` is minted once
-     * per draft, so a retry after a lost answer finds the trip already there (23505) and adds only
-     * the services still missing: never a second trip or a doubled service.
+     * per draft, so a retry after a lost answer finds the trip already there (23505), brings it up
+     * to date and adds only the services still missing: never a second trip or a doubled service.
      */
     async create(userId: string, tripId: string, d: TripDraft): Promise<Result<string, ApiError>> {
       const notes = d.notes.trim();
+      const answers = {
+        name: d.name.trim().slice(0, TRIP_NAME_MAX),
+        destination: d.destination,
+        start_date: d.startDate,
+        end_date: d.endDate,
+        notes: notes === '' ? null : notes.slice(0, TRIP_NOTES_MAX),
+        services_needed: d.services,
+      };
       const t = await wrap(
         client
           .from('trips')
-          .insert({
-            id: tripId,
-            user_id: userId,
-            name: d.name.trim().slice(0, TRIP_NAME_MAX),
-            destination: d.destination,
-            start_date: d.startDate,
-            end_date: d.endDate,
-            notes: notes === '' ? null : notes.slice(0, TRIP_NOTES_MAX),
-            services_needed: d.services,
-          })
+          .insert({ id: tripId, user_id: userId, ...answers })
           .select('id'),
       );
-      if (t.error !== null && t.error.code !== UNIQUE_VIOLATION)
-        return err(dbErrorToApiError(t.error));
+      if (t.error !== null) {
+        if (t.error.code !== UNIQUE_VIOLATION) return err(dbErrorToApiError(t.error));
+        // Saved the first time, and the answers may have changed since.
+        const u = await read(
+          client.from('trips').update(answers).eq('id', tripId).eq('user_id', userId).select('id'),
+          ids,
+        );
+        if (!u.ok) return u;
+        if (u.value.length === 0) return zeroRows();
+      }
       const added = await addMissing(tripId, d.services);
       return added.ok ? ok(tripId) : added;
     },

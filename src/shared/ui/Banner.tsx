@@ -37,7 +37,8 @@ type Props = {
   message: string;
   /** Replaces the tone's glyph (a network-related caller may pass WifiOff). */
   icon?: LucideIcon;
-  action?: { label: string; onPress: () => void };
+  /** `loading`: the button stays (and keeps a screen reader's place) while it works. */
+  action?: { label: string; onPress: () => void; loading?: boolean };
   /** A close button ("Dismiss") at the end, for a note the user may wave away. */
   onDismiss?: () => void;
   /**
@@ -95,7 +96,12 @@ export function Banner({
         </Text>
         {action !== undefined ? (
           <View style={{ alignSelf: 'flex-start', marginTop: space.s2 }}>
-            <Button variant="secondary" label={action.label} onPress={action.onPress} />
+            <Button
+              variant="secondary"
+              label={action.label}
+              loading={action.loading === true}
+              onPress={action.onPress}
+            />
           </View>
         ) : null}
       </View>

@@ -2,6 +2,7 @@ import { statusWord } from '@/features/customer/domain/bookingRowText';
 import { countdown } from '@/features/customer/domain/journey';
 import {
   clockLabel,
+  comingLine,
   fromApartment,
   fromEvent,
   fromReceived,
@@ -350,7 +351,7 @@ describe('fromEvent', () => {
 
     it('is today while running, past after the last day, upcoming before the first', () => {
       expect(fromEvent(multi('2026-10-14'), TODAY).when).toBe('today');
-      expect(fromEvent(multi('2026-10-14'), TODAY).next).toBe('Today · 7:00 pm');
+      expect(fromEvent(multi('2026-10-14'), TODAY).next).toBe('Continues today');
       expect(fromEvent(multi('2026-10-14'), '2026-10-15').when).toBe('past');
       expect(fromEvent(multi('2026-10-14'), '2026-10-10').when).toBe('upcoming');
     });
@@ -459,6 +460,24 @@ describe('fromHotel', () => {
     const b = fromHotel(ho({ check_in_date: TODAY }), TODAY);
     expect(b.when).toBe('today');
     expect(b.next).toBe('Check-in today from 2:00 pm');
+  });
+
+  it('an event past its first day doesn’t repeat the first day’s time', () => {
+    const line = (today: string, when: 'today' | 'upcoming') =>
+      comingLine(
+        { kind: 'event', start: '2026-10-13', end: '2026-10-15', time: '19:00', inHouse: false },
+        when,
+        today,
+      );
+    expect(line('2026-10-12', 'upcoming')).toBe('Tue 13 Oct · 7:00 pm');
+    expect(line('2026-10-13', 'today')).toBe('Today · 7:00 pm');
+    expect(line('2026-10-14', 'today')).toBe('Continues today');
+  });
+
+  it('not checked in, a day after check-in → the check-out, not "Check-in today"', () => {
+    const stay = ho({ check_in_date: '2026-10-12', check_out_date: '2026-10-15' });
+    expect(fromHotel(stay, TODAY).next).toBe('Check-out Thu 15 Oct');
+    expect(fromHotel({ ...stay, check_out_date: TODAY }, TODAY).next).toBe('Check-out today');
   });
 
   it('checked in, out tomorrow → today, Checked in, "Check-out Wed 14 Oct"', () => {

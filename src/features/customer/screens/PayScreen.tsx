@@ -35,6 +35,7 @@ import { customerKeys } from '@/features/customer/hooks/customerKeys';
 import { useBooking } from '@/features/customer/hooks/useBooking';
 import { useServiceCharge } from '@/features/customer/hooks/useCheckoutData';
 import { sentNotice } from '@/features/customer/hooks/sentNotice';
+import { useEarlierPayment } from '@/features/customer/hooks/useEarlierPayment';
 import { usePayment, type ReviewCancel, type PayKind } from '@/features/customer/hooks/usePayment';
 import { useWalletWay } from '@/features/customer/hooks/useWalletWay';
 import { checkoutStore } from '@/features/customer/offline/checkoutStore';
@@ -383,9 +384,13 @@ function Pay({
       clearTimeout(t);
     };
   }, [bodyReady, priced]);
-  const startAgain = () => {
-    onStartAgain(startAgainTarget(kind, entry, row));
-  };
+  const earlier = useEarlierPayment(userId, kind, id, () => {
+    void b.refetch();
+  });
+  const startAgain = () =>
+    void earlier.ask(() => {
+      onStartAgain(startAgainTarget(kind, entry, row));
+    });
 
   if (done && isEvent) {
     const l = row != null && 'listing' in row ? row.listing : null;
@@ -536,18 +541,20 @@ function Pay({
       : { start: { words: failure.words, again: failure.action === 'tryAgain' && !p.usedWallet } }),
   });
   const words =
-    letGo && way.credited !== null
-      ? helloWords(
-          inWallet(way.credited, firstName),
-          'This booking’s hold has ended, so nothing was paid.',
-        )
-      : shown !== 'review'
-        ? said
-        : p.notice !== null
-          ? noticeWords(p.notice)
-          : hello !== null && !way.updating
-            ? helloWords(hello.title, hello.line)
-            : said;
+    earlier.held !== null
+      ? noticeWords(earlier.held)
+      : letGo && way.credited !== null
+        ? helloWords(
+            inWallet(way.credited, firstName),
+            'This booking’s hold has ended, so nothing was paid.',
+          )
+        : shown !== 'review'
+          ? said
+          : p.notice !== null
+            ? noticeWords(p.notice)
+            : hello !== null && !way.updating
+              ? helloWords(hello.title, hello.line)
+              : said;
   const sheet = <PaySheet words={words} working={shown === 'checking'} onHelp={onHelp} />;
 
   if (shown !== 'review' && shown !== 'startError')
@@ -565,6 +572,7 @@ function Pay({
               onCheckAgain={p.checkAgain}
               onBookings={onBookings}
               onStartAgain={startAgain}
+              startAgain={{ checking: earlier.checking, held: earlier.held !== null }}
               onWallet={p.fromWallet ? onWallet : null}
             />
           )
@@ -621,7 +629,7 @@ function Pay({
         about={about}
         testID="pay-start-error"
         onBack={onBack}
-        footer={<Button {...again} disabled={cancelling} />}
+        footer={<Button {...again} loading={earlier.checking} disabled={cancelling} />}
       >
         {sheet}
         {cancel}

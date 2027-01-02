@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import * as Crypto from 'expo-crypto';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { BackHandler, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -11,7 +10,7 @@ import {
   type TripStep,
 } from '@/features/customer/domain/trips/trips';
 import { CustomerLoadError } from '@/features/customer/hooks/customerKeys';
-import { useTripDraft } from '@/features/customer/hooks/useTripDraft';
+import { plannedTripId, useTripDraft } from '@/features/customer/hooks/useTripDraft';
 import { useCreateTrip } from '@/features/customer/hooks/useTrips';
 import { StepHeader } from '@/features/customer/ui/car/StepHeader';
 import { NextBlocked } from '@/features/customer/ui/NextBlocked';
@@ -42,19 +41,16 @@ const TITLE: Record<TripStep, { title: string; note?: string }> = {
 
 // The web's four steps (plan-trip), the request-flow pattern: round back arrow, one primary.
 export function TripFlowScreen({ userId, onClose, onCreated }: Props) {
-  const { draft, step, patch, next, back, start } = useTripDraft(
+  const { draft, step, patch, next, back } = useTripDraft(
     useShallow((s) => ({
       draft: s.draft,
       step: s.step,
       patch: s.patch,
       next: s.next,
       back: s.back,
-      start: s.start,
     })),
   );
   const create = useCreateTrip(userId);
-  // One id per trip being planned: a retry after a lost answer can't make a second trip.
-  const [tripId] = useState(() => Crypto.randomUUID());
   const today = lagosToday(clock.serverNow());
   const index = TRIP_STEPS.indexOf(step);
   const missing = tripStepMissing(step, draft);
@@ -148,10 +144,9 @@ export function TripFlowScreen({ userId, onClose, onCreated }: Props) {
                 return;
               }
               create.mutate(
-                { tripId, draft },
+                { tripId: plannedTripId(), draft },
                 {
                   onSuccess: (id) => {
-                    start();
                     onCreated(id);
                   },
                 },

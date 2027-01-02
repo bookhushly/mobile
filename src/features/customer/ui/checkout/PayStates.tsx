@@ -17,6 +17,8 @@ type Props = {
   onCheckAgain: () => void;
   onBookings: () => void;
   onStartAgain: () => void;
+  /** Starting again asks the server about an earlier payment first; `held`: one is in the way. */
+  startAgain: { checking: boolean; held: boolean };
   /** Sent back to their wallet: where they can see it. Null when it went elsewhere. */
   onWallet: (() => void) | null;
 };
@@ -29,6 +31,7 @@ export function PayStateFooter({
   onCheckAgain,
   onBookings,
   onStartAgain,
+  startAgain,
   onWallet,
 }: Props) {
   // Haptic only, never the gate's sounds (not loaded).
@@ -48,7 +51,11 @@ export function PayStateFooter({
     pendingElsewhere: { label: 'Check again', onPress: onCheckAgain },
     holdEnded: clearing
       ? { label: 'Go to Bookings', onPress: onBookings }
-      : { label: 'Start again', onPress: onStartAgain },
+      : {
+          label: startAgain.held ? 'Check again' : 'Start again',
+          loading: startAgain.checking,
+          onPress: onStartAgain,
+        },
     cancelled: { label: 'Go to Bookings', onPress: onBookings },
     refunded:
       onWallet === null

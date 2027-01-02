@@ -55,6 +55,11 @@ jest.mock('@/shared/config/features', () => ({
     return mockFlags.payments;
   },
 }));
+// Its own tests: hooks/__tests__/paymentNow.
+const mockPaymentNow = jest.fn(() => Promise.resolve('clear'));
+jest.mock('@/features/customer/hooks/paymentNow', () => ({
+  paymentNow: () => mockPaymentNow(),
+}));
 const mockOpenWeb = jest.fn();
 const mockOpenMaps = jest.fn();
 jest.mock('@/features/customer/ui/links', () => ({
@@ -348,6 +353,22 @@ it('hold ended swaps Pay for Start again', async () => {
     listingId: 'h1',
     roomTypeId: 'rt1',
   });
+});
+
+it.each([
+  ['clearing', /still confirming a payment/],
+  ['taken', /something doesn’t match/],
+  ['unknown', /couldn’t check for an earlier payment/],
+])('hold ended with an earlier payment %s: nobody is sent to book it twice', async (now, words) => {
+  mockPaymentNow.mockResolvedValueOnce(now);
+  setPayment({ step: 'holdEnded' });
+  await renderPay('hotel');
+  await fireEvent.press(screen.getByRole('button', { name: 'Start again' }));
+  expect(screen.getByText(words)).toBeTruthy();
+  expect(handlers.onStartAgain).not.toHaveBeenCalled();
+  // Clear the next time: the same button goes on.
+  await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+  expect(handlers.onStartAgain).toHaveBeenCalledTimes(1);
 });
 
 it('checking blocks back and has nothing to press', async () => {

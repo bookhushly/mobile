@@ -23,6 +23,11 @@ import {
   wrapper,
 } from '../../hooks/__tests__/customerTestUtils';
 
+// Its own tests: hooks/__tests__/paymentNow. Here, what the page does with the answer.
+const mockPaymentNow = jest.fn(() => Promise.resolve('clear'));
+jest.mock('@/features/customer/hooks/paymentNow', () => ({
+  paymentNow: () => mockPaymentNow(),
+}));
 jest.mock('@/features/customer/hooks/useBooking', () => ({ useBooking: jest.fn() }));
 // Whose booking it is: only the name and email are read here.
 jest.mock('@/features/customer/hooks/useProfile', () => ({
@@ -446,7 +451,37 @@ describe('pending payment (P21)', () => {
     expect(await screen.findByText('This hold has ended')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Book again' }));
-    expect(h.onBookAgain).toHaveBeenCalledWith('hotel', 'ho1');
+    await waitFor(() => {
+      expect(h.onBookAgain).toHaveBeenCalledWith('hotel', 'ho1');
+    });
+  });
+
+  it.each([
+    ['paid', /got your payment and are confirming/, 1],
+    ['clearing', /still confirming a payment for this booking/, 0],
+    ['taken', /team/, 0],
+    ['unknown', /couldn’t check for an earlier payment/, 0],
+  ])('a payment that reads %s never leads to booking twice', async (now, words, reads) => {
+    mockSwitches.payments = true;
+    mockPaymentNow.mockResolvedValueOnce(now);
+    const refetch = loaded({
+      row: ho({
+        id: ID,
+        payment_status: 'pending',
+        booking_status: 'confirmed',
+        created_at: '2026-10-13T10:10:00+00:00',
+      }),
+    });
+    await show('hotel');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Book again' }));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(refetch).toHaveBeenCalledTimes(reads);
+    expect(h.onBookAgain).not.toHaveBeenCalled();
+    // Once it's clear, the same button takes them there.
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => {
+      expect(h.onBookAgain).toHaveBeenCalledWith('hotel', 'ho1');
+    });
   });
 
   it('a stale stay whose listing is hidden has no Book again', async () => {
@@ -473,6 +508,30 @@ describe('pending payment (P21)', () => {
     expect(await screen.findByText('Checking your payment…')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
     expect(screen.queryByText('Pay on bookhushly.com')).toBeNull();
+  });
+
+  it('a stay past its hold with a payment left open is never stuck on "Checking"', async () => {
+    mockSwitches.payments = true;
+    await checkoutStore.put({ ...STORED, kind: 'hotel' });
+    loaded({
+      row: ho({
+        id: ID,
+        payment_status: 'pending',
+        booking_status: 'confirmed',
+        created_at: '2026-10-13T10:10:00+00:00',
+      }),
+    });
+    await show('hotel');
+    expect(await screen.findByText('Checking your payment…')).toBeTruthy();
+    mockPaymentNow.mockResolvedValueOnce('clearing');
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText(/still confirming a payment/)).toBeTruthy();
+    // Nothing is on its way after all: the hold has ended, and they may book again.
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('This hold has ended')).toBeTruthy();
+    expect(h.onBookAgain).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Book again' })).toBeTruthy();
+    await checkoutStore.drop('u1', 'hotel', ID);
   });
 
   it('a saved copy with a stored payment shows Checking your payment', async () => {

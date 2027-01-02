@@ -12,6 +12,12 @@ jest.mock('expo-web-browser', () => ({
   openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })),
 }));
 
+let mockAgreed: boolean | null = true;
+const mockAgree = jest.fn();
+jest.mock('@/features/customer/hooks/useNoraConsent', () => ({
+  useNoraConsent: () => ({ agreed: mockAgreed, agree: mockAgree }),
+}));
+
 type Nora = ReturnType<typeof useNora>;
 
 function withNora(over: Partial<Nora> = {}, thread: Partial<NoraThread> = {}) {
@@ -60,9 +66,28 @@ const AI = 'Replies come from an AI assistant. Don’t share card details or pas
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockAgreed = true;
 });
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+it.each([null, false])('agreed: %s → the chat isn’t started', async (agreed) => {
+  mockAgreed = agreed;
+  withNora();
+  await open();
+  expect(useNora).not.toHaveBeenCalled();
+});
+
+it('asks before anything goes to the AI provider, with email as the other way', async () => {
+  mockAgreed = false;
+  const mail = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await open();
+  expect(screen.getByText(/is sent to our AI provider/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Email us instead' }));
+  expect(mail).toHaveBeenCalledWith('mailto:support@bookhushly.com');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agree and chat' }));
+  expect(mockAgree).toHaveBeenCalledTimes(1);
 });
 
 it('greets locally, with the AI notice, and offers a person while Nora answers', async () => {

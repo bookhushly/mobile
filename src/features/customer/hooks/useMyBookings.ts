@@ -8,6 +8,7 @@ import { fetchMyBookings } from '@/features/customer/api/myBookingsApi';
 import { showCheckInCode } from '@/features/customer/domain/checkInCode';
 import {
   BOOKINGS_LIMIT,
+  comingLine,
   fromApartment,
   fromEvent,
   fromHotel,
@@ -148,7 +149,10 @@ export function walletEntryToday(e: WalletEntry, today: IsoDate): WalletEntry | 
   if (e.when === 'past' || daysBetween(today, e.end) < 0) return null;
   // An early arrival saved as "today" (checked in before the date) stays today.
   const when: When = e.when === 'today' || daysBetween(today, e.start) <= 0 ? 'today' : 'upcoming';
-  return { ...e, when };
+  // The line was written the day it was saved ("Check-in today"), so it is worked out again too.
+  const coming = e.status === 'Confirmed' || e.status === 'Checked in';
+  const inHouse = e.status === 'Checked in';
+  return { ...e, when, next: coming ? comingLine({ ...e, inHouse }, when, today) : e.next };
 }
 
 export function walletLists(entries: readonly WalletEntry[], today: IsoDate): BookingLists {

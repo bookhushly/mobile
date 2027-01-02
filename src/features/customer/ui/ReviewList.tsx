@@ -3,9 +3,10 @@ import { View } from 'react-native';
 
 import { ratingWord } from '@/features/customer/domain/discover';
 import { reviewDate } from '@/features/customer/domain/listingDetail';
+import { reportReview } from '@/features/customer/ui/reportReview';
 import type { Review } from '@/features/customer/schemas/reviews';
 import { borderWidth, color, radius, space, typeVariants } from '@/shared/theme';
-import { Icon, Text } from '@/shared/ui';
+import { Icon, Text, TextLink } from '@/shared/ui';
 
 /** A review card's width in the listing's row (Expedia: about three quarters of a phone). */
 export const REVIEW_CARD_WIDTH = 296;
@@ -85,6 +86,7 @@ export function ReviewCard({ r }: { r: Review }) {
  */
 export function ReviewItem({ r }: { r: Review }) {
   const response = r.vendorResponse;
+  const name = r.customerName?.trim() ?? '';
   return (
     <View
       testID={`review-${r.id}`}
@@ -120,6 +122,13 @@ export function ReviewItem({ r }: { r: Review }) {
           </Text>
         </View>
       ) : null}
+      <TextLink
+        label="Report this review"
+        accessibilityLabel={`Report this review by ${name === '' ? 'a guest' : name}`}
+        onPress={() => {
+          reportReview(r.id);
+        }}
+      />
     </View>
   );
 }

@@ -155,6 +155,27 @@ function settle(word: Word, when: When): Word {
   return word === 'Pending payment' && when === 'past' ? 'Not paid' : word;
 }
 
+const checkOut = (end: IsoDate, today: IsoDate): string =>
+  daysBetween(today, end) <= 0 ? 'Check-out today' : `Check-out ${shortDate(end)}`;
+
+/** What is next for a paid booking that is on or coming up, as of `today`. */
+export function comingLine(
+  b: { kind: BookingKind; start: IsoDate; end: IsoDate; time: string | null; inHouse: boolean },
+  when: When,
+  today: IsoDate,
+): string {
+  const begun = daysBetween(today, b.start) < 0;
+  if (b.kind === 'event') {
+    // Past the first day, its start time is no longer when anything happens.
+    if (begun) return 'Continues today';
+    return withTime(when === 'today' ? 'Today' : shortDate(b.start), b.time, ' · ');
+  }
+  // In the room, or check-in day has gone by: what's left is the check-out.
+  if (b.inHouse || begun) return checkOut(b.end, today);
+  const head = b.start === today ? 'Check-in today' : `Check-in ${shortDate(b.start)}`;
+  return withTime(head, b.time, ' from ');
+}
+
 export function fromEvent(row: EventBookingRow, today: IsoDate): MyBooking {
   const l = row.listing;
   // `event_date` is a `timestamp` ("2026-10-18T00:00:00"); `event_time` a Lagos-meant instant.
@@ -192,7 +213,7 @@ export function fromEvent(row: EventBookingRow, today: IsoDate): MyBooking {
       : shortDate(start);
   } else if (pending) next = payNext();
   else if (word === 'Processing') next = PROCESSING_NEXT;
-  else next = withTime(when === 'today' ? 'Today' : shortDate(start), time, ' · ');
+  else next = comingLine({ kind: 'event', start, end, time, inHouse: false }, when, today);
 
   return {
     kind: 'event',
@@ -298,13 +319,7 @@ function fromStay(s: Stay, today: IsoDate): MyBooking {
   else if (word === 'Checked out') next = `Stayed ${stayRange(s.start, s.end)}`;
   else if (when === 'past') next = stayRange(s.start, s.end);
   else if (pending) next = payNext();
-  else if (s.inHouse) {
-    next = daysBetween(today, s.end) <= 0 ? 'Check-out today' : `Check-out ${shortDate(s.end)}`;
-  } else {
-    const head =
-      daysBetween(today, s.start) <= 0 ? 'Check-in today' : `Check-in ${shortDate(s.start)}`;
-    next = withTime(head, s.checkInTime, ' from ');
-  }
+  else next = comingLine({ ...s, time: hhmm(s.checkInTime) }, when, today);
 
   return {
     kind: s.kind,

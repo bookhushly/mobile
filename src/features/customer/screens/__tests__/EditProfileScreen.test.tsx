@@ -116,6 +116,17 @@ it('checks the name and phone before saving, and says which is wrong', async () 
   expect(screen.getByDisplayValue('0803 123 4567')).toBeTruthy();
 });
 
+it('a saved number from abroad never stops another change, and is kept as it is', async () => {
+  withProfile({ ...full, phone: '+447700900123' });
+  await open();
+  await fireEvent(screen.getByLabelText('Phone number'), 'blur');
+  await fireEvent.changeText(screen.getByLabelText('Full name'), 'Ada King');
+  await press('Save');
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'Ada King', phone: '+447700900123' }),
+  );
+});
+
 it('an empty phone and address are cleared', async () => {
   withProfile(full);
   await open();

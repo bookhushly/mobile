@@ -86,10 +86,11 @@ export function ReviewsSection({ reviews: r, rating, onSeeAll }: Props) {
           contentContainerStyle={{ gap: space.s5, paddingHorizontal: gutter }}
         />
       ) : null}
-      {r.total > FIRST_REVIEWS ? (
+      {/* The sheet has each review in full, and the way to report one. */}
+      {r.reviews.length > 0 ? (
         <Button
           variant="secondary"
-          label={`See all ${String(r.total)} reviews`}
+          label={r.total > 1 ? `See all ${String(r.total)} reviews` : 'See the whole review'}
           onPress={onSeeAll}
         />
       ) : null}

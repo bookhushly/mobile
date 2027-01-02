@@ -6,6 +6,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { holdEndsAt } from '@/features/customer/domain/checkout/paymentFlow';
 import { statusLine } from '@/features/customer/domain/bookingMoment';
+import { useEarlierPayment } from '@/features/customer/hooks/useEarlierPayment';
 import { useServerMinute, useServerNow } from '@/features/customer/hooks/useServerNow';
 import { type MoneyBack } from '@/features/customer/domain/moneyBack';
 import { kindWord, type BookingKind, type MyBooking } from '@/features/customer/domain/myBookings';
@@ -174,7 +175,12 @@ export function BookingFrame({
         </View>
       ) : null}
       {b?.pending === true ? (
-        <PendingBanner booking={b} userId={userId} pay={saved ? undefined : pay} />
+        <PendingBanner
+          booking={b}
+          userId={userId}
+          pay={saved ? undefined : pay}
+          onPaid={onRefresh}
+        />
       ) : null}
       {notice}
       {children}
@@ -209,6 +215,8 @@ function useStoredPayment(userId: string, b: MyBooking): boolean | null {
   return stored;
 }
 
+const CHECKING_PAYMENT = 'Checking your payment…';
+
 // Spec P21, P8: a stored payment is being checked; else Pay now (events always, stays within
 // the hold, on the server clock); else a stay past its hold can be booked again; else the web.
 // A saved copy comes without `pay`: checking or the web, never Pay now.
@@ -216,47 +224,112 @@ function PendingBanner({
   booking: b,
   userId,
   pay,
+  onPaid,
 }: {
   booking: MyBooking;
   userId: string;
   pay: PayHandlers | undefined;
+  /** The payment landed since this copy was read: read the booking again. */
+  onPaid: (() => Promise<unknown>) | undefined;
 }) {
   const stored = useStoredPayment(userId, b);
   // No flash of Pay now before a stored payment is found.
   if (stored === null) return null;
-  if (stored) return <Banner tone="info" message="Checking your payment…" />;
-  if (pay === undefined || !CHECKOUT_PAYMENTS_ENABLED) return <WebPayBanner />;
-  if (b.kind === 'event') return <PayNowBanner booking={b} pay={pay} />;
-  if (b.createdAt === null) return <WebPayBanner />;
-  return <StayPayBanner booking={b} createdAt={b.createdAt} pay={pay} />;
+  const checking = <Banner tone="info" message={CHECKING_PAYMENT} />;
+  if (pay === undefined || !CHECKOUT_PAYMENTS_ENABLED) return stored ? checking : <WebPayBanner />;
+  if (b.kind === 'event') return stored ? checking : <PayNowBanner booking={b} pay={pay} />;
+  if (b.createdAt === null) return stored ? checking : <WebPayBanner />;
+  return (
+    <StayPayBanner
+      booking={b}
+      userId={userId}
+      stored={stored}
+      createdAt={b.createdAt}
+      pay={pay}
+      onPaid={onPaid}
+    />
+  );
 }
 
 // Its own component: only a pending stay re-renders on the second tick.
 function StayPayBanner({
   booking: b,
+  userId,
+  stored,
   createdAt,
   pay,
+  onPaid,
 }: {
   booking: MyBooking;
+  userId: string;
+  /** This phone has a payment open for it. */
+  stored: boolean;
   createdAt: string;
   pay: PayHandlers;
+  onPaid: (() => Promise<unknown>) | undefined;
 }) {
   const now = useServerNow();
   const ends = holdEndsAt(b.kind, createdAt);
-  if (ends !== null && now < ends) return <PayNowBanner booking={b} pay={pay} />;
+  if (ends !== null && now < ends)
+    return stored ? (
+      <Banner tone="info" message={CHECKING_PAYMENT} />
+    ) : (
+      <PayNowBanner booking={b} pay={pay} />
+    );
+  return <HoldEndedBanner booking={b} userId={userId} stored={stored} pay={pay} onPaid={onPaid} />;
+}
+
+/** A payment may still be clearing when a hold ends, so the server is asked first. */
+function HoldEndedBanner({
+  booking: b,
+  userId,
+  stored,
+  pay,
+  onPaid,
+}: {
+  booking: MyBooking;
+  userId: string;
+  /** This phone has a payment open for it. */
+  stored: boolean;
+  pay: PayHandlers;
+  onPaid: (() => Promise<unknown>) | undefined;
+}) {
+  const { checking, held, ask } = useEarlierPayment(userId, b.kind, b.id, () => {
+    void onPaid?.();
+  });
+  // A payment page opened here and never paid on reads the same as one still clearing until
+  // somebody asks, so they can: nobody is left with "checking" and nothing to press.
+  const [cleared, setCleared] = useState(false);
+  if (stored && !cleared)
+    return (
+      <Banner
+        tone="info"
+        message={held ?? CHECKING_PAYMENT}
+        action={{
+          label: 'Check again',
+          loading: checking,
+          onPress: () =>
+            void ask(() => {
+              setCleared(true);
+            }),
+        }}
+      />
+    );
   const listingId = b.listingId ?? null;
   return (
     <Banner
       tone="neutral"
-      message="This hold has ended"
+      message={checking ? 'Checking for an earlier payment…' : (held ?? 'This hold has ended')}
       action={
         listingId === null
           ? undefined
           : {
-              label: 'Book again',
-              onPress: () => {
-                pay.onBookAgain(b.kind, listingId);
-              },
+              label: held === null ? 'Book again' : 'Check again',
+              loading: checking,
+              onPress: () =>
+                void ask(() => {
+                  pay.onBookAgain(b.kind, listingId);
+                }),
             }
       }
     />

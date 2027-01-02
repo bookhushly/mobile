@@ -24,10 +24,16 @@ import { Rail, RAIL_MAX } from '@/features/customer/ui/Rail';
 import { SavedBanner, savedBannerShown } from '@/features/customer/ui/SavedBanner';
 import { TodayBanner } from '@/features/customer/ui/TodayBanner';
 import { clock } from '@/shared/api/instance';
+import { lagosToday } from '@/shared/lib/lagosDay';
 import { borderWidth, color, elevation, radius, space } from '@/shared/theme';
 import { Banner, EmptyState, Icon, refreshColors, Screen, Text, useDensity } from '@/shared/ui';
 
-export type ResultsTarget = { category: Category; region?: string; city?: string };
+export type ResultsTarget = {
+  category: Category;
+  region?: string;
+  city?: string;
+  when?: 'weekend';
+};
 
 type Props = {
   userId: string;
@@ -139,7 +145,8 @@ export function ExploreScreen({
   // object across re-renders (refresh state, the place sheet) and the memoised cards skip work.
   const now = minuteOf(clock.serverNow());
   const featured = useFeaturedRail(stays, place !== null, now, RAIL_MAX);
-  const today = my.bookings === null ? null : todayBanner(my.bookings.today, my.rows);
+  const today =
+    my.bookings === null ? null : todayBanner(my.bookings.today, my.rows, lagosToday(now));
   const where = place?.label ?? '';
   const choosePlace = () => {
     setChoosing(true);
@@ -359,7 +366,7 @@ export function ExploreScreen({
               body="Concerts, comedy, food and culture, with tickets straight to the app."
               action="See events"
               onPress={() => {
-                onOpenResults({ category: 'events' });
+                onOpenResults({ category: 'events', when: 'weekend' });
               }}
             />
             <Rail

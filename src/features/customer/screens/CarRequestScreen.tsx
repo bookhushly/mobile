@@ -24,6 +24,7 @@ import { RequestFooter } from '@/features/customer/ui/car/RequestFooter';
 import { RequestLoadError } from '@/features/customer/ui/car/RequestLoadError';
 import { StatusView } from '@/features/customer/ui/car/StatusView';
 import { carName, dateRange } from '@/features/customer/ui/car/carWords';
+import { paidAnyway } from '@/features/customer/ui/car/quoteTerms';
 import { clock } from '@/shared/api/instance';
 import { lagosToday, longDate } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
@@ -94,11 +95,14 @@ export function CarRequestScreen({
       break;
     case 'quotes':
       footer = (
-        <Button
-          label={quotes.length === 1 ? 'See the quote' : `See ${String(quotes.length)} quotes`}
-          onPress={onSeeQuotes}
-          testID="car-see-quotes"
-        />
+        <View style={{ gap: space.s3 }}>
+          <Button
+            label={quotes.length === 1 ? 'See the quote' : `See ${String(quotes.length)} quotes`}
+            onPress={onSeeQuotes}
+            testID="car-see-quotes"
+          />
+          {cancelLink}
+        </View>
       );
       break;
     case 'noQuotes':
@@ -140,7 +144,7 @@ export function CarRequestScreen({
       footer = cancelLink;
       after = (
         <Text variant="bodySm" tone="textSecondary">
-          {`After the trip, confirm it’s done so ${r.selectedVendor?.name ?? 'the company'} is paid. Until then your money stays held.`}
+          {`After the trip, confirm it’s done so ${r.selectedVendor?.name ?? 'the company'} is paid. ${paidAnyway(r.selectedVendor?.name ?? 'the company')}`}
         </Text>
       );
       break;
@@ -164,7 +168,7 @@ export function CarRequestScreen({
       );
       after = (
         <Text variant="bodySm" tone="textSecondary">
-          {`Confirm it’s done so ${r.selectedVendor?.name ?? 'the company'} is paid. Until then your money stays held.`}
+          {`Confirm it’s done so ${r.selectedVendor?.name ?? 'the company'} is paid. ${paidAnyway(r.selectedVendor?.name ?? 'the company')}`}
         </Text>
       );
       break;

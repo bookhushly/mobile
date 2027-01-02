@@ -147,6 +147,11 @@ it('shows the query, the rows and the count only when the route sent one', async
   expect(p.onOpenListing).toHaveBeenCalledWith('hotel', 'h2');
 });
 
+it('"Go out this weekend" opens with the weekend filter on', async () => {
+  await render(<ResultsScreen {...props({ category: 'events', when: 'weekend' })} />);
+  expect(lastFilters()).toEqual({ sort: 'newest', eventDate: 'weekend' });
+});
+
 it('loads the next page at the end, with a spinner while it loads', async () => {
   current = listings(current.items, { hasMore: true });
   const view = await render(<ResultsScreen {...props()} />);
