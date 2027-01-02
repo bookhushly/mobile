@@ -152,6 +152,8 @@ export const verified = z.object({
   provider_status: z.string().nullable().optional(),
   // Web #254: a payment that landed after its request closed is refunded, never fulfilled.
   refunded: z.boolean().optional(),
+  /** Why it couldn't be checked, in the server's words. Never shown. */
+  error: z.string().nullish().catch(null),
   payment: z.object({ reference: z.string(), status: z.string() }).optional(),
 });
 export type Verified = z.infer<typeof verified>;

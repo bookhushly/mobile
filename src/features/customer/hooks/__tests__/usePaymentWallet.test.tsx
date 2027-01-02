@@ -209,6 +209,8 @@ it('a card payment that was taken but not matched stops the wallet', async () =>
   expect(payIt).not.toHaveBeenCalled();
   expect(result.current.state).toEqual({ step: 'review' });
   expect(result.current.providerPending).toBe(true);
+  expect(result.current.taken).toBe(true);
+  expect(result.current.notice).toMatch(/Our team is checking it/);
 });
 
 it('a card payment they gave up on doesn’t stop the wallet', async () => {

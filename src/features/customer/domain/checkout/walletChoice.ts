@@ -48,6 +48,7 @@ export function walletChoice({
   total,
   what,
   clearing = false,
+  taken = false,
 }: {
   /** Null while it isn't known. */
   wallet: Balance | null;
@@ -57,6 +58,8 @@ export function walletChoice({
   what: What;
   /** Another payment for this booking is still going through. */
   clearing?: boolean;
+  /** That payment was taken, and our team is checking it. */
+  taken?: boolean;
 }): WalletChoice | null {
   if (wallet === null || wallet.known === null || wallet.vendor || wallet.locked) return null;
   if (canAdd?.vendor === true || total === null || !(total > 0)) return null;
@@ -66,6 +69,7 @@ export function walletChoice({
   const label = `Wallet, ${formatNaira(spendable)}`;
   const off = (line: string): WalletChoice | null =>
     spendable > 0 ? { state: 'off', label, line, shortBy } : null;
+  if (taken) return off('Our team is checking your earlier payment');
   if (clearing) return off('Your earlier payment is still going through');
   if (left > 0)
     return { state: 'enough', label, line: `You’ll have ${formatNaira(left / 100)} left`, shortBy };

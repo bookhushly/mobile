@@ -127,7 +127,8 @@ export function acceptReuse(init: Initialized, pendingReference: string): boolea
 
 /**
  * After verifying a pending reference we have no URL for (P26, V2). Never initialises on doubt:
- * a charge Paystack reports as clearing, or as taken but not matched, waits at any age.
+ * a charge Paystack reports as clearing, or as taken but not matched, waits at any age, and so
+ * does one nobody could ask Paystack about (`cantSay`).
  * 'done' comes from verify, which doesn't report `fulfilled`: the caller dispatches `paid`, which
  * moves to Checking, and Done still waits for the status poll.
  */
@@ -136,10 +137,12 @@ export function afterPendingVerify(
   providerStatus: string | null | undefined,
   pendingCreatedAtIso: string,
   nowMs: number,
+  cantSay: boolean,
 ): 'done' | 'initialize' | 'wait' {
   if (chargeOpen(v, providerStatus)) return 'wait';
   if (v === 'paid') return 'done';
   if (v === 'failed' || v === 'refunded' || v === 'refunding') return 'initialize';
+  if (cantSay) return 'wait';
   const created = Date.parse(pendingCreatedAtIso);
   if (!Number.isFinite(created)) return 'wait';
   return nowMs - created >= PENDING_REINIT_MS ? 'initialize' : 'wait';
@@ -148,7 +151,8 @@ export function afterPendingVerify(
 /**
  * Before paying from the wallet over a pending payment: true while nobody can say how that one
  * stands (the provider couldn't be asked, or its answer didn't add up) and it is recent enough to
- * still take their money. The same wait as for another card payment.
+ * still take their money. After that the server decides: it asks Paystack itself before it takes
+ * anything from the wallet (web #369).
  */
 export const earlierUnclear = (
   v: PayVerdict,
@@ -157,7 +161,7 @@ export const earlierUnclear = (
   nowMs: number,
 ): boolean =>
   providerStatus == null &&
-  afterPendingVerify(v, providerStatus, pendingCreatedAtIso, nowMs) === 'wait';
+  afterPendingVerify(v, providerStatus, pendingCreatedAtIso, nowMs, false) === 'wait';
 
 // ── The flow reducer ─────────────────────────────────────────────────────────────────────────────
 //
@@ -199,7 +203,14 @@ export type FlowEvent =
   | { type: 'opened'; reference: string; paymentStartedAt: number }
   | { type: 'returned'; now: number }
   /** Verify's answer in a verifying Checking: `definitive` is `isDefinitiveFailure` (V1). */
-  | { type: 'verified'; verdict: PayVerdict; definitive: boolean; now: number }
+  | {
+      type: 'verified';
+      verdict: PayVerdict;
+      definitive: boolean;
+      /** Taken but not matched: only a person can move it on, so there is nothing to poll for. */
+      taken?: boolean;
+      now: number;
+    }
   /** `retryAfterMs`: a 503 `Retry-After` (web #223 `fetch_failed`); the next poll waits at least that. */
   | { type: 'verdict'; verdict: PayVerdict; now: number; retryAfterMs?: number }
   | { type: 'startFailed'; words: string; action: StartErrorAction }
@@ -278,6 +289,10 @@ export function flow(state: FlowState, ev: FlowEvent): FlowState {
       }
       if (ev.verdict === 'refunded' || ev.verdict === 'refunding') {
         return { step: 'refunded', pending: ev.verdict === 'refunding' };
+      }
+      if (ev.taken === true) {
+        const { reference, paymentStartedAt } = state;
+        return { step: 'unconfirmed', reference, paymentStartedAt };
       }
       // Anything else goes on to the status polls: only a fulfilled status poll is Done.
       return { ...state, verify: false };

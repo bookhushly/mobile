@@ -164,6 +164,9 @@ export function LogisticsRequestScreen({
             onAddMoney();
           }}
           onCheckAgain={pay.checkAgain}
+          onReport={() => {
+            v.reportProblem(SERVICE[r.serviceType].label);
+          }}
           cancel={cancelLink}
         />
       );
@@ -295,6 +298,7 @@ export function LogisticsRequestScreen({
       <CarCancelSheet
         visible={v.cancelling}
         paid={paid}
+        chosen={stage === 'chosen'}
         busy={v.cancelBusy}
         problem={v.cancelling ? v.problem : null}
         reasonRequired

@@ -51,8 +51,15 @@ export function useWalletWay(
     total,
     name,
     clearing = false,
+    taken = false,
     unsure = false,
-  }: { total: number | null; name: string | null; clearing?: boolean; unsure?: boolean },
+  }: {
+    total: number | null;
+    name: string | null;
+    clearing?: boolean;
+    taken?: boolean;
+    unsure?: boolean;
+  },
 ): WalletWay {
   const isFocused = useIsFocused();
   const credited = useCredited(userId, pay);
@@ -72,7 +79,7 @@ export function useWalletWay(
   }, [load]);
   const settled =
     userId === '' || !((wallet === null && reading) || options.isPending || hidden === null);
-  const now = settled ? walletChoice({ wallet, canAdd, total, what, clearing }) : null;
+  const now = settled ? walletChoice({ wallet, canAdd, total, what, clearing, taken }) : null;
   const [last, setLast] = useState(now);
   if (!unsure && now !== last && JSON.stringify(now) !== JSON.stringify(last)) setLast(now);
   // A page opened again has nothing from before: it offers the wallet only if it covers this, and

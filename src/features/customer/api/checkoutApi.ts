@@ -158,11 +158,15 @@ export function payFromWallet(
   });
 }
 
+/** The server asks Paystack up to four times, over about 14 s, before it says it couldn't. */
+const ASKS_PAYSTACK_MS = 30_000;
+
 export function verifyPayment(c: Requester, reference: string): Api<Verified> {
   return c.request('/api/payment/verify', {
     method: 'POST',
     body: { reference, provider: 'paystack' },
     schema: verified,
+    timeoutMs: ASKS_PAYSTACK_MS,
   });
 }
 

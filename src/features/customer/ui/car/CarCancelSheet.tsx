@@ -8,6 +8,8 @@ type Props = {
   visible: boolean;
   /** Paid (or on the trip): cancelling starts a refund. */
   paid: boolean;
+  /** A quote is chosen, so a payment may be under way: nothing is said about money yet. */
+  chosen: boolean;
   busy: boolean;
   problem: string | null;
   /** Logistics and security need a reason (the web refuses an empty one). */
@@ -19,6 +21,7 @@ type Props = {
 export function CarCancelSheet({
   visible,
   paid,
+  chosen,
   busy,
   problem,
   reasonRequired = false,
@@ -54,7 +57,9 @@ export function CarCancelSheet({
         <Text variant="body">
           {paid
             ? 'The company is told at once, and a refund is started.'
-            : 'Companies can’t quote on it any more. Nothing has been charged.'}
+            : chosen
+              ? 'Companies can’t quote on it any more.'
+              : 'Companies can’t quote on it any more. Nothing has been charged.'}
         </Text>
         <Input
           label={reasonRequired ? 'Why are you cancelling?' : 'Why are you cancelling? (optional)'}

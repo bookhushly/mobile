@@ -64,6 +64,18 @@ describe('payWords', () => {
     expect(payWords('holdEnded', ADA).line).toBe('Start again to book them.');
   });
 
+  it('taken but not matched: our team has it, never "still going through"', () => {
+    const taken = { ...ADA, clearing: true, taken: true };
+    for (const s of ['startError', 'unconfirmed', 'stillChecking', 'pendingElsewhere'] as const) {
+      const w = payWords(s, taken);
+      expect(w.title).toBe('We’ve got your payment, but something doesn’t match');
+      expect(w.line).toBe('Our team is checking it, so please don’t pay again.');
+      expect(w.help).not.toBeNull();
+      expect(w.steps).toEqual([]);
+    }
+    expect(payWords('holdEnded', taken).line).toMatch(/Our team is checking it/);
+  });
+
   it('a refusal keeps its own words, the rest of them on the next line', () => {
     const say = (words: string) =>
       payWords('startError', { ...ADA, start: { words, again: false } });

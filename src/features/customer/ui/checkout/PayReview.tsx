@@ -30,6 +30,8 @@ type ReviewProps = {
   holdUntil: string | null;
   /** Paystack is still clearing a payment for this booking (V4). */
   clearing: boolean;
+  /** It was taken, and our team is checking it. Comes with `clearing`. */
+  taken: boolean;
 };
 
 /** Review: who it is for, what comes back, and the price when there is more to it than one line. */
@@ -46,6 +48,7 @@ export function PayReview({
   onReadTerms,
   holdUntil,
   clearing,
+  taken,
 }: ReviewProps) {
   const broken = price !== null || charge !== null || chargeUnknown || chargeChecking;
   return (
@@ -88,8 +91,16 @@ export function PayReview({
         {clearing ? (
           <FactRow
             icon={Clock}
-            title="An earlier payment is still going through"
-            sub="Paying again now could charge you twice"
+            title={
+              taken
+                ? 'We’ve got your payment, but something doesn’t match'
+                : 'An earlier payment is still going through'
+            }
+            sub={
+              taken
+                ? 'Our team is checking it, so please don’t pay again'
+                : 'Paying again now could charge you twice'
+            }
             testID="pay-provider-pending"
           />
         ) : null}

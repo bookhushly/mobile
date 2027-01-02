@@ -15,6 +15,12 @@ import {
   fetchCancelQuote,
   requestRefund,
 } from '@/features/customer/api/bookingActionsApi';
+import { checkPayment, verifyPayment } from '@/features/customer/api/checkoutApi';
+import {
+  CANT_LAND_AFTER_MS,
+  walletTries,
+  walletTryKey,
+} from '@/features/customer/hooks/walletTries';
 import { unsettled } from '@/features/customer/hooks/unsettled';
 import { BookingActions, REVIEW_WAIT_MS } from '@/features/customer/ui/BookingActions';
 import type { ApiError } from '@/shared/lib/errors';
@@ -43,6 +49,10 @@ jest.mock('@/features/customer/api/bookingActionsApi', () => ({
   requestRefund: jest.fn(),
   transferTickets: jest.fn(),
 }));
+jest.mock('@/features/customer/api/checkoutApi', () => ({
+  checkPayment: jest.fn(),
+  verifyPayment: jest.fn(),
+}));
 jest.mock('@/features/customer/api/reviewsApi', () => ({ postReview: jest.fn() }));
 jest.mock('@/features/customer/api/customerDb', () => ({
   customerDb: { event: jest.fn(), hotel: jest.fn(), apartment: jest.fn() },
@@ -65,6 +75,9 @@ const quoteMock = jest.mocked(fetchCancelQuote);
 const db = jest.requireMock<{ customerDb: DbMock }>(
   '@/features/customer/api/customerDb',
 ).customerDb;
+const checkMock = jest.mocked(checkPayment);
+const verifyMock = jest.mocked(verifyPayment);
+const noPayment = ok({ hasPaid: false as const, hasPending: false as const });
 const timeout = err<ApiError>({ kind: 'timeout' });
 
 // The marks (reviewed, refund requested) live in this in-memory store: empty it per test, or a
@@ -77,6 +90,8 @@ beforeEach(async () => {
   for (const k of Object.keys(mockKv.dump())) await mockKv.delete(k);
   jest.clearAllMocks();
   unsettled.clearAll();
+  walletTries.reset();
+  checkMock.mockResolvedValue(noPayment);
   // The web release before refund policies: no quote, every cancel is a full refund.
   quoteMock.mockResolvedValue(ok(null));
 });
@@ -477,6 +492,167 @@ describe('Cancel sheet: the refund the server works out', () => {
     expect(await screen.findByText('You haven’t paid, so nothing is charged.')).toBeTruthy();
     await confirmCancel();
     expect(cancelMock).toHaveBeenCalledWith({}, 'event', row.id, null);
+    await r.unmount();
+  });
+
+  describe('an unpaid booking with a payment under way', () => {
+    const unpaidRow = ev({ status: 'pending', payment_status: 'pending' });
+    // The server's "now" in this file is 11:00.
+    const pendingAt = (created_at: string) =>
+      ok({
+        hasPaid: false as const,
+        hasPending: true as const,
+        payment: { reference: 'ref1', status: 'pending', created_at },
+      });
+    const verified = (provider_status: string | null, status = 'pending', error?: string) =>
+      ok({ verified: false, status, provider_status, error });
+    const OLD = '2026-10-13T09:00:00Z';
+    const sheet = () => within(screen.getByTestId('cancel-sheet'));
+    const mayCancel = () => sheet().queryByRole('button', { name: 'Cancel booking' }) !== null;
+
+    beforeEach(() => {
+      quoteMock.mockResolvedValue(ok({ paid: 0, refund: 0, policy: null }));
+      checkMock.mockResolvedValue(pendingAt(OLD));
+    });
+
+    it.each(['ongoing', 'pending', 'processing', 'queued'])(
+      'Paystack %s: it can’t be cancelled, and never says "you haven’t paid"',
+      async (ps) => {
+        verifyMock.mockResolvedValue(verified(ps));
+        const r = await showActions({ kind: 'event', row: unpaidRow });
+        await openCancel();
+        expect(await screen.findByText(/still confirming a payment for this booking/)).toBeTruthy();
+        expect(screen.queryByText(/You haven’t paid/)).toBeNull();
+        expect(mayCancel()).toBe(false);
+        expect(sheet().getByRole('button', { name: 'Back to booking' })).toBeTruthy();
+        await r.unmount();
+      },
+    );
+
+    it('taken but not matched: says our team is checking it', async () => {
+      verifyMock.mockResolvedValue(verified('success'));
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      expect(
+        await screen.findByText(
+          'We’ve got your payment, but something doesn’t match. Our team is checking it, so please don’t pay again.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(/You haven’t paid/)).toBeNull();
+      expect(mayCancel()).toBe(false);
+      expect(screen.queryByText('This can’t be undone.')).toBeNull();
+      await r.unmount();
+    });
+
+    it.each([
+      ['the check got no answer', () => checkMock.mockResolvedValue(timeout)],
+      ['Paystack couldn’t be asked', () => verifyMock.mockResolvedValue(timeout)],
+      [
+        'the server couldn’t ask Paystack, however old it is',
+        () => verifyMock.mockResolvedValue(verified(null, 'pending', 'Paystack API error: 503')),
+      ],
+    ])('%s: couldn’t check, with Try again, and no cancel', async (_name, arrange) => {
+      verifyMock.mockResolvedValue(verified('abandoned'));
+      arrange();
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      expect(await screen.findByText(/We couldn’t check your booking/)).toBeTruthy();
+      expect(screen.queryByText(/You haven’t paid/)).toBeNull();
+      expect(mayCancel()).toBe(false);
+      expect(sheet().getByRole('button', { name: 'Try again' })).toBeTruthy();
+      await r.unmount();
+    });
+
+    it('a wallet payment whose answer was lost may still land: no cancel', async () => {
+      checkMock.mockResolvedValue(noPayment);
+      await walletTries.send(walletTryKey(USER, 'event', unpaidRow.id), () =>
+        Promise.resolve(timeout),
+      );
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      expect(
+        await screen.findByText(/We’re still confirming a payment for this booking/),
+      ).toBeTruthy();
+      expect(mayCancel()).toBe(false);
+      await r.unmount();
+    });
+
+    it('… but not for good: once it can’t land and the server says no payment, they can cancel', async () => {
+      checkMock.mockResolvedValue(noPayment);
+      const now = jest.spyOn(Date, 'now').mockReturnValue(0);
+      await walletTries.send(walletTryKey(USER, 'event', unpaidRow.id), () =>
+        Promise.resolve(timeout),
+      );
+      now.mockReturnValue(CANT_LAND_AFTER_MS);
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      now.mockRestore();
+      expect(await screen.findByText('You haven’t paid, so nothing is charged.')).toBeTruthy();
+      expect(mayCancel()).toBe(true);
+      await r.unmount();
+    });
+
+    it('a payment page nobody ever used (Paystack has no such payment) doesn’t stop the cancel', async () => {
+      verifyMock.mockResolvedValue(
+        verified(
+          null,
+          'pending',
+          'Payment verification failed after 3 attempts: Transaction reference not found.',
+        ),
+      );
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      expect(await screen.findByText('You haven’t paid, so nothing is charged.')).toBeTruthy();
+      expect(mayCancel()).toBe(true);
+      await r.unmount();
+    });
+
+    it('the server’s own quote refuses for a payment under way: says why', async () => {
+      checkMock.mockResolvedValue(noPayment);
+      quoteMock.mockResolvedValue(err({ kind: 'conflict', code: 'payment_in_progress' }));
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      expect(await screen.findByText(/still confirming a payment for this booking/)).toBeTruthy();
+      expect(mayCancel()).toBe(false);
+      await r.unmount();
+    });
+
+    it('a checkout they gave up on doesn’t stop the cancel', async () => {
+      verifyMock.mockResolvedValue(verified('abandoned', 'failed'));
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      expect(await screen.findByText('You haven’t paid, so nothing is charged.')).toBeTruthy();
+      expect(mayCancel()).toBe(true);
+      await r.unmount();
+    });
+
+    it('the check finds it paid: the refund it gives is asked for after that', async () => {
+      verifyMock.mockImplementation(() => {
+        quoteMock.mockResolvedValue(half);
+        return Promise.resolve(ok({ verified: true, status: 'completed' }));
+      });
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      expect(await screen.findByText(/₦150,000 of the ₦300,000/)).toBeTruthy();
+      await r.unmount();
+    });
+
+    it('the server refuses the cancel for a payment that started since: says why', async () => {
+      verifyMock.mockResolvedValue(verified('abandoned'));
+      cancelMock.mockResolvedValue(err({ kind: 'conflict', code: 'payment_in_progress' }));
+      const r = await showActions({ kind: 'event', row: unpaidRow });
+      await openCancel();
+      await confirmCancel();
+      expect(await screen.findByText(/still confirming a payment for this booking/)).toBeTruthy();
+      await r.unmount();
+    });
+  });
+
+  it('a paid booking isn’t checked for a payment', async () => {
+    quoteMock.mockResolvedValue(half);
+    const r = await showActions({ kind: 'event', row: ev() });
+    await openCancel();
+    expect(checkMock).not.toHaveBeenCalled();
     await r.unmount();
   });
 

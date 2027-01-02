@@ -355,6 +355,7 @@ function Pay({
           : null,
       name: firstName,
       clearing: p.providerPending,
+      taken: p.taken,
       unsure: p.unsure,
     },
   );
@@ -527,6 +528,7 @@ function Pay({
     event: isEvent,
     firstName,
     clearing,
+    taken: clearing && p.taken,
     wallet: p.fromWallet,
     pending: p.state.step === 'refunded' && p.state.pending,
     ...(failure === null
@@ -676,7 +678,9 @@ function Pay({
                 ? null
                 : lagosClock12(new Date(p.holdEndsAt).toISOString())
             }
-            clearing={p.providerPending}
+            // The heading has just said the same.
+            clearing={p.providerPending && !(p.taken && p.notice !== null)}
+            taken={p.taken}
           />
           {cancel}
         </>

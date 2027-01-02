@@ -28,6 +28,9 @@ export const NOT_TAKEN = 'We couldn’t take this payment. Nothing was taken jus
 export const NOT_SURE = 'We couldn’t tell if this was paid. Try again: you won’t be charged twice.';
 export const STILL_CLEARING =
   'Your earlier payment is still going through. Paying again now could charge you twice.';
+/** Taken, but it doesn't match what we asked for (owner's words, 2027-01-01). */
+export const PAYMENT_TAKEN =
+  'We’ve got your payment, but something doesn’t match. Our team is checking it, so please don’t pay again.';
 /** Nobody could say how the earlier one stands: it may still take their money. */
 export const CANT_CHECK_EARLIER =
   'We couldn’t check your earlier payment yet. Wait a few minutes before you pay again.';

@@ -59,31 +59,62 @@ const CODED_WORDS: ReadonlyMap<string, string> = new Map([
 
 // ── Paystack's own status on verify (web #222, V1, V2) ─────────────────────────────────────────
 
-/** Paystack statuses a bank transfer or USSD sits in while it clears: it may still succeed. */
-const STILL_PROCESSING: ReadonlySet<string> = new Set([
-  'ongoing',
-  'pending',
-  'processing',
-  'queued',
-]);
 /** Paystack statuses web treats as final at once (`lib/payment/paystack-status.js`). */
 const FINAL_FAILURES: ReadonlySet<string> = new Set(['failed', 'reversed']);
 
-/** Verify's `provider_status` says the charge is still clearing: never pay again over it. */
+/**
+ * Verify's `provider_status` says the charge is still clearing (`ongoing`, `pending`,
+ * `processing`, `queued` for a transfer or USSD): never pay again over it. A status we don't know
+ * counts too, as on web (`isPaystackMoneyOnItsWay`). `abandoned` is a page nobody is paying on.
+ */
 export function providerStillProcessing(providerStatus: string | null | undefined): boolean {
-  return typeof providerStatus === 'string' && STILL_PROCESSING.has(providerStatus);
+  return (
+    typeof providerStatus === 'string' &&
+    providerStatus !== '' &&
+    providerStatus !== 'success' &&
+    providerStatus !== 'abandoned' &&
+    !FINAL_FAILURES.has(providerStatus)
+  );
 }
 
 /**
- * This charge has their money, or may still take it: never pay again over it, at any age. Either
- * it is clearing, or Paystack took it (`success`) but not the amount or currency we asked for, so
- * it isn't verified and a person has to check it (web #369).
+ * This charge has their money, or may still take it: never pay again over it, at any age.
+ * `clearing`: it may still land. `taken`: Paystack took it (`success`) but not the amount or
+ * currency we asked for, so it isn't verified and a person has to check it (web #369).
  */
-export function chargeOpen(v: PayVerdict, providerStatus: string | null | undefined): boolean {
-  if (providerStillProcessing(providerStatus)) return true;
+export type ChargeHeld = 'clearing' | 'taken';
+
+export function chargeHeld(
+  v: PayVerdict,
+  providerStatus: string | null | undefined,
+): ChargeHeld | null {
+  if (providerStillProcessing(providerStatus)) return 'clearing';
   const settled = v === 'paid' || v === 'refunding' || v === 'refunded';
-  return providerStatus === 'success' && !settled;
+  return providerStatus === 'success' && !settled ? 'taken' : null;
 }
+
+export const chargeOpen = (v: PayVerdict, providerStatus: string | null | undefined): boolean =>
+  chargeHeld(v, providerStatus) !== null;
+
+/**
+ * Paystack has no such payment: its page was never opened, so nothing was taken. Told apart from
+ * "couldn't ask Paystack", which says nothing. A USDT payment from the website reads the same,
+ * because verify doesn't say which provider it is: only web can tell (BACKEND_STATUS §9).
+ */
+export function neverStarted(v: Verified): boolean {
+  return !v.verified && v.provider_status == null && /reference not found/i.test(v.error ?? '');
+}
+
+/** Nobody could ask Paystack: that says nothing about the money, however old the payment is. */
+export function cantSay(v: Verified): boolean {
+  const verdict = fromVerified(v);
+  const open = verdict === 'pending' || verdict === 'unknown';
+  return open && !v.provider_status && !neverStarted(v);
+}
+
+/** Nobody is paying on it: they closed Paystack's page, or never reached it. */
+export const leftUnpaid = (v: Verified): boolean =>
+  !v.verified && (v.provider_status === 'abandoned' || neverStarted(v));
 
 /**
  * The only failure shown as final ("You weren't charged"): verify wrote `failed` because Paystack

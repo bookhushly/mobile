@@ -23,9 +23,12 @@ import {
   nextPollDelay,
 } from '@/features/customer/domain/checkout/paymentFlow';
 import {
+  cantSay,
+  chargeHeld,
   chargeOpen,
   fromVerified,
   isDefinitiveFailure,
+  leftUnpaid,
   startErrorWords,
 } from '@/features/customer/domain/checkout/paymentStatus';
 import {
@@ -58,8 +61,11 @@ export type CarPayState =
   | { kind: 'inBrowser' }
   | { kind: 'checking' }
   | { kind: 'paid' }
-  /** Not confirmed yet (a transfer clearing, an open checkout, or no answer): never pay again. */
-  | { kind: 'notYet' }
+  /**
+   * Not confirmed yet (a transfer clearing, an open checkout, or no answer): never pay again.
+   * `taken`: Paystack took it, but it doesn't match, so our team is checking it.
+   */
+  | { kind: 'notYet'; taken?: true }
   /** Paystack said failed: nothing was taken. */
   | { kind: 'failed' }
   /** The payment arrived after the request closed: the server refunds it. */
@@ -104,7 +110,7 @@ export function useRfqPayment<R extends RfqRow, B>(
   /** A wallet payment got no clear answer: it may have been taken. */
   unsure: boolean;
   checkAgain: () => void;
-  paymentOpen: () => Promise<'clear' | 'open' | 'unknown'>;
+  paymentOpen: () => Promise<'clear' | 'open' | 'taken' | 'unknown'>;
 } {
   const qc = useQueryClient();
   // Payment records are kept per service and request (ids are unique per table, not across).
@@ -166,7 +172,14 @@ export function useRfqPayment<R extends RfqRow, B>(
       set({ kind: 'failed' });
       return;
     }
-    const clearing = v.ok && chargeOpen(fromVerified(v.value), v.value.provider_status);
+    const held = v.ok ? chargeHeld(fromVerified(v.value), v.value.provider_status) : null;
+    // They closed Paystack without paying: Pay comes back if this phone can open that same page
+    // again, or the server has closed it. One opened elsewhere may still be paid there.
+    let unpaid = v.ok && leftUnpaid(v.value);
+    if (v.ok && unpaid && v.value.status !== 'failed') {
+      const s = await carPayStore.get(userId, payKey).catch(() => null);
+      unpaid = s?.reference === reference && isPaymentUrl(s.url);
+    }
     const began = Date.now();
     for (let attempt = 0; alive.current; attempt += 1) {
       if (await readsPaid()) {
@@ -176,10 +189,11 @@ export function useRfqPayment<R extends RfqRow, B>(
         return;
       }
       const wait = nextPollDelay(Date.now() - began, attempt);
-      if (wait === null || (clearing && attempt >= 2)) break;
+      if (wait === null || ((held !== null || unpaid) && attempt >= 2)) break;
       await sleep(wait);
     }
-    set({ kind: 'notYet' });
+    if (unpaid) set({ kind: 'idle' });
+    else set(held === 'taken' ? { kind: 'notYet', taken: true } : { kind: 'notYet' });
   };
 
   const openBrowser = (url: string) =>
@@ -290,6 +304,10 @@ export function useRfqPayment<R extends RfqRow, B>(
           }
           if (v.value.verified || chargeOpen(fromVerified(v.value), v.value.provider_status)) {
             await settle(plan.reference);
+            return;
+          }
+          if (cantSay(v.value)) {
+            set({ kind: 'error', words: CANT_CHECK_EARLIER });
             return;
           }
           await startNew();
@@ -431,22 +449,29 @@ export function useRfqPayment<R extends RfqRow, B>(
   /**
    * Before cancelling a chosen quote: is a payment for it possibly under way anywhere (the web,
    * another phone, before a sign-out)? 'open' when the server has a completed one or a recent
-   * pending one; 'unknown' when it couldn't say. Only 'clear' may cancel.
+   * pending one, 'taken' when our team is checking it (and the page says so);
+   * 'unknown' when it couldn't say. Only 'clear' may cancel.
    */
-  const paymentOpen = async (): Promise<'clear' | 'open' | 'unknown'> => {
+  const paymentOpen = async (): Promise<'clear' | 'open' | 'taken' | 'unknown'> => {
     await walletTries.settled(tryKey);
     const c = await checkPayment(api, kind.requestType, id);
     if (!c.ok) return 'unknown';
     const plan = planCarPay(c.value, null, clock.serverNow());
     // A wallet payment whose answer was lost may still land.
-    if (plan.kind === 'start') return walletTries.isUnclear(tryKey) ? 'unknown' : 'clear';
-    if (plan.kind !== 'verifyThenStart') return 'open';
-    // An older open payment may be a transfer still clearing: Paystack says which.
+    if (plan.kind === 'start') return walletTries.mayStillLand(tryKey) ? 'open' : 'clear';
+    if (plan.kind === 'paid' || plan.kind === 'cantCheck') return 'open';
+    // Paystack says whether it is a transfer still clearing, or one our team has to check.
+    const recent = plan.kind !== 'verifyThenStart';
     const v = await verifyPayment(api, plan.reference);
-    if (!v.ok) return 'unknown';
-    return v.value.verified || chargeOpen(fromVerified(v.value), v.value.provider_status)
-      ? 'open'
-      : 'clear';
+    if (!v.ok) return recent ? 'open' : 'unknown';
+    if (v.value.verified) return 'open';
+    const held = chargeHeld(fromVerified(v.value), v.value.provider_status);
+    if (held === 'taken') {
+      set({ kind: 'notYet', taken: true });
+      return 'taken';
+    }
+    if (held === 'clearing' || recent) return 'open';
+    return cantSay(v.value) ? 'unknown' : 'clear';
   };
 
   return { state, pay, payWithWallet, unsure, checkAgain, paymentOpen };

@@ -78,6 +78,13 @@ describe('walletChoice', () => {
       line: 'Your earlier payment is still going through',
     });
   });
+
+  it('stays off while our team is checking a payment that was taken', () => {
+    expect(choice(52500, { clearing: true, taken: true })).toMatchObject({
+      state: 'off',
+      line: 'Our team is checking your earlier payment',
+    });
+  });
 });
 
 describe('walletStep', () => {

@@ -161,6 +161,9 @@ export function SecurityRequestScreen({
             onAddMoney();
           }}
           onCheckAgain={pay.checkAgain}
+          onReport={() => {
+            v.reportProblem(SECURITY_SERVICE[r.service].label);
+          }}
           cancel={cancelLink}
         />
       );
@@ -286,6 +289,7 @@ export function SecurityRequestScreen({
       <CarCancelSheet
         visible={v.cancelling}
         paid={paid}
+        chosen={stage === 'chosen'}
         busy={v.cancelBusy}
         problem={v.cancelling ? v.problem : null}
         reasonRequired

@@ -8,6 +8,10 @@ export type Refusal =
   | 'bookingChanged'
   /** Less is due than the person was shown: nothing was cancelled. */
   | 'refundChanged'
+  /** A payment for it may still land, so it isn't unpaid: nothing was cancelled. */
+  | 'paymentInProgress'
+  /** Paystack took one that doesn't match: our team is checking it. */
+  | 'paymentTaken'
   | 'forbidden'
   | 'notFound'
   | 'alreadyRequested'
@@ -51,6 +55,7 @@ const BY_CODE: ReadonlyMap<string, Refusal> = new Map<string, Refusal>([
   ['check_in_passed', 'checkInPassed'],
   ['booking_changed', 'bookingChanged'],
   ['refund_changed', 'refundChanged'],
+  ['payment_in_progress', 'paymentInProgress'],
   ['forbidden', 'forbidden'],
   ['not_found', 'notFound'],
   ['already_reviewed', 'alreadyReviewed'],
