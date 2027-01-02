@@ -24,8 +24,8 @@ const features: Features = {
   // Phase 4c kill switch (spec P2): in-app payment (Paystack initialise/verify).
   checkoutPayments: true,
   // Vendor mode (DECISION-11): on in all builds since 2026-12-08 for external TestFlight testing
-  // (owner's call). Hotel, apartment and event vendors' Today and Earnings are still sample data
-  // until the web ships routes for them (see vendorSource.ts); every other vendor screen is live.
+  // (owner's call). Every vendor screen is live; hotel, apartment and event vendors see their
+  // earnings on the website until it has a route for them (see vendorSource.ts).
   // There is no withdraw for anyone (web #274: Bookhushly pays the wallet out).
   vendorMode: true,
   // Vendor mode reads and writes the web's vendor routes (web PR #248) instead of sample data, for

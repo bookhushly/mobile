@@ -93,6 +93,18 @@ describe('syncOutbox', () => {
     expect(await store.status(EV)).toMatchObject({ pending: 0, attention: 0 });
   });
 
+  it('sends nothing more once the person has left; the rest wait on disk', async () => {
+    const { store, sent, deps } = await setup(3);
+    let live = true;
+    const post: PostBatch = (d, items) => {
+      live = false;
+      return echo()(d, items);
+    };
+    await syncOutbox({ ...deps(post), live: () => live });
+    expect(sent).toHaveLength(1);
+    expect(await store.status(EV)).toMatchObject({ pending: 1 });
+  });
+
   it('posts the override mode, reason and approver, and omits them for a plain item', async () => {
     const { store, sent, deps } = await setup(1);
     await store.recordOverride({
@@ -142,6 +154,26 @@ describe('syncOutbox', () => {
       await syncOutbox(deps(() => Promise.resolve(err({ kind: 'forbidden', code: 'forbidden' })))),
     ).toBe('blocked');
     expect(await store.status(EV)).toMatchObject({ pending: 0, blocked: true });
+  });
+
+  it.each([
+    { kind: 'forbidden', code: null },
+    { kind: 'notFound', code: null },
+    { kind: 'unknown', status: 418, code: null },
+  ] as unknown as ApiError[])(
+    'a bare $kind (firewall, captive portal) blocks and parks nothing: it goes again',
+    async (error) => {
+      const { store, deps } = await setup(2);
+      expect(await syncOutbox(deps(() => Promise.resolve(err(error))))).toBe('retryLater');
+      expect(await store.status(EV)).toMatchObject({ pending: 2, blocked: false, attention: 0 });
+    },
+  );
+
+  it('added back to the event: what was blocked can be sent', async () => {
+    const { store, deps } = await setup(2);
+    await syncOutbox(deps(() => Promise.resolve(err({ kind: 'forbidden', code: 'forbidden' }))));
+    await store.unblockEvent(EV);
+    expect(await store.status(EV)).toMatchObject({ pending: 2, blocked: false });
   });
 
   it('a 400 parks the items as errors and reports, without looping', async () => {

@@ -1,11 +1,8 @@
-import { postBatch } from '@/features/gate/api/batch';
-import { api } from '@/shared/api/instance';
 import { DatabaseTooNewError } from '@/shared/db/sql';
 import { registerSignOutGuard, type SignOutGuard } from '@/shared/lib/signOutGuard';
-import { captureException } from '@/shared/monitoring';
 
-import { syncOutbox } from './batchSync';
 import { gateDb, hasGateDb, wipeGateDb } from './gateDb';
+import { sendWaiting } from './sendWaiting';
 
 const gateGuard: SignOutGuard = {
   async check(userId) {
@@ -18,22 +15,7 @@ const gateGuard: SignOutGuard = {
       throw e;
     }
   },
-  async syncNow(userId) {
-    if (!(await hasGateDb(userId))) return;
-    const { outbox } = await gateDb(userId);
-    for (const eventId of await outbox.eventsWithUnsynced()) {
-      // The person is waiting to sign out: send now, even items that are backing off.
-      await outbox.retryNow(eventId);
-      await syncOutbox({
-        store: outbox,
-        eventId,
-        post: (deviceId, items) => postBatch(api, eventId, deviceId, items),
-        now: () => Date.now(),
-        random: Math.random,
-        report: captureException,
-      });
-    }
-  },
+  syncNow: (userId) => sendWaiting(userId, true),
   async summary(userId) {
     if (!(await hasGateDb(userId))) return null;
     const { device, outbox } = await gateDb(userId);

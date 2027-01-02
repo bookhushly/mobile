@@ -5,7 +5,18 @@ export type EventGroups = { upcoming: ScannableEvent[]; earlier: ScannableEvent[
 // Doors stay open after the listed start time; keep tonight's event at the top.
 const STILL_ON_MS = 12 * 60 * 60 * 1000;
 
-const startOf = (e: ScannableEvent) => (e.startsAt === null ? NaN : Date.parse(e.startsAt));
+// `listings.event_date` is a timestamp with no zone ("2026-10-05T00:00:00"): a day, not midnight.
+const DAY_ONLY = /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00:00(?:\.0+)?)?$/;
+
+/** Only the day is known: no time may be shown. */
+export const isDayOnly = (e: ScannableEvent) => e.startsAt !== null && DAY_ONLY.test(e.startsAt);
+
+// A day with no time counts as an evening in Lagos, so the event stays at the top that whole night.
+function startOf(e: ScannableEvent): number {
+  if (e.startsAt === null) return NaN;
+  const day = DAY_ONLY.exec(e.startsAt)?.[1];
+  return Date.parse(day === undefined ? e.startsAt : `${day}T18:00:00+01:00`);
+}
 
 export function groupEvents(events: readonly ScannableEvent[], nowMs: number): EventGroups {
   const upcoming: ScannableEvent[] = [];

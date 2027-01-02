@@ -113,7 +113,8 @@ export function JobScreen({
   const progress = jobProgress(j);
   const held = heldLine(j);
   const waiting = waitingLine(j);
-  const day = lagosToday(Date.parse(j.startsAt));
+  const starts = Date.parse(j.startsAt);
+  const day = Number.isFinite(starts) ? shortDate(lagosToday(starts)) : 'Date not set';
   const destination = j.to ?? j.from;
 
   const run = () => {
@@ -159,7 +160,7 @@ export function JobScreen({
       <View style={{ gap: space.s7, paddingBottom: space.s7 }}>
         <View style={{ gap: space.s2 }}>
           <Text variant="caption" tone="textSecondary">
-            {`${j.title} · ${shortDate(day)}, ${lagosTime(j.startsAt)}`}
+            {`${j.title} · ${j.timeKnown ? `${day}, ${lagosTime(j.startsAt)}` : day}`}
           </Text>
           <Text variant="display" accessibilityRole="header" testID="vendor-job-headline">
             {jobHeadline(j)}

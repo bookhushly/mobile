@@ -1,39 +1,35 @@
-import { useState } from 'react';
-
+import { isQuoteKind } from '@/features/vendor/domain/vendorProfile';
+import { EarningsOnWeb } from '@/features/vendor/ui/EarningsOnWeb';
 import { monthLabels } from '@/features/vendor/domain/today';
 import { useVendorSession } from '@/features/vendor/hooks/VendorContext';
 import { useEarnings } from '@/features/vendor/hooks/useEarnings';
 import { EarningsScreen } from '@/features/vendor/screens/EarningsScreen';
+import { useLoad } from '@/features/vendor/hooks/useVendorScreen';
 import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 
-export function VendorEarnings() {
+function QuoteEarnings() {
   const { vendor, openWeb } = useVendorSession();
-  const q = useEarnings({ vendorId: vendor.id, kind: vendor.kind });
-  const [refreshing, setRefreshing] = useState(false);
+  const load = useLoad(useEarnings({ vendorId: vendor.id, kind: vendor.kind }));
   return (
     <EarningsScreen
       labels={monthLabels(lagosToday(clock.serverNow()))}
       onOpenWeb={() => {
         openWeb('/vendor/dashboard/wallet');
       }}
-      state={
-        q.isPending
-          ? { status: 'loading' }
-          : q.isError
-            ? { status: 'error', retry: () => void q.refetch() }
-            : {
-                status: 'ready',
-                earnings: q.data,
-                refreshing,
-                refresh: () => {
-                  setRefreshing(true);
-                  void q.refetch().finally(() => {
-                    setRefreshing(false);
-                  });
-                },
-              }
-      }
+      state={load.status === 'ready' ? { ...load, earnings: load.data } : load}
+    />
+  );
+}
+
+export function VendorEarnings() {
+  const { vendor, openWeb } = useVendorSession();
+  if (isQuoteKind(vendor.kind)) return <QuoteEarnings />;
+  return (
+    <EarningsOnWeb
+      onOpenWeb={() => {
+        openWeb('/vendor/dashboard/payments');
+      }}
     />
   );
 }

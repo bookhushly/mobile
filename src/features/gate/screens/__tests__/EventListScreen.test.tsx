@@ -20,6 +20,7 @@ const base = {
   nowMs: NOW,
   lastEventId: null,
   offlineLists: new Set<string>(),
+  savedOnly: false,
   refreshing: false,
   onRefresh: jest.fn(),
   onRetry: jest.fn(),
@@ -151,13 +152,12 @@ it('error state offers retry and never says there are no events', async () => {
   expect(onRetry).toHaveBeenCalled();
 });
 
-it('error says offline lists still work only when there is one', async () => {
-  const { rerender } = await render(<EventListScreen {...base} state={{ status: 'error' }} />);
-  expect(screen.queryByText('Offline lists on this phone still work')).toBeNull();
-  await rerender(
-    <EventListScreen {...base} offlineLists={new Set(['e1'])} state={{ status: 'error' }} />,
-  );
-  expect(screen.getByText('Offline lists on this phone still work')).toBeTruthy();
+it('a failed load with nothing saved on the phone offers Retry', async () => {
+  const onRetry = jest.fn();
+  await render(<EventListScreen {...base} onRetry={onRetry} state={{ status: 'error' }} />);
+  expect(screen.getByText('Couldn’t load your events')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: /try again|retry/i }));
+  expect(onRetry).toHaveBeenCalled();
 });
 
 it('account button opens the account sheet', async () => {
@@ -167,4 +167,23 @@ it('account button opens the account sheet', async () => {
   );
   await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
   expect(onOpenAccount).toHaveBeenCalledTimes(1);
+});
+
+it('no signal: the lists saved on this phone can be opened, and it says that is all it shows', async () => {
+  const onOpen = jest.fn();
+  await render(
+    <EventListScreen
+      {...base}
+      savedOnly
+      offlineLists={new Set(['a'])}
+      onOpen={onOpen}
+      // Only the day is saved. At noon UTC that day it is still tonight's event.
+      state={{ status: 'ready', events: [ev('a', 'Afro Night', '2026-10-05')] }}
+    />,
+  );
+  expect(screen.getByText(/These are the lists saved on this phone/)).toBeTruthy();
+  expect(screen.getByText(/Time to be confirmed/)).toBeTruthy();
+  expect(screen.queryByText('Earlier')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /Afro Night/ }));
+  expect(onOpen).toHaveBeenCalledWith('a');
 });

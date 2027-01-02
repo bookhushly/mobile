@@ -30,7 +30,7 @@ export function NextJobCard({ job, nowMs, onOpen }: Props) {
       }}
     >
       <ServicePhoto photo={job.photo} height={vendorSize.jobPhoto}>
-        <TimePill icon={Clock} label={startsLabel(job.startsAt, nowMs)} />
+        <TimePill icon={Clock} label={startsLabel(job.startsAt, nowMs, job.timeKnown)} />
       </ServicePhoto>
       <View style={{ padding: space.s5, gap: space.s5 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.s3 }}>

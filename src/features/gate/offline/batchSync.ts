@@ -21,6 +21,8 @@ type Deps = {
   random: () => number;
   report: (e: unknown) => void;
   batchSize?: number;
+  /** False once the person has left: nothing more is sent (the rows wait on disk). */
+  live?: () => boolean;
 };
 
 const toBatchItem = (i: OutboxItem): BatchItem => ({
@@ -38,9 +40,14 @@ const toBatchItem = (i: OutboxItem): BatchItem => ({
 const keepAndRetry = (e: ApiError) =>
   isRetryable(e) || e.kind === 'auth' || e.kind === 'aborted' || e.kind === 'validation';
 
+/** "Event not found" or "bad request" from our own route, by its code. */
+const isOurRefusal = (e: ApiError) =>
+  'code' in e && (e.code === 'not_found' || e.code === 'bad_request');
+
 export async function syncOutbox(deps: Deps): Promise<BatchSyncOutcome> {
   const size = deps.batchSize ?? 200;
   for (;;) {
+    if (deps.live?.() === false) return 'idle';
     const items = await deps.store.due(deps.eventId, deps.now(), size);
     if (items.length === 0) return 'idle';
     const seqs = items.map((i) => i.seq);
@@ -72,11 +79,13 @@ async function sendAndSettle(
   const res = await deps.post(deviceId, items.map(toBatchItem));
   if (!res.ok) {
     const e = res.error;
-    if (e.kind === 'forbidden') {
+    // Our route always sends a code. A bare 403 or 404 is a venue firewall, a captive portal or a
+    // deploy in progress: it says nothing about the admissions, so they stay and go again.
+    if (e.kind === 'forbidden' && e.code === 'forbidden') {
       await deps.store.blockEvent(deps.eventId);
       return 'blocked';
     }
-    if (keepAndRetry(e)) {
+    if (keepAndRetry(e) || !isOurRefusal(e)) {
       await deps.store.retryLater(seqs, later());
       return 'retryLater';
     }
