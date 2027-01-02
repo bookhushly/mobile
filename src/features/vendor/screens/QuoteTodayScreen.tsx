@@ -1,5 +1,6 @@
 import { RefreshControl, View } from 'react-native';
 
+import { jobTime } from '@/features/vendor/domain/jobs';
 import {
   firstClosesLine,
   monthLabels,
@@ -13,7 +14,7 @@ import { MonthCard } from '@/features/vendor/ui/MonthCard';
 import { NextJobCard } from '@/features/vendor/ui/NextJobCard';
 import { RequestStrip } from '@/features/vendor/ui/RequestStrip';
 import { SummaryRows } from '@/features/vendor/ui/SummaryRows';
-import { lagosTime, longDate, type IsoDate } from '@/shared/lib/lagosDay';
+import { longDate, type IsoDate } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
 import {
   ErrorState,
@@ -191,8 +192,8 @@ export function QuoteTodayScreen(p: QuoteTodayProps) {
               <ListRow
                 key={j.id}
                 title={j.title}
-                subtitle={`${lagosTime(j.startsAt)} · ${j.to === null ? j.from : `${j.from} → ${j.to}`}`}
-                accessibilityLabel={`${j.title}, at ${lagosTime(j.startsAt)}, ${j.to === null ? j.from : `from ${j.from} to ${j.to}`}`}
+                subtitle={`${jobTime(j)} · ${j.to === null ? j.from : `${j.from} → ${j.to}`}`}
+                accessibilityLabel={`${j.title}, ${j.timeKnown ? `at ${jobTime(j)}` : jobTime(j)}, ${j.to === null ? j.from : `from ${j.from} to ${j.to}`}`}
                 onPress={() => {
                   p.onOpenJob(j);
                 }}

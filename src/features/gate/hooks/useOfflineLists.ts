@@ -29,7 +29,7 @@ export function useOfflineLists(userId: string | null, focused: boolean): Offlin
       try {
         if (!(await hasGateDb(userId))) return;
         const db = await gateDb(userId);
-        const list = await db.roster.readyEvents();
+        const list = await db.roster.readyEvents(Date.now());
         if (!sub.live) return;
         setEvents(
           list.map((e) => ({ id: e.id, title: e.title, startsAt: e.eventDate, location: null })),

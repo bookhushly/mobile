@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
+import { useDropRemoved } from '@/features/gate/hooks/useDropRemoved';
 import { useLastEvent } from '@/features/gate/hooks/useLastEvent';
 import { useOfflineLists } from '@/features/gate/hooks/useOfflineLists';
 import { useScannableEvents } from '@/features/gate/hooks/useScannableEvents';
@@ -22,9 +23,11 @@ export default function GateEventsRoute() {
   // The list stays mounted under the scanner; re-read marks when staff come back from a download.
   const focused = useIsFocused();
   const offline = useOfflineLists(userId, focused);
+  const live = events.state.status === 'ready' ? events.state.events : null;
+  useDropRemoved(userId, live, offline.events, offline.reload);
   useSendWaiting(userId, focused);
   // No signal after a restart: the lists on this phone still open, and admit people offline.
-  const savedOnly = events.state.status === 'error' && offline.events.length > 0;
+  const savedOnly = events.unreachable && offline.events.length > 0;
   const shown = savedOnly
     ? { status: 'ready' as const, events: [...offline.events] }
     : events.state;

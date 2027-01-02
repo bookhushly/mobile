@@ -93,6 +93,18 @@ describe('syncOutbox', () => {
     expect(await store.status(EV)).toMatchObject({ pending: 0, attention: 0 });
   });
 
+  it('sends nothing more once the person has left; the rest wait on disk', async () => {
+    const { store, sent, deps } = await setup(3);
+    let live = true;
+    const post: PostBatch = (d, items) => {
+      live = false;
+      return echo()(d, items);
+    };
+    await syncOutbox({ ...deps(post), live: () => live });
+    expect(sent).toHaveLength(1);
+    expect(await store.status(EV)).toMatchObject({ pending: 1 });
+  });
+
   it('posts the override mode, reason and approver, and omits them for a plain item', async () => {
     const { store, sent, deps } = await setup(1);
     await store.recordOverride({

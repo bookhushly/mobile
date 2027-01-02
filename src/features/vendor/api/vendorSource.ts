@@ -141,7 +141,7 @@ function liveSource(): VendorSource {
   return {
     ...sampleSource,
     today: (kind, nowMs) =>
-      isQuoteKind(kind) ? http.today(kind, nowMs) : sampleSource.today(kind, nowMs),
+      isQuoteKind(kind) ? http.today(kind, nowMs) : Promise.resolve(err({ kind: 'notFound' })),
     requests: (kind) => http.requests(kind),
     request: (kind, id) => http.request(kind, id),
     vehicles: (kind) => http.vehicles(kind),

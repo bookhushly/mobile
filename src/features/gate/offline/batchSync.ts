@@ -21,6 +21,8 @@ type Deps = {
   random: () => number;
   report: (e: unknown) => void;
   batchSize?: number;
+  /** False once the person has left: nothing more is sent (the rows wait on disk). */
+  live?: () => boolean;
 };
 
 const toBatchItem = (i: OutboxItem): BatchItem => ({
@@ -45,6 +47,7 @@ const isOurRefusal = (e: ApiError) =>
 export async function syncOutbox(deps: Deps): Promise<BatchSyncOutcome> {
   const size = deps.batchSize ?? 200;
   for (;;) {
+    if (deps.live?.() === false) return 'idle';
     const items = await deps.store.due(deps.eventId, deps.now(), size);
     if (items.length === 0) return 'idle';
     const seqs = items.map((i) => i.seq);

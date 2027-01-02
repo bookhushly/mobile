@@ -120,13 +120,16 @@ export function startsLabel(startsAt: string, nowMs: number, timeKnown = true): 
   return `${clock(t)} · in ${words}`;
 }
 
+// A job with no time given is stored at midnight; it comes after the ones with a time.
+const startKey = (j: TodayJob) => Date.parse(j.startsAt) + (j.timeKnown ? 0 : 24 * HOUR);
+
 /** The job to show first (one already running, else the earliest), and the rest of today. */
 export function upNext(jobs: readonly TodayJob[]): { next: TodayJob | null; later: TodayJob[] } {
   const open = jobs
     .filter((j) => j.stage !== 'done')
     .sort((a, b) => {
       if (a.stage !== b.stage) return a.stage === 'inProgress' ? -1 : 1;
-      return Date.parse(a.startsAt) - Date.parse(b.startsAt);
+      return startKey(a) - startKey(b);
     });
   return { next: open[0] ?? null, later: open.slice(1) };
 }
