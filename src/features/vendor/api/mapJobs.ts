@@ -4,10 +4,13 @@ import type { ApiJob } from '@/features/vendor/schemas/vendorApi';
 
 import { isDate, photoFor, titleFor } from '@/features/vendor/api/mapWords';
 
+const isTime = (t: string | null | undefined): t is string =>
+  typeof t === 'string' && /^\d{2}:\d{2}/.test(t);
+
 /** A Lagos date and `HH:MM` as an instant (Lagos is UTC+1 all year). */
 function lagosInstant(date: string | null | undefined, time: string | null | undefined): string {
   if (!isDate(date)) return '';
-  const t = time && /^\d{2}:\d{2}/.test(time) ? time.slice(0, 5) : '00:00';
+  const t = isTime(time) ? time.slice(0, 5) : '00:00';
   return new Date(Date.parse(`${date}T${t}:00+01:00`)).toISOString();
 }
 
@@ -41,6 +44,8 @@ export function jobFrom(j: ApiJob): VendorJob | null {
     startsAt: security
       ? lagosInstant(j.start_date, null)
       : lagosInstant(j.pickup_date, j.pickup_time),
+    // The server sends no time for car rental and security, and customers may leave it out.
+    timeKnown: !security && isTime(j.pickup_time),
     from,
     to,
     toShort,

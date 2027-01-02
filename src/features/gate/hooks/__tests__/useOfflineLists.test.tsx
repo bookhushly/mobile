@@ -13,9 +13,15 @@ const mockCapture = jest.mocked(captureException);
 const USER = 'u1';
 
 const dbWith = (ids: string[]) =>
-  ({ roster: { readyEventIds: jest.fn().mockResolvedValue(ids) } }) as unknown as Awaited<
-    ReturnType<typeof gateDb>
-  >;
+  ({
+    roster: {
+      readyEvents: jest
+        .fn()
+        .mockResolvedValue(
+          ids.map((id) => ({ id, title: 'Gala', eventDate: '2026-10-05T00:00:00' })),
+        ),
+    },
+  }) as unknown as Awaited<ReturnType<typeof gateDb>>;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -63,6 +69,9 @@ it('re-reads on reload and on regaining focus, picking up a newly ready list', a
   await waitFor(() => {
     expect(hook.result.current.lists.has('e1')).toBe(true);
   });
+  expect(hook.result.current.events).toEqual([
+    { id: 'e1', title: 'Gala', startsAt: '2026-10-05T00:00:00', location: null },
+  ]);
 
   // Leaving the screen does not re-read; coming back does.
   mockDb.mockResolvedValue(dbWith(['e1', 'e2']));

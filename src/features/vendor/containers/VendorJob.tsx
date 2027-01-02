@@ -1,16 +1,15 @@
 import { Platform } from 'react-native';
 
 import { jobErrorWords, useJobAction, useVendorJob } from '@/features/vendor/hooks/useVendorJobs';
-import { VendorError } from '@/features/vendor/hooks/useVendorRequests';
 import { JobScreen } from '@/features/vendor/screens/JobScreen';
 
 import { deleteLocalFile } from '@/shared/platform/deleteLocalFile';
 
-import { openOr, SUPPORT_EMAIL, useWho } from '@/features/vendor/hooks/useVendorScreen';
+import { itemLoad, openOr, SUPPORT_EMAIL, useWho } from '@/features/vendor/hooks/useVendorScreen';
 
 export function VendorJob({ id, onBack }: { id: string; onBack: () => void }) {
   const who = useWho();
-  const q = useVendorJob(who, id);
+  const load = itemLoad(useVendorJob(who, id));
   const action = useJobAction(who, id);
   return (
     <JobScreen
@@ -47,17 +46,7 @@ export function VendorJob({ id, onBack }: { id: string; onBack: () => void }) {
           },
         });
       }}
-      state={
-        q.isPending
-          ? { status: 'loading' }
-          : q.isError
-            ? {
-                status: 'error',
-                notFound: q.error instanceof VendorError && q.error.kind === 'notFound',
-                retry: () => void q.refetch(),
-              }
-            : { status: 'ready', job: q.data }
-      }
+      state={load.status === 'ready' ? { status: 'ready', job: load.data } : load}
     />
   );
 }

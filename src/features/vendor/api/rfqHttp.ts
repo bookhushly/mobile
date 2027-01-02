@@ -27,6 +27,7 @@ import {
 } from '@/features/vendor/schemas/vendorApi';
 
 import { err, ok } from '@/shared/lib/result';
+import { localPhoto } from '@/shared/platform/localPhoto';
 import { one, typeOf, type R, type Requester } from '@/features/vendor/api/vendorHttpCommon';
 
 /** Requests, quotes and jobs for car rental, logistics and security companies. */
@@ -76,8 +77,7 @@ export function createRfqHttp(c: Requester) {
 
   async function upload(uri: string, folder: 'proof' | 'offers'): R<string> {
     const form = new FormData();
-    // React Native's FormData takes a file as { uri, name, type }.
-    form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    form.append('file', localPhoto(uri));
     form.append('folder', folder);
     // A photo on a slow mobile connection needs longer than a JSON call.
     const r = await c.request('/api/upload', {

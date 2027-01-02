@@ -3,9 +3,11 @@ import { useCallback, useState } from 'react';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
+import { useDropRemoved } from '@/features/gate/hooks/useDropRemoved';
 import { useLastEvent } from '@/features/gate/hooks/useLastEvent';
 import { useOfflineLists } from '@/features/gate/hooks/useOfflineLists';
 import { useScannableEvents } from '@/features/gate/hooks/useScannableEvents';
+import { useSendWaiting } from '@/features/gate/hooks/useSendWaiting';
 import { EventListScreen } from '@/features/gate/screens/EventListScreen';
 import { AccountSheet } from '@/features/gate/ui/AccountSheet';
 import { useModeSwitcher } from '@/features/mode/hooks/useModeSwitcher';
@@ -19,7 +21,16 @@ export default function GateEventsRoute() {
   const events = useScannableEvents(userId);
   const last = useLastEvent(userId);
   // The list stays mounted under the scanner; re-read marks when staff come back from a download.
-  const offline = useOfflineLists(userId, useIsFocused());
+  const focused = useIsFocused();
+  const offline = useOfflineLists(userId, focused);
+  const live = events.state.status === 'ready' ? events.state.events : null;
+  useDropRemoved(userId, live, offline.events, offline.reload);
+  useSendWaiting(userId, focused);
+  // No signal after a restart: the lists on this phone still open, and admit people offline.
+  const savedOnly = events.unreachable && offline.events.length > 0;
+  const shown = savedOnly
+    ? { status: 'ready' as const, events: [...offline.events] }
+    : events.state;
   const { remember } = last;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [account, setAccount] = useState(false);
@@ -42,7 +53,8 @@ export default function GateEventsRoute() {
   return (
     <>
       <EventListScreen
-        state={last.loaded ? events.state : { status: 'loading' }}
+        state={last.loaded ? shown : { status: 'loading' }}
+        savedOnly={savedOnly}
         nowMs={nowMs}
         lastEventId={last.lastEventId}
         offlineLists={offline.lists}

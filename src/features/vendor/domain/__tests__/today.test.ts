@@ -66,6 +66,9 @@ describe('startsLabel', () => {
   it('a job that has started says now', () => {
     expect(startsLabel('2026-11-29T07:00:00Z', NOW)).toBe('8:00 · now');
   });
+  it('a job with no time given says Today, not "0:00 · now"', () => {
+    expect(startsLabel('2026-11-28T23:00:00Z', NOW, false)).toBe('Today');
+  });
 });
 
 describe('upNext', () => {
@@ -74,6 +77,7 @@ describe('upNext', () => {
     requestType: 'logistics',
     title: id,
     startsAt,
+    timeKnown: true,
     from: 'A',
     to: 'B',
     customerName: 'Ada O.',
@@ -89,6 +93,13 @@ describe('upNext', () => {
     ]);
     expect(r.next?.id).toBe('early');
     expect(r.later.map((j) => j.id)).toEqual(['late']);
+  });
+  it('a job with no time given comes after the ones with a time', () => {
+    const r = upNext([
+      { ...job('untimed', '2026-11-28T23:00:00Z', 'paid'), timeKnown: false },
+      job('nine', '2026-11-29T08:00:00Z', 'paid'),
+    ]);
+    expect(r.next?.id).toBe('nine');
   });
   it('a job already running comes first, whatever its time', () => {
     const r = upNext([

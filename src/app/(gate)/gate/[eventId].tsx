@@ -14,6 +14,7 @@ import { shouldShowNotAssigned } from '@/features/gate/domain/lostAssignment';
 import { useLastEvent } from '@/features/gate/hooks/useLastEvent';
 import { useScannableEvents } from '@/features/gate/hooks/useScannableEvents';
 import { useOfflineGate } from '@/features/gate/hooks/useOfflineGate';
+import { useOfflineLists } from '@/features/gate/hooks/useOfflineLists';
 import { useScanSession } from '@/features/gate/hooks/useScanSession';
 import { useScanSummary } from '@/features/gate/hooks/useScanSummary';
 import type { ActivityTab, Approval } from '@/features/gate/offline/outboxStore';
@@ -39,6 +40,8 @@ function Scanner({ eventId }: { eventId: string }) {
   const { forget } = useLastEvent(userId);
   const listed = events.state.status === 'ready' ? events.state.events : [];
   const event = listed.find((e) => e.id === eventId);
+  // Opened from a saved list with no signal: its name comes from the phone.
+  const saved = useOfflineLists(userId, screenFocused).events.find((e) => e.id === eventId);
   const offline = useOfflineGate({ eventId, userId, focused, startsAt: event?.startsAt ?? null });
   const camera = useCameraAccess();
   const { summary, stale, forbidden } = useScanSummary(eventId, focused);
@@ -123,7 +126,7 @@ function Scanner({ eventId }: { eventId: string }) {
   // The camera is requested from the in-app prompt (spec §4.2), never on mount.
   return (
     <ScannerScreen
-      title={event ? eventLabel(event) : 'Scanning'}
+      title={event ? eventLabel(event) : saved ? eventLabel(saved) : 'Scanning'}
       summary={summary}
       summaryStale={stale}
       focused={focused}

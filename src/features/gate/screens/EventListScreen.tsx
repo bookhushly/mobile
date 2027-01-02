@@ -7,12 +7,14 @@ import {
   eventLabel,
   eventStatus,
   groupEvents,
+  isDayOnly,
   pickAutoOpen,
   type EventStatus,
 } from '@/features/gate/domain/eventList';
 import type { ScannableEvent } from '@/shared/api/scannableEvents';
 import { space } from '@/shared/theme';
 import {
+  Banner,
   DateTile,
   EmptyState,
   ErrorState,
@@ -34,6 +36,8 @@ type Props = {
   lastEventId: string | null;
   /** Events with a finished offline list on this phone. */
   offlineLists: ReadonlySet<string>;
+  /** `state` holds only the lists saved on this phone: the real list couldn't be loaded. */
+  savedOnly: boolean;
   refreshing: boolean;
   onRefresh: () => void;
   onRetry: () => void;
@@ -41,22 +45,21 @@ type Props = {
   onOpenAccount: () => void;
 };
 
-function when(iso: string | null): string {
-  if (iso === null) return 'Date to be confirmed';
-  const t = Date.parse(iso);
+function when(e: ScannableEvent): string {
+  if (e.startsAt === null) return 'Date to be confirmed';
+  const t = Date.parse(e.startsAt);
   if (!Number.isFinite(t)) return 'Date to be confirmed';
   return new Date(t).toLocaleString('en-NG', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
+    ...(isDayOnly(e) ? {} : { hour: '2-digit', minute: '2-digit' }),
   });
 }
 
 function timeOf(e: ScannableEvent): string {
   const t = e.startsAt === null ? NaN : Date.parse(e.startsAt);
-  if (!Number.isFinite(t)) return 'Time to be confirmed';
+  if (!Number.isFinite(t) || isDayOnly(e)) return 'Time to be confirmed';
   return new Date(t).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' });
 }
 
@@ -98,7 +101,7 @@ function EventRow({
   // Screen readers hear everything the row shows: when, where, status and the offline mark.
   const spoken = [
     label,
-    when(e.startsAt),
+    when(e),
     e.location,
     status === null ? null : STATUS_TEXT[status],
     offline ? 'Offline list ready' : null,
@@ -151,7 +154,6 @@ export function EventListScreen(p: Props) {
       <ErrorState
         title="Couldn’t load your events"
         message="Check your connection."
-        safeLine={p.offlineLists.size > 0 ? 'Offline lists on this phone still work' : undefined}
         onRetry={p.onRetry}
       />
     );
@@ -177,6 +179,14 @@ export function EventListScreen(p: Props) {
     );
     body = (
       <View>
+        {p.savedOnly ? (
+          <View style={{ marginBottom: space.s5 }}>
+            <Banner
+              tone="neutral"
+              message="Couldn’t load your events. These are the lists saved on this phone."
+            />
+          </View>
+        ) : null}
         {g.upcoming.map(row)}
         {g.earlier.length > 0 ? (
           <>

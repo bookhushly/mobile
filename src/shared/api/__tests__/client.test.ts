@@ -192,12 +192,54 @@ describe('api client', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it('maps an abort/timeout to timeout', async () => {
-    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
-    const { client } = make([abort], { maxRetries: 0 });
+  it('a timeout is a timeout whatever fetch calls its error (expo/fetch: plain "Error")', async () => {
+    const fetchFn = jest.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            reject(new Error('The request was canceled'));
+          });
+        }),
+    ) as unknown as typeof fetch;
+    const { client } = make([], { fetchFn, maxRetries: 0, timeoutMs: 10 });
     expect(await client.request('/api/x', { schema })).toEqual({
       ok: false,
       error: { kind: 'timeout' },
+    });
+  });
+
+  it.each([200, 503])(
+    'a body that stalls after a %s times out instead of hanging',
+    async (status) => {
+      const reached: boolean[] = [];
+      const stalled = Object.assign(res(status, {}), { json: () => new Promise(() => undefined) });
+      const { client } = make([stalled], {
+        maxRetries: 0,
+        timeoutMs: 10,
+        onReach: (r) => {
+          reached.push(r);
+        },
+      });
+      expect(await client.request('/api/x', { schema })).toEqual({
+        ok: false,
+        error: { kind: 'timeout' },
+      });
+      expect(reached).toEqual([false]);
+    },
+  );
+
+  it('leaving while the body is still arriving is aborted, not a timeout', async () => {
+    const c = new AbortController();
+    const stalled = Object.assign(res(200, {}), {
+      json: () => {
+        c.abort();
+        return new Promise(() => undefined);
+      },
+    });
+    const { client } = make([stalled]);
+    expect(await client.request('/api/x', { schema, signal: c.signal })).toEqual({
+      ok: false,
+      error: { kind: 'aborted' },
     });
   });
 

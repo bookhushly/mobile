@@ -1,3 +1,5 @@
+import { ArrowLeft } from 'lucide-react-native';
+
 import {
   quoteErrorWords,
   useQuoteSetup,
@@ -6,8 +8,8 @@ import {
 } from '@/features/vendor/hooks/useVendorRequests';
 import { QuoteScreen } from '@/features/vendor/screens/QuoteScreen';
 
-import { Screen, SkeletonRows } from '@/shared/ui';
-import { useWho } from '@/features/vendor/hooks/useVendorScreen';
+import { ErrorState, Header, IconButton, Screen, SkeletonRows } from '@/shared/ui';
+import { itemLoad, useWho } from '@/features/vendor/hooks/useVendorScreen';
 
 export function VendorQuote({
   id,
@@ -22,10 +24,29 @@ export function VendorQuote({
   const q = useVendorRequest(who, id);
   const { vehicles, feeRate } = useQuoteSetup(who);
   const send = useSendQuote(who, id);
+  const load = itemLoad(q);
+  // A quote being typed stays on screen whatever a refresh says.
   if (q.data === undefined)
     return (
-      <Screen>
-        <SkeletonRows count={5} />
+      <Screen
+        header={
+          <Header
+            title=""
+            left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />}
+          />
+        }
+      >
+        {load.status === 'error' ? (
+          <ErrorState
+            title={load.notFound ? 'This request isn’t available' : 'We couldn’t load this request'}
+            message={
+              load.notFound ? 'It may have been cancelled.' : 'Check your connection and try again.'
+            }
+            onRetry={load.notFound ? onBack : load.retry}
+          />
+        ) : (
+          <SkeletonRows count={5} />
+        )}
       </Screen>
     );
   return (

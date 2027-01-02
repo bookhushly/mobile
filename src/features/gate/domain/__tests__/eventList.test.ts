@@ -3,6 +3,7 @@ import {
   eventLabel,
   eventStatus,
   groupEvents,
+  isDayOnly,
   pickAutoOpen,
 } from '@/features/gate/domain/eventList';
 import type { ScannableEvent } from '@/shared/api/scannableEvents';
@@ -93,4 +94,23 @@ describe('dateTile', () => {
     expect(dateTile(ev('e1', null, 'Gala'))).toBeNull();
     expect(dateTile(ev('e1', 'nope', 'Gala'))).toBeNull();
   });
+});
+
+// `listings.event_date` as the database sends it, for a list saved on the phone.
+describe.each(['2026-10-05', '2026-10-05T00:00:00'])('a day with no time (%s)', (startsAt) => {
+  const e = ev('gala', startsAt);
+  const at = (iso: string) => Date.parse(iso);
+  it('is on at 7 pm that evening, not over since noon', () => {
+    const t = at('2026-10-05T19:00:00+01:00');
+    expect(groupEvents([e], t).upcoming).toEqual([e]);
+    expect(eventStatus(e, t)).toBe('live');
+    expect(pickAutoOpen([e], 'gala', t)).toBe('gala');
+    expect(isDayOnly(e)).toBe(true);
+  });
+  it('is over the next morning', () => {
+    expect(groupEvents([e], at('2026-10-06T08:00:00+01:00')).earlier).toEqual([e]);
+  });
+});
+it('a real midnight start keeps its time', () => {
+  expect(isDayOnly(ev('a', '2026-10-05T00:00:00+00:00'))).toBe(false);
 });

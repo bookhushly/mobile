@@ -2,20 +2,19 @@ import {
   quoteErrorWords,
   useVendorRequest,
   useWithdrawQuote,
-  VendorError,
 } from '@/features/vendor/hooks/useVendorRequests';
 
 import { RequestScreen } from '@/features/vendor/screens/RequestScreen';
 
 import { clock } from '@/shared/api/instance';
 
-import { useWho } from '@/features/vendor/hooks/useVendorScreen';
+import { itemLoad, useWho } from '@/features/vendor/hooks/useVendorScreen';
 
 type RequestNav = { id: string; onBack: () => void; onQuote: () => void; onOpenJobs: () => void };
 
 export function VendorRequest({ id, onBack, onQuote, onOpenJobs }: RequestNav) {
   const who = useWho();
-  const q = useVendorRequest(who, id);
+  const load = itemLoad(useVendorRequest(who, id));
   const withdraw = useWithdrawQuote(who, id);
   return (
     <RequestScreen
@@ -35,17 +34,7 @@ export function VendorRequest({ id, onBack, onQuote, onOpenJobs }: RequestNav) {
           }
         },
       }}
-      state={
-        q.isPending
-          ? { status: 'loading' }
-          : q.isError
-            ? {
-                status: 'error',
-                notFound: q.error instanceof VendorError && q.error.kind === 'notFound',
-                retry: () => void q.refetch(),
-              }
-            : { status: 'ready', request: q.data }
-      }
+      state={load.status === 'ready' ? { status: 'ready', request: load.data } : load}
     />
   );
 }

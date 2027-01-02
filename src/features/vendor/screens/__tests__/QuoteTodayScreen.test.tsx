@@ -64,6 +64,20 @@ describe('QuoteTodayScreen', () => {
     expect(onOpenJob).toHaveBeenCalledWith(expect.objectContaining({ id: 'sample-job-2' }));
   });
 
+  it('a job with no time given shows its day, never midnight', async () => {
+    const data = sampleToday('logistics', NOW);
+    const jobs = data.jobs.map((j) => ({
+      ...j,
+      stage: 'paid' as const,
+      startsAt: '2026-11-28T23:00:00Z',
+      timeKnown: false,
+    }));
+    await render(<QuoteTodayScreen {...props({ ...data, jobs })} />);
+    expect(screen.getByText(/^Sun 29 Nov · /)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /, Sun 29 Nov, / })).toBeTruthy();
+    expect(screen.queryByText(/0:00/)).toBeNull();
+  });
+
   it('a quiet day: no job card, no request strip, and the headline says so', async () => {
     const quiet = { ...sampleToday('logistics', NOW), jobs: [], requests: [] };
     await render(<QuoteTodayScreen {...props(quiet)} />);

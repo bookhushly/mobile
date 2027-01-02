@@ -230,6 +230,8 @@ describe('roster store', () => {
     await store.writePage(EV, 'full', [row(1)], null);
     await store.finishSync(EV, 'full');
     await store.beginSync(EV2, 'full', MARK1, INFO, KEYS);
-    expect(await store.readyEventIds()).toEqual([EV]);
+    expect((await store.readyEvents(5_000)).map((e) => e.id)).toEqual([EV]);
+    await store.setEndsAt(EV, 4_999);
+    expect(await store.readyEvents(5_000)).toEqual([]);
   });
 });

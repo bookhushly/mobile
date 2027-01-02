@@ -4,6 +4,7 @@ import {
   jobHeadline,
   jobProgress,
   jobStage,
+  jobTime,
   nextStep,
   splitJobs,
   type VendorJob,
@@ -16,6 +17,7 @@ const job = (over: Partial<VendorJob> = {}): VendorJob => ({
   requestType: 'logistics',
   title: 'Move a 2-bed flat',
   startsAt: '2026-11-29T08:00:00Z',
+  timeKnown: true,
   from: 'Admiralty Way, Lekki Phase 1',
   to: 'Herbert Macaulay Way, Yaba',
   toShort: 'Yaba',
@@ -168,6 +170,20 @@ describe('splitJobs and groupByDay', () => {
     expect(r.upcoming.map((j) => j.id)).toEqual(['a', 'b']);
     expect(r.running.map((j) => j.id)).toEqual(['c', 'd', 'e']);
     expect(r.done.map((j) => j.id)).toEqual(['f']);
+  });
+
+  it('a job with no date is listed last, and never crashes the list', () => {
+    const groups = groupByDay([job({ id: 'none', startsAt: '', timeKnown: false }), job()], NOW);
+    expect(groups.map((g) => [g.label, g.jobs.map((j) => j.id)])).toEqual([
+      ['Today', ['j1']],
+      ['Date not set', ['none']],
+    ]);
+  });
+
+  it('a job with no time shows its day, never midnight', () => {
+    const day = { startsAt: '2026-12-02T23:00:00Z', timeKnown: false };
+    expect(jobTime(day)).toBe('Thu 3 Dec');
+    expect(jobTime(job())).toBe('09:00');
   });
 
   it('groups by Lagos day: Today, Tomorrow, then the date', () => {
