@@ -161,6 +161,16 @@ export function JobScreen({
                 testID="vendor-job-step"
               />
             )}
+            {step !== null && stepKey(step) === 'delivered' && keptPhoto !== null ? (
+              <Button
+                variant="tonal"
+                label="Take a new photo"
+                disabled={busy}
+                onPress={() => {
+                  setPhoto(true);
+                }}
+              />
+            ) : null}
           </View>
         )
       }

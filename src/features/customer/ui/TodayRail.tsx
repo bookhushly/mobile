@@ -169,7 +169,8 @@ export function TodayRail({ bookings, actionOf, onOpen, onShowTickets, onShowChe
                 </View>
               </View>
             </Pressable>
-            <View style={{ padding: space.s5 }}>
+            {/* The set width again, for the same reason: a label that wraps is measured wrapped. */}
+            <View style={{ width: card, padding: space.s5 }}>
               <Button
                 // One violet action on the page: the first card's, when there is something to do.
                 variant={index === 0 && (action !== 'open' || b.pending) ? 'primary' : 'tonal'}

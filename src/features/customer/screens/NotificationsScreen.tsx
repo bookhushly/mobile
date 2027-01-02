@@ -187,7 +187,9 @@ export function NotificationsScreen({
           title="Notifications"
           left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={onBack} />}
           right={
-            <TextLink label="Mark all as read" disabled={notes.unread === 0} onPress={markAll} />
+            notes.items.length === 0 ? undefined : (
+              <TextLink label="Mark all as read" disabled={notes.unread === 0} onPress={markAll} />
+            )
           }
         />
       }

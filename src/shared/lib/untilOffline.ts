@@ -22,3 +22,12 @@ export function untilOffline(work: Promise<unknown>): Promise<void> {
     work.then(done, done);
   });
 }
+
+/**
+ * A save's `onSettled`. Done: the button stays busy until the lists have read again, so the same
+ * step can't be tapped twice. Failed: it says so now, and the lists read on their own.
+ */
+export function afterSave(error: unknown, lists: Promise<unknown>): Promise<void> | undefined {
+  const read = untilOffline(lists);
+  return error === null ? read : undefined;
+}

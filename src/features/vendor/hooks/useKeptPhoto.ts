@@ -22,7 +22,9 @@ export function useKeptPhoto() {
   return {
     kept,
     /** Call before sending: from here the send decides what happens to the file. */
-    sending: () => {
+    sending: (uri: string) => {
+      // A new photo was taken instead: the one waiting isn't wanted any more.
+      if (waiting.current !== null && waiting.current !== uri) deleteLocalFile(waiting.current);
       waiting.current = null;
     },
     /** `lost`: no answer came back, as opposed to done or refused. */

@@ -149,6 +149,8 @@ describe('JobScreen', () => {
       milestone: 'delivered',
       photoUri: 'file:///a.jpg',
     });
+    await fireEvent.press(screen.getByText('Take a new photo'));
+    expect(screen.getByTestId('vendor-photo-take')).toBeTruthy();
   });
 
   it('before payment the phone stays hidden and there is no step', async () => {

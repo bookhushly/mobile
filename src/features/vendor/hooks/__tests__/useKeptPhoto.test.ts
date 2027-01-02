@@ -12,13 +12,13 @@ beforeEach(() => {
 it('keeps a photo that was lost on the way, until it is sent', async () => {
   const h = await renderHook(() => useKeptPhoto());
   await act(() => {
-    h.result.current.sending();
+    h.result.current.sending('a.jpg');
     h.result.current.settled('a.jpg', true);
   });
   expect(h.result.current.kept).toBe('a.jpg');
   expect(gone).not.toHaveBeenCalled();
   await act(() => {
-    h.result.current.sending();
+    h.result.current.sending('a.jpg');
     h.result.current.settled('a.jpg', false);
   });
   expect(h.result.current.kept).toBeNull();
@@ -38,10 +38,20 @@ it('a send that ends after the job closed leaves no photo behind', async () => {
   const h = await renderHook(() => useKeptPhoto());
   const { sending, settled } = h.result.current;
   await act(() => {
-    sending();
+    sending('a.jpg');
   });
   await h.unmount();
   expect(gone).not.toHaveBeenCalled();
   settled('a.jpg', true);
+  expect(gone).toHaveBeenCalledTimes(1);
+});
+
+it('a new photo taken instead replaces the kept one', async () => {
+  const h = await renderHook(() => useKeptPhoto());
+  await act(() => {
+    h.result.current.settled('a.jpg', true);
+    h.result.current.sending('b.jpg');
+  });
+  expect(gone).toHaveBeenCalledWith('a.jpg');
   expect(gone).toHaveBeenCalledTimes(1);
 });

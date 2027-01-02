@@ -41,7 +41,7 @@ export function VendorJob({ id, onBack }: { id: string; onBack: () => void }) {
       onAction={(a) => {
         if (action.isPending) return;
         const uri = a.kind === 'milestone' ? a.photoUri : null;
-        if (uri !== null) sending();
+        if (uri !== null) sending(uri);
         // A promise, not `mutate`'s callbacks: those don't run once the page is closed, and the
         // photo must still go.
         void action.mutateAsync(a).then(

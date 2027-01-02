@@ -10,6 +10,7 @@ import { clock } from '@/shared/api/instance';
 import type { ApiError } from '@/shared/lib/errors';
 import type { IsoDate } from '@/shared/lib/lagosDay';
 import type { Result } from '@/shared/lib/result';
+import { afterSave } from '@/shared/lib/untilOffline';
 
 type Who = { vendorId: string; kind: ServedKind };
 
@@ -44,11 +45,14 @@ export function useMoveBooking({ vendorId, kind }: Who, id: string) {
     onSuccess: (b) => {
       qc.setQueryData(vendorKeys.booking(vendorId, id), b);
     },
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: vendorKeys.bookings(vendorId) }),
-        qc.invalidateQueries({ queryKey: vendorKeys.calendar(vendorId) }),
-      ]),
+    onSettled: (_booking, error) =>
+      afterSave(
+        error,
+        Promise.all([
+          qc.invalidateQueries({ queryKey: vendorKeys.bookings(vendorId) }),
+          qc.invalidateQueries({ queryKey: vendorKeys.calendar(vendorId) }),
+        ]),
+      ),
   });
 }
 
@@ -58,11 +62,14 @@ export function useMoveAnyBooking({ vendorId, kind }: Who) {
   return useMutation({
     mutationFn: (m: { id: string; from: StayStatus; to: StayStatus }) =>
       unwrap(vendorSource.moveBooking(kind, m.id, m.from, m.to, clock.serverNow())),
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: vendorKeys.bookings(vendorId) }),
-        qc.invalidateQueries({ queryKey: vendorKeys.calendar(vendorId) }),
-      ]),
+    onSettled: (_booking, error) =>
+      afterSave(
+        error,
+        Promise.all([
+          qc.invalidateQueries({ queryKey: vendorKeys.bookings(vendorId) }),
+          qc.invalidateQueries({ queryKey: vendorKeys.calendar(vendorId) }),
+        ]),
+      ),
   });
 }
 
@@ -91,7 +98,8 @@ export function useToggleBlocked({ vendorId }: Who) {
     mutationFn: (v: { apartmentId: string; date: IsoDate }) =>
       unwrap(vendorSource.toggleBlocked(v.apartmentId, v.date, clock.serverNow())),
     // Every month of every apartment: a block can run across months.
-    onSettled: () => qc.invalidateQueries({ queryKey: vendorKeys.calendar(vendorId) }),
+    onSettled: (_days, error) =>
+      afterSave(error, qc.invalidateQueries({ queryKey: vendorKeys.calendar(vendorId) })),
   });
 }
 

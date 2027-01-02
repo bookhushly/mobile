@@ -257,7 +257,7 @@ export function ExploreScreen({
             })}
           >
             <Icon as={Search} size="md" tone="textPrimary" />
-            <Text variant="body" tone="textSecondary" numberOfLines={1}>
+            <Text variant="body" tone="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
               Search hotels, apartments and events
             </Text>
           </Pressable>
