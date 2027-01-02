@@ -510,6 +510,30 @@ describe('pending payment (P21)', () => {
     expect(screen.queryByText('Pay on bookhushly.com')).toBeNull();
   });
 
+  it('a stay past its hold with a payment left open is never stuck on "Checking"', async () => {
+    mockSwitches.payments = true;
+    await checkoutStore.put({ ...STORED, kind: 'hotel' });
+    loaded({
+      row: ho({
+        id: ID,
+        payment_status: 'pending',
+        booking_status: 'confirmed',
+        created_at: '2026-10-13T10:10:00+00:00',
+      }),
+    });
+    await show('hotel');
+    expect(await screen.findByText('Checking your payment…')).toBeTruthy();
+    mockPaymentNow.mockResolvedValueOnce('clearing');
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText(/still confirming a payment/)).toBeTruthy();
+    // Nothing is on its way after all: the hold has ended, and they may book again.
+    await fireEvent.press(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('This hold has ended')).toBeTruthy();
+    expect(h.onBookAgain).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Book again' })).toBeTruthy();
+    await checkoutStore.drop('u1', 'hotel', ID);
+  });
+
   it('a saved copy with a stored payment shows Checking your payment', async () => {
     mockSwitches.payments = true;
     await checkoutStore.put(STORED);
