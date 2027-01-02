@@ -193,6 +193,8 @@ export function createOfflineController(deps: ControllerDeps) {
         now: () => Date.now(),
         random: deps.random,
         report: deps.report,
+        // The batch on its way finishes; the rest go from the Events list, or next time.
+        live: () => !stopped,
       });
     } catch (e) {
       fail(e);
