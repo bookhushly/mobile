@@ -51,7 +51,7 @@ export const EMAIL_INSTEAD = 'Email us instead';
 export const sendingLabel = (text: string) => `Sending: ${text}`;
 export const noraSaid = (text: string) => `${NORA_LABEL}: ${text}`;
 export const supportSaid = (text: string) => `${AGENT_LABEL}: ${text}`;
-export const AI_PROVIDER_NOTE = 'Chats with Nora are processed by our AI provider.';
+export const AI_PROVIDER_NOTE = 'Chats with Nora go to our AI provider and our analytics provider.';
 export const HELP_CENTRE = 'Help centre';
 /** A message to a person that wasn't stored because the chat went back to Nora. */
 export const CHAT_CHANGED = 'This chat is back with Nora. Try again to ask her.';
