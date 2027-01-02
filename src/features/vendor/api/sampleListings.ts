@@ -174,12 +174,16 @@ export function sampleCalendar(nowMs: number): { booked: IsoDate[]; blocked: Iso
   return { booked, blocked: [...blocked].sort() };
 }
 
-export function sampleToggleBlocked(date: IsoDate, nowMs: number): Result<boolean, ApiError> {
+export function sampleSetBlocked(
+  date: IsoDate,
+  block: boolean,
+  nowMs: number,
+): Result<boolean, ApiError> {
   if (sampleCalendar(nowMs).booked.includes(date))
     return err({ kind: 'conflict', code: 'date_booked' });
-  if (blocked.has(date)) blocked.delete(date);
-  else blocked.add(date);
-  return ok(blocked.has(date));
+  if (block) blocked.add(date);
+  else blocked.delete(date);
+  return ok(block);
 }
 
 export function sampleEvents(nowMs: number): VendorEvent[] {

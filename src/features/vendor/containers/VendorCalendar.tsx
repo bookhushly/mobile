@@ -50,8 +50,8 @@ export function VendorCalendar() {
       busyDate={toggle.isPending && mine ? toggle.variables.date : null}
       problem={toggle.isError && mine ? calendarErrorWords(toggle.error) : null}
       onToggle={(d) => {
-        if (!toggle.isPending && selected !== null)
-          toggle.mutate({ apartmentId: selected, date: d });
+        if (!toggle.isPending && selected !== null && q.data !== undefined)
+          toggle.mutate({ apartmentId: selected, date: d, block: !q.data.blocked.includes(d) });
       }}
       state={
         q.data !== undefined

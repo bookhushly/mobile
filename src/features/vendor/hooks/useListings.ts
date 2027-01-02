@@ -95,8 +95,8 @@ export function useCalendar({ vendorId }: Who, apartmentId: string | null, month
 export function useToggleBlocked({ vendorId }: Who) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { apartmentId: string; date: IsoDate }) =>
-      unwrap(vendorSource.toggleBlocked(v.apartmentId, v.date, clock.serverNow())),
+    mutationFn: (v: { apartmentId: string; date: IsoDate; block: boolean }) =>
+      unwrap(vendorSource.setBlocked(v.apartmentId, v.date, v.block, clock.serverNow())),
     // Every month of every apartment: a block can run across months.
     onSettled: (_days, error) =>
       afterSave(error, qc.invalidateQueries({ queryKey: vendorKeys.calendar(vendorId) })),

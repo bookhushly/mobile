@@ -76,7 +76,7 @@ describe('calendarHttp', () => {
       ['GET', /blocked-dates/, month([])],
       ['POST', /blocked-dates$/, ok({ data: { id: 'new' } })],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual({ ok: true, value: true });
+    expect(await http.setBlocked('a1', '2026-12-14', true)).toEqual({ ok: true, value: true });
     expect(cleared.n).toBe(1);
     expect(calls.map((c) => c.method)).toEqual(['GET', 'POST']);
     expect(calls[1]?.body).toEqual({
@@ -94,7 +94,7 @@ describe('calendarHttp', () => {
         month([], [{ check_in_date: '2026-12-13', check_out_date: '2026-12-15' }]),
       ],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual({
+    expect(await http.setBlocked('a1', '2026-12-14', true)).toEqual({
       ok: false,
       error: { kind: 'conflict', code: 'date_booked' },
     });
@@ -106,7 +106,7 @@ describe('calendarHttp', () => {
       ['GET', /blocked-dates/, month([])],
       ['POST', /blocked-dates$/, err<ApiError>({ kind: 'conflict', code: 'dates_booked' })],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual({
+    expect(await http.setBlocked('a1', '2026-12-14', true)).toEqual({
       ok: false,
       error: { kind: 'conflict', code: 'date_booked' },
     });
@@ -117,7 +117,7 @@ describe('calendarHttp', () => {
       ['GET', /blocked-dates/, month([])],
       ['POST', /blocked-dates$/, err<ApiError>({ kind: 'conflict', code: 'dates_blocked' })],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual({
+    expect(await http.setBlocked('a1', '2026-12-14', true)).toEqual({
       ok: false,
       error: { kind: 'conflict', code: 'calendar_changed' },
     });
@@ -136,7 +136,7 @@ describe('calendarHttp', () => {
         ok({ success: true, changed: true, date: '2026-12-12', blocks: [] }),
       ],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual({ ok: true, value: false });
+    expect(await http.setBlocked('a1', '2026-12-12', false)).toEqual({ ok: true, value: false });
     expect(calls.map((c) => `${c.method ?? ''} ${JSON.stringify(c.body ?? null)}`)).toEqual([
       'GET null',
       'PATCH {"apartment_id":"a1","date":"2026-12-12"}',
@@ -156,7 +156,7 @@ describe('calendarHttp', () => {
         ok({ success: true, changed: false, date: '2026-12-12', blocks: [] }),
       ],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual({ ok: true, value: false });
+    expect(await http.setBlocked('a1', '2026-12-12', false)).toEqual({ ok: true, value: false });
   });
 
   it('a 409 conflict on PATCH (the block changed mid-request) asks for a redraw', async () => {
@@ -168,7 +168,7 @@ describe('calendarHttp', () => {
       ],
       ['PATCH', /blocked-dates$/, err<ApiError>({ kind: 'conflict', code: 'conflict' })],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual({
+    expect(await http.setBlocked('a1', '2026-12-12', false)).toEqual({
       ok: false,
       error: { kind: 'conflict', code: 'calendar_changed' },
     });
@@ -190,9 +190,24 @@ describe('calendarHttp', () => {
         ],
         ['PATCH', /blocked-dates$/, reply],
       ]);
-      expect(await http.toggleBlocked('a1', '2026-12-12')).toEqual(reply);
+      expect(await http.setBlocked('a1', '2026-12-12', false)).toEqual(reply);
     },
   );
+
+  it('trying again after a lost answer never flips a night back', async () => {
+    const held = month([{ id: 'b1', start_date: '2026-12-14', end_date: '2026-12-14' }]);
+    const blocked = fake([['GET', /blocked-dates/, held]]);
+    expect(await blocked.http.setBlocked('a1', '2026-12-14', true)).toEqual({
+      ok: true,
+      value: true,
+    });
+    const open = fake([['GET', /blocked-dates/, month([])]]);
+    expect(await open.http.setBlocked('a1', '2026-12-14', false)).toEqual({
+      ok: true,
+      value: false,
+    });
+    expect([...blocked.calls, ...open.calls].map((c) => c.method)).toEqual(['GET', 'GET']);
+  });
 
   it('a 503 on POST comes back as it is', async () => {
     const reply = err<ApiError>({ kind: 'unavailable', status: 503, code: 'write_failed' });
@@ -200,7 +215,7 @@ describe('calendarHttp', () => {
       ['GET', /blocked-dates/, month([])],
       ['POST', /blocked-dates$/, reply],
     ]);
-    expect(await http.toggleBlocked('a1', '2026-12-14')).toEqual(reply);
+    expect(await http.setBlocked('a1', '2026-12-14', true)).toEqual(reply);
   });
 
   it('drops dates it can’t read rather than drawing them on a wrong day', async () => {
