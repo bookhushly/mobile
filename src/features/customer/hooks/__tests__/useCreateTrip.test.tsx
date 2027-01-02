@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { tripsDb } from '@/features/customer/api/tripsDb';
 import { EMPTY_TRIP } from '@/features/customer/domain/trips/trips';
 import { plannedTripId, useTripDraft } from '@/features/customer/hooks/useTripDraft';
 import { useCreateTrip } from '@/features/customer/hooks/useTrips';
@@ -8,13 +7,16 @@ import { ok } from '@/shared/lib/result';
 
 import { makeQueryClient, wrapper } from './customerTestUtils';
 
-jest.mock('@/features/customer/api/tripsDb', () => ({ tripsDb: { create: jest.fn() } }));
+const mockCreate = jest.fn();
+jest.mock('@/features/customer/api/tripsDb', () => ({
+  tripsDb: { create: (): unknown => mockCreate() },
+}));
 let mockN = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `trip-${String((mockN += 1))}` }));
 
 it('leaving while it saves still ends that trip: the next one is another', async () => {
   let land: () => void = () => undefined;
-  jest.mocked(tripsDb.create).mockReturnValue(
+  mockCreate.mockReturnValue(
     new Promise((r) => {
       land = () => {
         r(ok('trip-1'));
