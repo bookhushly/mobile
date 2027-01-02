@@ -9,6 +9,7 @@ import { otherRefusal, vendorRetry } from '@/features/vendor/hooks/vendorErrors'
 import { clock } from '@/shared/api/instance';
 import type { ApiError } from '@/shared/lib/errors';
 import type { Result } from '@/shared/lib/result';
+import { afterSave } from '@/shared/lib/untilOffline';
 
 type Who = { vendorId: string; kind: ServedKind };
 
@@ -60,11 +61,14 @@ export function useJobAction({ vendorId, kind }: Who, id: string) {
     onSuccess: (job) => {
       qc.setQueryData(vendorKeys.job(vendorId, id), job);
     },
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: vendorKeys.jobs(vendorId) }),
-        qc.invalidateQueries({ queryKey: vendorKeys.today(vendorId) }),
-      ]),
+    onSettled: (_job, error) =>
+      afterSave(
+        error,
+        Promise.all([
+          qc.invalidateQueries({ queryKey: vendorKeys.jobs(vendorId) }),
+          qc.invalidateQueries({ queryKey: vendorKeys.today(vendorId) }),
+        ]),
+      ),
   });
 }
 

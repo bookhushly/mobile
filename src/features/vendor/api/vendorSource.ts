@@ -21,7 +21,7 @@ import {
   sampleCalendar,
   sampleEvents,
   sampleMoveBooking,
-  sampleToggleBlocked,
+  sampleSetBlocked,
 } from '@/features/vendor/api/sampleListings';
 import { sampleToday } from '@/features/vendor/api/sampleToday';
 import type { ListingBooking, StayStatus, VendorEvent } from '@/features/vendor/domain/listings';
@@ -97,10 +97,11 @@ export type VendorSource = {
     month: IsoDate,
     nowMs: number,
   ): Promise<Result<{ booked: IsoDate[]; blocked: IsoDate[] }, ApiError>>;
-  /** True when the night ends up blocked; a booked night is refused (`date_booked`). */
-  toggleBlocked(
+  /** Block the night or open it; a booked night is refused (`date_booked`). */
+  setBlocked(
     apartmentId: string,
     date: IsoDate,
+    block: boolean,
     nowMs: number,
   ): Promise<Result<boolean, ApiError>>;
   events(nowMs: number): Promise<Result<VendorEvent[], ApiError>>;
@@ -128,7 +129,8 @@ const sampleSource: VendorSource = {
     Promise.resolve(sampleMoveBooking(kind, id, from, to, nowMs)),
   apartments: () => Promise.resolve(ok(sampleApartments())),
   calendar: (_apartmentId, _month, nowMs) => Promise.resolve(ok(sampleCalendar(nowMs))),
-  toggleBlocked: (_apartmentId, date, nowMs) => Promise.resolve(sampleToggleBlocked(date, nowMs)),
+  setBlocked: (_apartmentId, date, block, nowMs) =>
+    Promise.resolve(sampleSetBlocked(date, block, nowMs)),
   events: (nowMs) => Promise.resolve(ok(sampleEvents(nowMs))),
 };
 
@@ -160,7 +162,7 @@ function liveSource(): VendorSource {
     moveBooking: (kind, id, from, to) => http.moveBooking(kind, id, from, to),
     apartments: (vendorId) => vendorDb.apartments(vendorId),
     calendar: (apartmentId, month) => http.calendar(apartmentId, month),
-    toggleBlocked: (apartmentId, date) => http.toggleBlocked(apartmentId, date),
+    setBlocked: (apartmentId, date, block) => http.setBlocked(apartmentId, date, block),
     events: () => http.events(),
   };
 }

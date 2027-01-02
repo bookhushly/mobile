@@ -14,6 +14,7 @@ import { forgetPlannedTrip } from '@/features/customer/hooks/useTripDraft';
 import { queryClient } from '@/shared/api/queryClient';
 import type { ApiError } from '@/shared/lib/errors';
 import type { Result } from '@/shared/lib/result';
+import { afterSave } from '@/shared/lib/untilOffline';
 import { registerAlwaysWipe } from '@/shared/lib/signOutGuard';
 
 async function unwrap<T>(p: Promise<Result<T, ApiError>>): Promise<T> {
@@ -42,7 +43,8 @@ export function useTrip(userId: string, id: string) {
 /** Every trip read, after any change to one (the list shows each trip's services). */
 function useRefreshTrips(userId: string) {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: customerKeys.trips(userId) });
+  return (_saved: unknown, error: unknown) =>
+    afterSave(error, qc.invalidateQueries({ queryKey: customerKeys.trips(userId) }));
 }
 
 export function useCreateTrip(userId: string) {

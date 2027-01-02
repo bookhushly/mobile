@@ -6,6 +6,7 @@ import { loadFailed } from '@/features/customer/hooks/loadState';
 import { useTrips } from '@/features/customer/hooks/useTrips';
 import { TripsScreen } from '@/features/customer/screens/TripsScreen';
 import { SignedOutTrips } from '@/features/customer/ui/trips/SignedOutTrips';
+import { untilOffline } from '@/shared/lib/untilOffline';
 
 const back = () => {
   if (router.canGoBack()) router.back();
@@ -31,7 +32,7 @@ function Trips({ userId }: { userId: string }) {
               refreshing,
               refresh: () => {
                 setRefreshing(true);
-                void q.refetch().finally(() => {
+                void untilOffline(q.refetch()).finally(() => {
                   setRefreshing(false);
                 });
               },

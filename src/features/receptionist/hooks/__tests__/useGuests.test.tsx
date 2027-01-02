@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { deskDb } from '@/features/receptionist/api/deskDb';
@@ -118,4 +119,16 @@ it('refetches stale data when the tab regains focus, not on other re-renders', a
   });
   await hook.unmount();
   qc.clear();
+});
+
+it('with no signal and nothing loaded: a failure to retry, not a spinner without end', async () => {
+  onlineManager.setOnline(false);
+  const qc = makeQueryClient();
+  const hook = await renderHook(() => useGuests(), { wrapper: deskWrapper(qc) });
+  expect(hook.result.current.loading).toBe(false);
+  expect(hook.result.current.error).toBe(true);
+  expect(hook.result.current.lists).toBeNull();
+  await hook.unmount();
+  qc.clear();
+  onlineManager.setOnline(true);
 });

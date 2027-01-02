@@ -40,8 +40,10 @@ export const AI_NOTICE =
   'Replies come from an AI assistant. Don’t share card details or passwords.';
 /** Asked once, before the first chat. */
 export const CONSENT_TITLE = 'Before you chat with Nora';
+// Both are true of the web's chat route: the model call goes through PostHog's wrapper, which keeps
+// the text against the account (`lib/posthog-server.js`, `privacyMode: false`).
 export const CONSENT_LINES = [
-  'Nora is an AI assistant. To answer you, what you write in the chat is sent to our AI provider, a company outside Bookhushly.',
+  'Nora is an AI assistant. What you write in the chat is sent to two companies outside Bookhushly: our AI provider, which writes the answers, and our analytics provider, which keeps a record of the chat.',
   'Don’t share card details, passwords or your NIN. You can ask for a person in the chat at any time.',
 ];
 export const CONSENT_AGREE = 'Agree and chat';
@@ -49,7 +51,7 @@ export const EMAIL_INSTEAD = 'Email us instead';
 export const sendingLabel = (text: string) => `Sending: ${text}`;
 export const noraSaid = (text: string) => `${NORA_LABEL}: ${text}`;
 export const supportSaid = (text: string) => `${AGENT_LABEL}: ${text}`;
-export const AI_PROVIDER_NOTE = 'Chats with Nora are processed by our AI provider.';
+export const AI_PROVIDER_NOTE = 'Chats with Nora go to our AI provider and our analytics provider.';
 export const HELP_CENTRE = 'Help centre';
 /** A message to a person that wasn't stored because the chat went back to Nora. */
 export const CHAT_CHANGED = 'This chat is back with Nora. Try again to ask her.';

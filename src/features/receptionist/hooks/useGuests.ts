@@ -39,12 +39,14 @@ export function useGuests(): {
     [rows, today],
   );
   const { refetch } = q;
+  // Offline with nothing loaded yet, TanStack holds the read: say so, never a spinner without end.
+  const offline = q.fetchStatus === 'paused';
   return {
     lists,
     rows: rows ?? [],
-    loading: q.isPending,
+    loading: q.isPending && !offline,
     // Only when there is nothing to show; a failed background refetch keeps the rows (R10).
-    error: q.isError && q.data === undefined,
+    error: q.data === undefined && (q.isError || offline),
     refetch: () => refetch().then(() => undefined),
     updatedAt: q.dataUpdatedAt,
   };

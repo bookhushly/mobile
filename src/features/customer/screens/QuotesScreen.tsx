@@ -9,6 +9,7 @@ import type { QuoteTerms } from '@/features/customer/ui/car/quoteTerms';
 import type { CarOffer } from '@/features/customer/schemas/carRental';
 import { QuoteCard } from '@/features/customer/ui/car/QuoteCard';
 import { RequestLoadError } from '@/features/customer/ui/car/RequestLoadError';
+import { untilOffline } from '@/shared/lib/untilOffline';
 import { space } from '@/shared/theme';
 import { EmptyState, Header, IconButton, refreshColors, Screen, SkeletonRows } from '@/shared/ui';
 
@@ -95,7 +96,7 @@ export function QuotesScreen<R extends RfqRow, B>({
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              void q.refetch().finally(() => {
+              void untilOffline(q.refetch()).finally(() => {
                 setRefreshing(false);
               });
             }}

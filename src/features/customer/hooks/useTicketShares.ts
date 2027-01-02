@@ -22,6 +22,7 @@ import {
 } from '@/features/customer/hooks/actionState';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
 import { useFocusRefetch } from '@/features/customer/hooks/useFocusRefetch';
+import { loadFailed } from '@/features/customer/hooks/loadState';
 import { mayStillLand, unsettled } from '@/features/customer/hooks/unsettled';
 import { serverFailed } from '@/features/customer/hooks/useBookingActions';
 import type { BookingRows } from '@/features/customer/hooks/useMyBookings';
@@ -332,8 +333,8 @@ export function useIncomingShares(userId: string): {
   const off = q.error instanceof CustomerLoadError && q.error.kind === 'notFound';
   return {
     pending,
-    loading: data === undefined && q.isPending && userId !== '',
-    failed: data === undefined && q.isError && !off,
+    loading: data === undefined && !loadFailed(q) && userId !== '',
+    failed: loadFailed(q) && !off,
   };
 }
 

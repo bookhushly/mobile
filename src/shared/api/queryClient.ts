@@ -15,6 +15,10 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: { retry: shouldRetryQuery, staleTime: 30_000, refetchOnReconnect: true },
+    // A tapped save is tried now and fails now. By default TanStack holds it while the phone is
+    // offline: the button spins, and the save goes out later, when nobody expects it. Reads keep
+    // the default on purpose: `paused` is what shows saved tickets and gate lists at once.
+    mutations: { networkMode: 'always' },
   },
 });
 

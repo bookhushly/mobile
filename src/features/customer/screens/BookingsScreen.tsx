@@ -43,6 +43,7 @@ import { updatedLine } from '@/features/customer/ui/savedAt';
 import { StateRow } from '@/features/customer/ui/StateRow';
 import { TodayRail } from '@/features/customer/ui/TodayRail';
 import { clock } from '@/shared/api/instance';
+import { untilOffline } from '@/shared/lib/untilOffline';
 import { layout, space } from '@/shared/theme';
 import {
   Button,
@@ -182,12 +183,12 @@ export function BookingsScreen({
     const timer = setTimeout(() => {
       setRefreshing(false);
     }, REFRESH_MAX_MS);
-    void Promise.all([my.refetch(), cars.refetch(), sends.refetch(), guards.refetch()]).finally(
-      () => {
-        clearTimeout(timer);
-        setRefreshing(false);
-      },
-    );
+    void untilOffline(
+      Promise.all([my.refetch(), cars.refetch(), sends.refetch(), guards.refetch()]),
+    ).finally(() => {
+      clearTimeout(timer);
+      setRefreshing(false);
+    });
   };
   const open = (b: MyBooking) => {
     onOpenBooking(b.kind, b.id);

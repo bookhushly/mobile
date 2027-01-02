@@ -1,6 +1,13 @@
 import { X } from 'lucide-react-native';
-import { useContext, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
+import { useContext, useState, type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 
 import { borderWidth, color, space } from '@/shared/theme';
@@ -46,6 +53,8 @@ export function Sheet({
   children,
 }: Props) {
   const tier = useMotionTier();
+  const { height: windowHeight } = useWindowDimensions();
+  const [sheetHeight, setSheetHeight] = useState<number | null>(null);
   useCountSheet(visible);
   // With nothing on the right, both sides shrink to the close button so the title gets the room.
   const side = right === undefined ? MIN_SIDE : SIDE;
@@ -69,7 +78,14 @@ export function Sheet({
       onRequestClose={requestClose}
       onDismiss={onDismissed}
     >
-      <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: color.surface }}>
+      <SafeAreaView
+        edges={['top']}
+        testID="sheet-page"
+        style={{ flex: 1, backgroundColor: color.surface }}
+        onLayout={(e) => {
+          setSheetHeight(e.nativeEvent.layout.height);
+        }}
+      >
         {/* After Skyscanner, Agoda and BlaBlaCar (Mobbin, 2026-11-15): a round close button at the
             left, the title centred, no rule under it; equal side slots keep the title centred. */}
         <View
@@ -105,6 +121,11 @@ export function Sheet({
         <KeyboardAvoidingView
           testID="sheet-keyboard"
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          // An iPhone sheet starts below the top of the screen, and the keyboard view measures
+          // itself from the sheet: without that gap the last line sat behind the keyboard.
+          keyboardVerticalOffset={
+            sheetHeight === null ? 0 : Math.max(0, windowHeight - sheetHeight)
+          }
           style={{ flex: 1 }}
         >
           {scroll ? (

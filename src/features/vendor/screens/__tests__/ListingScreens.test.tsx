@@ -5,7 +5,7 @@ import {
   sampleCalendar,
   sampleEvents,
   sampleMoveBooking,
-  sampleToggleBlocked,
+  sampleSetBlocked,
 } from '@/features/vendor/api/sampleListings';
 import type { ListingBooking } from '@/features/vendor/domain/listings';
 import { ApartmentTodayScreen } from '@/features/vendor/screens/ApartmentTodayScreen';
@@ -268,7 +268,7 @@ describe('sample listings (stand in for the web routes)', () => {
   it('a booked night can’t be blocked', () => {
     const booked = sampleCalendar(NOW).booked[0];
     if (booked === undefined) throw new Error('no booked night');
-    expect(sampleToggleBlocked(booked, NOW)).toMatchObject({
+    expect(sampleSetBlocked(booked, true, NOW)).toMatchObject({
       ok: false,
       error: { code: 'date_booked' },
     });

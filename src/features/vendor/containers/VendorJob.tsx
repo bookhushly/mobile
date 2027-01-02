@@ -1,9 +1,8 @@
 import { Platform } from 'react-native';
 
+import { useKeptPhoto } from '@/features/vendor/hooks/useKeptPhoto';
 import { jobErrorWords, useJobAction, useVendorJob } from '@/features/vendor/hooks/useVendorJobs';
 import { JobScreen } from '@/features/vendor/screens/JobScreen';
-
-import { deleteLocalFile } from '@/shared/platform/deleteLocalFile';
 
 import { itemLoad, openOr, SUPPORT_EMAIL, useWho } from '@/features/vendor/hooks/useVendorScreen';
 
@@ -11,9 +10,11 @@ export function VendorJob({ id, onBack }: { id: string; onBack: () => void }) {
   const who = useWho();
   const load = itemLoad(useVendorJob(who, id));
   const action = useJobAction(who, id);
+  const { kept, sending, settled } = useKeptPhoto();
   return (
     <JobScreen
       busy={action.isPending}
+      keptPhoto={kept}
       problem={action.isError ? jobErrorWords(action.error) : null}
       onBack={onBack}
       onHelp={() => {
@@ -39,12 +40,18 @@ export function VendorJob({ id, onBack }: { id: string; onBack: () => void }) {
       }}
       onAction={(a) => {
         if (action.isPending) return;
-        action.mutate(a, {
-          // The photo is uploaded (or the step refused): either way the local copy goes.
-          onSettled: () => {
-            if (a.kind === 'milestone' && a.photoUri !== null) deleteLocalFile(a.photoUri);
+        const uri = a.kind === 'milestone' ? a.photoUri : null;
+        if (uri !== null) sending(uri);
+        // A promise, not `mutate`'s callbacks: those don't run once the page is closed, and the
+        // photo must still go.
+        void action.mutateAsync(a).then(
+          () => {
+            if (uri !== null) settled(uri, false);
           },
-        });
+          (e: unknown) => {
+            if (uri !== null) settled(uri, jobErrorWords(e).transient);
+          },
+        );
       }}
       state={load.status === 'ready' ? { status: 'ready', job: load.data } : load}
     />

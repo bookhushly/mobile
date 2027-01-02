@@ -327,10 +327,10 @@ it('each row has a visible More button (48 pt) that opens the same sheet', async
   expect(db.markUnread).toHaveBeenCalledWith('u1', ['paid']);
 });
 
-it('says so when there are none, with Mark all disabled', async () => {
+it('says so when there are none, with nothing to mark as read', async () => {
   await open();
   expect(await screen.findByText('No notifications yet')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Mark all as read' })).toBeDisabled();
+  expect(screen.queryByRole('link', { name: 'Mark all as read' })).toBeNull();
 });
 
 it('a booking notification goes to the Bookings tab while bookings are not loaded', async () => {

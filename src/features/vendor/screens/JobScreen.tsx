@@ -37,6 +37,8 @@ type Props = {
     | { status: 'ready'; job: VendorJob };
   busy: boolean;
   problem: JobProblem | null;
+  /** A delivery photo that didn't get through: the step sends it again rather than a new one. */
+  keptPhoto?: string | null;
   onBack: () => void;
   onHelp: () => void;
   onCall: (phone: string) => void;
@@ -75,6 +77,7 @@ export function JobScreen({
   state,
   busy,
   problem,
+  keptPhoto = null,
   onBack,
   onHelp,
   onCall,
@@ -120,7 +123,8 @@ export function JobScreen({
   const run = () => {
     if (step === null || busy) return;
     if (step.kind === 'milestone' && step.milestone === 'delivered') {
-      setPhoto(true);
+      if (keptPhoto === null) setPhoto(true);
+      else onAction({ kind: 'milestone', milestone: 'delivered', photoUri: keptPhoto });
       return;
     }
     onAction(
@@ -146,13 +150,27 @@ export function JobScreen({
             )}
             {step === null ? null : (
               <Button
-                label={STEP_LABEL[stepKey(step)] ?? 'Continue'}
+                label={
+                  stepKey(step) === 'delivered' && keptPhoto !== null
+                    ? 'Send the photo again'
+                    : (STEP_LABEL[stepKey(step)] ?? 'Continue')
+                }
                 icon={stepKey(step) === 'delivered' ? Camera : undefined}
                 loading={busy}
                 onPress={run}
                 testID="vendor-job-step"
               />
             )}
+            {step !== null && stepKey(step) === 'delivered' && keptPhoto !== null ? (
+              <Button
+                variant="tonal"
+                label="Take a new photo"
+                disabled={busy}
+                onPress={() => {
+                  setPhoto(true);
+                }}
+              />
+            ) : null}
           </View>
         )
       }

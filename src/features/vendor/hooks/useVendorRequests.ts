@@ -9,6 +9,7 @@ import { otherRefusal, vendorRetry } from '@/features/vendor/hooks/vendorErrors'
 import { clock } from '@/shared/api/instance';
 import type { ApiError } from '@/shared/lib/errors';
 import type { Result } from '@/shared/lib/result';
+import { afterSave } from '@/shared/lib/untilOffline';
 
 // Carries the typed ApiError (has `kind`) so the query retry policy can classify it.
 export class VendorError extends Error {
@@ -60,11 +61,14 @@ export function useQuoteSetup({ vendorId, kind }: Who) {
 /** After a quote changes: the lists, the request and Today all read again. */
 function useRefresh(vendorId: string) {
   const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: vendorKeys.requests(vendorId) }),
-      qc.invalidateQueries({ queryKey: vendorKeys.today(vendorId) }),
-    ]);
+  return (_quote: unknown, error: unknown) =>
+    afterSave(
+      error,
+      Promise.all([
+        qc.invalidateQueries({ queryKey: vendorKeys.requests(vendorId) }),
+        qc.invalidateQueries({ queryKey: vendorKeys.today(vendorId) }),
+      ]),
+    );
 }
 
 export type QuoteInput = { amount: number; message: string; vehicleId: string | null };

@@ -15,6 +15,7 @@ import {
   useTrips,
 } from '@/features/customer/hooks/useTrips';
 import type { TripProblem } from '@/features/customer/screens/TripScreen';
+import { untilOffline } from '@/shared/lib/untilOffline';
 
 export type TripBooking =
   | { to: 'results'; category: 'hotels' | 'serviced_apartments' | 'events'; region?: string }
@@ -72,7 +73,7 @@ export function useTripScreen(userId: string, id: string) {
     refreshing,
     refresh: () => {
       setRefreshing(true);
-      void Promise.all([q.refetch(), list.refetch()]).finally(() => {
+      void untilOffline(Promise.all([q.refetch(), list.refetch()])).finally(() => {
         setRefreshing(false);
       });
     },

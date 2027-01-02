@@ -1,5 +1,6 @@
 import { chargeEstimate, payableTotal } from '@/features/customer/domain/checkout/reviewText';
 import { useServiceCharge } from '@/features/customer/hooks/useCheckoutData';
+import { loadFailed } from '@/features/customer/hooks/loadState';
 
 export type ChargeNote = 'checking' | 'unknown' | null;
 
@@ -16,5 +17,5 @@ export function useSelectTotal(
   if (base === null) return { total: null, note: null };
   const total = payableTotal(base, chargeEstimate(base, q.data ?? null));
   if (q.data !== undefined) return { total, note: null };
-  return { total, note: q.isError ? 'unknown' : 'checking' };
+  return { total, note: loadFailed(q) ? 'unknown' : 'checking' };
 }

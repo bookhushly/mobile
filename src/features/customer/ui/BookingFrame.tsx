@@ -17,6 +17,7 @@ import { BookingStatus } from '@/features/customer/ui/BookingStatus';
 import { openWeb, WEB_DASHBOARD } from '@/features/customer/ui/links';
 import { CHECKOUT_PAYMENTS_ENABLED } from '@/shared/config/features';
 import { lagosToday } from '@/shared/lib/lagosDay';
+import { untilOffline } from '@/shared/lib/untilOffline';
 import { color, layout, space } from '@/shared/theme';
 import {
   Banner,
@@ -123,7 +124,7 @@ export function BookingFrame({
       ? undefined
       : () => {
           setRefreshing(true);
-          void onRefresh().finally(() => {
+          void untilOffline(onRefresh()).finally(() => {
             setRefreshing(false);
           });
         };

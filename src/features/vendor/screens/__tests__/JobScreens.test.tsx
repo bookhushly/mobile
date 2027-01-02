@@ -132,6 +132,25 @@ describe('JobScreen', () => {
     // Delivered needs a photo: the camera opens instead of sending the step.
     expect(onAction).not.toHaveBeenCalled();
     expect(screen.getByTestId('vendor-photo-take')).toBeTruthy();
+
+    // A photo that didn't get through goes again as it is: the driver may have left the address.
+    await r.rerender(
+      <JobScreen
+        {...screenProps}
+        keptPhoto="file:///a.jpg"
+        onAction={onAction}
+        state={{ status: 'ready', job: onTheWay }}
+      />,
+    );
+    expect(screen.getByText('Send the photo again')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('vendor-job-step'));
+    expect(onAction).toHaveBeenCalledWith({
+      kind: 'milestone',
+      milestone: 'delivered',
+      photoUri: 'file:///a.jpg',
+    });
+    await fireEvent.press(screen.getByText('Take a new photo'));
+    expect(screen.getByTestId('vendor-photo-take')).toBeTruthy();
   });
 
   it('before payment the phone stays hidden and there is no step', async () => {

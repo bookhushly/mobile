@@ -12,6 +12,7 @@ import { useServiceCharge } from '@/features/customer/hooks/useCheckoutData';
 import { chargeEstimate, payableTotal } from '@/features/customer/domain/checkout/reviewText';
 import { CAR_TRY_AGAIN, carRefusedWords } from '@/features/customer/ui/car/carActionWords';
 import { formatNaira } from '@/shared/lib/formatNaira';
+import { untilOffline } from '@/shared/lib/untilOffline';
 
 /** Longest the page works towards the checkout by itself. Then Pay is theirs to press. */
 const OPENING_MS = 8000;
@@ -188,7 +189,7 @@ export function useRequestScreen<R extends RfqRow, B>(
 
   const refresh = () => {
     setRefreshing(true);
-    void q.refetch().finally(() => {
+    void untilOffline(q.refetch()).finally(() => {
       setRefreshing(false);
     });
   };

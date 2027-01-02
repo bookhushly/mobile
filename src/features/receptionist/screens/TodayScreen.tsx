@@ -11,6 +11,7 @@ import { useRooms } from '@/features/receptionist/hooks/useRooms';
 import { CountCard, type CountKey } from '@/features/receptionist/ui/CountCard';
 import { GuestRow } from '@/features/receptionist/ui/GuestRow';
 import { longDate } from '@/shared/lib/lagosDay';
+import { untilOffline } from '@/shared/lib/untilOffline';
 import { space } from '@/shared/theme';
 import {
   Button,
@@ -44,7 +45,7 @@ export function TodayScreen({ onOpenGuests, onOpenFreeRooms, onOpenBooking }: Pr
 
   const refresh = () => {
     setRefreshing(true);
-    void Promise.all([guests.refetch(), rooms.refetch()]).finally(() => {
+    void untilOffline(Promise.all([guests.refetch(), rooms.refetch()])).finally(() => {
       setRefreshing(false);
     });
   };

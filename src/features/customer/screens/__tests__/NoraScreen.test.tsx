@@ -83,7 +83,7 @@ it('asks before anything goes to the AI provider, with email as the other way', 
   mockAgreed = false;
   const mail = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   await open();
-  expect(screen.getByText(/is sent to our AI provider/)).toBeTruthy();
+  expect(screen.getByText(/our AI provider, .* and our analytics provider/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Email us instead' }));
   expect(mail).toHaveBeenCalledWith('mailto:support@bookhushly.com');
   await fireEvent.press(screen.getByRole('button', { name: 'Agree and chat' }));

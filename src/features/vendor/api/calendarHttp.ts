@@ -64,14 +64,17 @@ export function createCalendarHttp(c: Requester, clear: () => void) {
     },
 
     /**
-     * Blocks a free night or opens a blocked one; true when the night ends up blocked. Reads the
-     * month fresh first, so it never acts on blocks another device has already changed.
+     * Blocks the night or opens it, as asked; true when it ends up blocked. Reads the month fresh
+     * first. The wanted state, never "the other one": after a lost answer a second tap would flip
+     * a night that did get blocked, and put it back on sale.
      */
-    async toggleBlocked(apartmentId: string, date: IsoDate): R<boolean> {
+    async setBlocked(apartmentId: string, date: IsoDate, block: boolean): R<boolean> {
       clear();
       const fresh = await read(apartmentId, date);
       if (!fresh.ok) return fresh;
       const plan = planToggle(fresh.value.blocks, date);
+      // Already as asked (an earlier try got through, or another device did it).
+      if ((plan.kind === 'block') !== block) return ok(block);
       if (plan.kind === 'block') {
         // A guest's stay, paid or still being paid for (the route lists pending holds too), can't
         // be blocked over. Opening a blocked night is never refused for it.
