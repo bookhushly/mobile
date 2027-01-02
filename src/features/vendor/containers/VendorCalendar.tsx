@@ -33,7 +33,7 @@ export function VendorCalendar() {
         // A failed background refresh keeps what's already on screen.
         apartments.data !== undefined
           ? { status: 'ready', list, selected }
-          : apartments.isError
+          : apartments.isError || apartments.fetchStatus === 'paused'
             ? { status: 'error', retry: () => void apartments.refetch() }
             : { status: 'loading' }
       }
@@ -56,7 +56,7 @@ export function VendorCalendar() {
       state={
         q.data !== undefined
           ? { status: 'ready', booked: q.data.booked, blocked: q.data.blocked }
-          : q.isError
+          : q.isError || q.fetchStatus === 'paused'
             ? { status: 'error', retry: () => void q.refetch() }
             : { status: 'loading' }
       }

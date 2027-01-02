@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 
 import { deskDb } from '@/features/receptionist/api/deskDb';
@@ -56,4 +57,16 @@ it('loads the hotel rooms and reports a first-load failure', async () => {
   expect(failed.result.current.loading).toBe(false);
   await failed.unmount();
   qc2.clear();
+});
+
+it('with no signal and nothing loaded: a failure to retry, not a spinner without end', async () => {
+  onlineManager.setOnline(false);
+  const qc = makeQueryClient();
+  const hook = await renderHook(() => useRooms(), { wrapper: deskWrapper(qc) });
+  expect(hook.result.current.loading).toBe(false);
+  expect(hook.result.current.error).toBe(true);
+  expect(hook.result.current.rooms).toEqual([]);
+  await hook.unmount();
+  qc.clear();
+  onlineManager.setOnline(true);
 });

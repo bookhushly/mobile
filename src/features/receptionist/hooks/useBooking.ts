@@ -28,7 +28,8 @@ export function useBooking(id: string | null): {
   const { refetch } = q;
   return {
     booking: id === null ? null : q.data,
-    error: q.isError,
+    // Offline, TanStack holds the read: an error with a retry, never a spinner without end.
+    error: q.isError || (q.data === undefined && q.fetchStatus === 'paused'),
     refetch: () => void refetch(),
   };
 }

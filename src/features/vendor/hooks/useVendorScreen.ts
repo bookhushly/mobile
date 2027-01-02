@@ -6,6 +6,7 @@ import { VendorError } from '@/features/vendor/hooks/useVendorRequests';
 import { KIND_WORD } from '@/features/vendor/ui/kindWords';
 import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
+import { untilOffline } from '@/shared/lib/untilOffline';
 
 // What every vendor container shares: who, the top of a Today, a query as a load state, links out.
 
@@ -50,7 +51,7 @@ export function useLoad<T>(q: Query<T>) {
     refreshing,
     refresh: () => {
       setRefreshing(true);
-      void q.refetch().finally(() => {
+      void untilOffline(q.refetch()).finally(() => {
         setRefreshing(false);
       });
     },

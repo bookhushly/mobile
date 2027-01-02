@@ -22,6 +22,7 @@ import { SavedLeadCard } from '@/features/customer/ui/SavedLeadCard';
 import { SavedRow } from '@/features/customer/ui/SavedRow';
 import { SavedStayCard } from '@/features/customer/ui/SavedStayCard';
 import { lagosToday } from '@/shared/lib/lagosDay';
+import { untilOffline } from '@/shared/lib/untilOffline';
 import { space } from '@/shared/theme';
 import {
   Button,
@@ -125,12 +126,12 @@ export function SavedScreen({
     saved.dismissUndo();
     saved.clearWriteError();
     setRefreshing(true);
-    void Promise.all([saved.refetch(), refetchFacts(), refetchBookings()])
-      .catch(() => undefined)
-      .finally(() => {
+    void untilOffline(Promise.all([saved.refetch(), refetchFacts(), refetchBookings()])).finally(
+      () => {
         release();
         setRefreshing(false);
-      });
+      },
+    );
   };
   const open = (i: SavedItem) => {
     onOpenListing(i.kind, i.listingId);

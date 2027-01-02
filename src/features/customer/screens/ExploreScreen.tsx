@@ -25,6 +25,7 @@ import { SavedBanner, savedBannerShown } from '@/features/customer/ui/SavedBanne
 import { TodayBanner } from '@/features/customer/ui/TodayBanner';
 import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
+import { untilOffline } from '@/shared/lib/untilOffline';
 import { borderWidth, color, elevation, radius, space } from '@/shared/theme';
 import { Banner, EmptyState, Icon, refreshColors, Screen, Text, useDensity } from '@/shared/ui';
 
@@ -185,14 +186,16 @@ export function ExploreScreen({
     saved.dismissUndo();
     saved.clearWriteError();
     setRefreshing(true);
-    void Promise.allSettled([
-      events.refetch(),
-      featured.refetch(),
-      place !== null ? hotels.refetch() : Promise.resolve(),
-      place !== null ? apartments.refetch() : Promise.resolve(),
-      my.refetch(),
-      saved.refetch(),
-    ]).finally(() => {
+    void untilOffline(
+      Promise.allSettled([
+        events.refetch(),
+        featured.refetch(),
+        place !== null ? hotels.refetch() : Promise.resolve(),
+        place !== null ? apartments.refetch() : Promise.resolve(),
+        my.refetch(),
+        saved.refetch(),
+      ]),
+    ).finally(() => {
       setRefreshing(false);
     });
   };

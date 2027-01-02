@@ -11,6 +11,7 @@ import type { NotificationRow as Row } from '@/features/customer/schemas/notific
 import { NotificationRow } from '@/features/customer/ui/NotificationRow';
 import { relativeTime } from '@/features/customer/ui/relativeTime';
 import { clock } from '@/shared/api/instance';
+import { untilOffline } from '@/shared/lib/untilOffline';
 import type { WalletPage } from '@/shared/push/pushTarget';
 import { space } from '@/shared/theme';
 import {
@@ -80,15 +81,14 @@ export function NotificationsScreen({
 
   const refresh = () => {
     setRefreshing(true);
-    void notes
-      .refetch()
-      .then((r) => {
+    void untilOffline(
+      notes.refetch().then((r) => {
         // A clean refresh shows the server's truth: the last write's error no longer applies.
         if (!r.isError) notes.clearWriteError();
-      })
-      .finally(() => {
-        setRefreshing(false);
-      });
+      }),
+    ).finally(() => {
+      setRefreshing(false);
+    });
   };
   // Any other row action ends the Undo: undoing the mark-all after it would flip those rows back
   // regardless of what was done since.

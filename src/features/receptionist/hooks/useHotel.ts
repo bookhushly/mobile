@@ -82,7 +82,9 @@ export function useHotel(userId: string): HotelState {
   // and sets `isError`) must never tear the desk down mid-shift. With an empty userId the query
   // is disabled and this stays `loading`; the root stack moves a signed-out user away anyway.
   if (q.data === undefined)
-    return q.isError ? { status: 'error', retry: () => void refetch() } : { status: 'loading' };
+    return q.isError || q.fetchStatus === 'paused'
+      ? { status: 'error', retry: () => void refetch() }
+      : { status: 'loading' };
   if (stored === null || stored.userId !== userId) return { status: 'loading' };
   const { total, hotels } = q.data;
   if (total === 0) return { status: 'none' };
