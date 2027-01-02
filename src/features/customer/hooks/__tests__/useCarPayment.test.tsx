@@ -456,6 +456,10 @@ it('closing Paystack without paying gives Pay and Cancel back, and keeps that pa
     value: { verified: false, status: 'pending', provider_status: 'abandoned' },
   });
   mocked.get.mockResolvedValue({ ok: true, value: { status: 'matched' } } as never);
+  mocked.store.put.mockImplementation((_u, _k, entry) => {
+    mocked.store.get.mockResolvedValue(entry);
+    return Promise.resolve();
+  });
   const { result } = await hook();
   await act(async () => {
     result.current.pay();
@@ -465,6 +469,57 @@ it('closing Paystack without paying gives Pay and Cancel back, and keeps that pa
   expect(result.current.state).toEqual({ kind: 'idle' });
   expect(mocked.store.drop.mock.calls).toEqual([]);
   jest.useRealTimers();
+});
+
+describe('a payment opened somewhere else and not paid yet', () => {
+  const inProgress = {
+    ok: false as const,
+    error: {
+      kind: 'conflict' as const,
+      code: 'payment_in_progress',
+      body: { payment: { reference: 'old', provider: 'nowpayments' } },
+    },
+  };
+  const end = async () => {
+    jest.useFakeTimers();
+    mocked.get.mockResolvedValue({ ok: true, value: { status: 'matched' } } as never);
+    const { result } = await hook();
+    await act(async () => {
+      result.current.pay();
+      await jest.advanceTimersByTimeAsync(240_000);
+    });
+    jest.useRealTimers();
+    return result.current.state;
+  };
+  const left = (status: string) =>
+    ({ ok: true, value: { verified: false, status, provider_status: 'abandoned' } }) as const;
+
+  it('the server names it: says it isn’t confirmed yet, not a bare Pay button', async () => {
+    mocked.check.mockResolvedValue(none);
+    mocked.init.mockResolvedValue(inProgress);
+    mocked.verify.mockResolvedValue({
+      ok: true,
+      value: {
+        verified: false,
+        status: 'pending',
+        provider_status: null,
+        error: 'Transaction reference not found',
+      },
+    });
+    expect(await end()).toEqual({ kind: 'notYet' });
+  });
+
+  it('opened minutes ago: the same', async () => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:55:00Z'));
+    mocked.verify.mockResolvedValue(left('pending'));
+    expect(await end()).toEqual({ kind: 'notYet' });
+  });
+
+  it('closed by the server since: Pay comes back', async () => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:55:00Z'));
+    mocked.verify.mockResolvedValue(left('failed'));
+    expect(await end()).toEqual({ kind: 'idle' });
+  });
 });
 
 it('no second charge over an older payment nobody could ask Paystack about', async () => {

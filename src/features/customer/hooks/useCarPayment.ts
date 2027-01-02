@@ -173,8 +173,13 @@ export function useRfqPayment<R extends RfqRow, B>(
       return;
     }
     const held = v.ok ? chargeHeld(fromVerified(v.value), v.value.provider_status) : null;
-    // They closed Paystack without paying. What was saved stays, so Pay opens that same page again.
-    const unpaid = v.ok && leftUnpaid(v.value);
+    // They closed Paystack without paying: Pay comes back if this phone can open that same page
+    // again, or the server has closed it. One opened elsewhere may still be paid there.
+    let unpaid = v.ok && leftUnpaid(v.value);
+    if (v.ok && unpaid && v.value.status !== 'failed') {
+      const s = await carPayStore.get(userId, payKey).catch(() => null);
+      unpaid = s?.reference === reference && isPaymentUrl(s.url);
+    }
     const began = Date.now();
     for (let attempt = 0; alive.current; attempt += 1) {
       if (await readsPaid()) {
