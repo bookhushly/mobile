@@ -100,6 +100,12 @@ describe('resultsParams', () => {
     expect(resultsParams({})).toEqual({ category: 'hotels', q: '' });
   });
 
+  it('"when" is the weekend, for events only', () => {
+    expect(resultsParams({ category: 'events', when: 'weekend' }).when).toBe('weekend');
+    expect(resultsParams({ category: 'hotels', when: 'weekend' }).when).toBeUndefined();
+    expect(resultsParams({ category: 'events', when: 'never' }).when).toBeUndefined();
+  });
+
   it('categoryParam is null for anything else', () => {
     expect(categoryParam('hotels')).toBe('hotels');
     expect(categoryParam('Hotels')).toBeNull();

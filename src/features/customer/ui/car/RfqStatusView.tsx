@@ -7,6 +7,7 @@ import {
   type Stage,
 } from '@/features/customer/domain/carRental/carStatus';
 import type { RfqRow } from '@/features/customer/hooks/rfqKinds';
+import { heldUntil } from '@/features/customer/ui/car/quoteTerms';
 import { RequestTimeline } from '@/features/customer/ui/car/RequestTimeline';
 import { stateName } from '@/features/customer/ui/car/StateSheet';
 import { formatNaira } from '@/shared/lib/formatNaira';
@@ -92,7 +93,7 @@ export function RfqStatusView({ request: r, stage, today, nowMs, copy, askAgain 
     case 'chosen':
       eyebrow = 'Quote chosen';
       title = copy.payTitle;
-      lead = `You chose ${copy.chosen}. Pay to book it; your money is held until you confirm ${copy.doneWords}.`;
+      lead = `You chose ${copy.chosen}. Pay to book it; ${heldUntil(copy.doneWords)}.`;
       break;
     case 'cancelled':
       // A quote had been chosen: it may have been paid, so the words cover the money either way.

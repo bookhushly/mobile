@@ -210,6 +210,8 @@ it('renders a rail per category with See all', async () => {
   expect(p.onOpenResults).toHaveBeenCalledWith({ category: 'hotels', region: 'Lagos' });
   await fireEvent.press(screen.getByRole('button', { name: 'Events' }));
   expect(p.onOpenResults).toHaveBeenCalledWith({ category: 'events' });
+  await fireEvent.press(screen.getByTestId('promo-weekend'));
+  expect(p.onOpenResults).toHaveBeenLastCalledWith({ category: 'events', when: 'weekend' });
   await fireEvent.press(
     screen.getByRole('button', { name: 'Search hotels, apartments and events' }),
   );

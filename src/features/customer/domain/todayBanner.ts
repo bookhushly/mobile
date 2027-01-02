@@ -2,6 +2,7 @@ import { showCheckInCode } from '@/features/customer/domain/checkInCode';
 import { clockLabel, type MyBooking } from '@/features/customer/domain/myBookings';
 import { canShowTickets } from '@/features/customer/domain/tickets';
 import type { EventBookingRow, HotelBookingRow } from '@/features/customer/schemas/bookings';
+import type { IsoDate } from '@/shared/lib/lagosDay';
 
 export type BookingAction = 'tickets' | 'checkInCode' | 'open';
 
@@ -48,7 +49,9 @@ export type TodayBanner = {
   text: string;
 };
 
-function line(b: MyBooking): string {
+function line(b: MyBooking, day: IsoDate): string {
+  // Past its first day, "starts at 8 pm" and "check-in today" are no longer true.
+  if (b.start < day) return b.kind === 'event' ? 'Your event is on' : b.next;
   const at = clockLabel(b.time);
   if (b.kind === 'event') return at === null ? 'Your event is today' : `Your event starts at ${at}`;
   return at === null ? 'Your stay starts today' : `Check-in today from ${at}`;
@@ -62,12 +65,13 @@ function line(b: MyBooking): string {
 export function todayBanner(
   today: readonly MyBooking[],
   rows: ActionRows | null,
+  day: IsoDate,
 ): TodayBanner | null {
   for (const b of today) {
     if (b.when !== 'today') continue;
     if (b.kind === 'hotel' && b.status === 'Checked in') continue;
     const action = bookingAction(b, rows);
-    if (action !== 'open') return { booking: b, action, text: line(b) };
+    if (action !== 'open') return { booking: b, action, text: line(b, day) };
   }
   return null;
 }

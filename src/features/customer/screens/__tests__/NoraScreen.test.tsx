@@ -56,7 +56,8 @@ const msg = (
 
 const open = () => render(<NoraScreen userId="u1" onBack={jest.fn()} />);
 
-const AI = 'Replies come from an AI assistant. Don’t share card details or passwords.';
+const AI =
+  'Replies come from an AI assistant. An outside AI provider processes what you write, so don’t share card details or passwords.';
 
 beforeEach(() => {
   jest.clearAllMocks();

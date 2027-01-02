@@ -62,7 +62,9 @@ export function ResultsScreen({
 }: Props) {
   const d = useDensity();
   const cat = query.category;
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [filters, setFilters] = useState<Filters>(
+    query.when === undefined ? NO_FILTERS : { ...NO_FILTERS, eventDate: query.when },
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const where: ListingsWhere = {

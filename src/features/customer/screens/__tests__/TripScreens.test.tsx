@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { Trip } from '@/features/customer/domain/trips/trips';
 import { useCreateTrip } from '@/features/customer/hooks/useTrips';
-import { useTripDraft } from '@/features/customer/hooks/useTripDraft';
+import { forgetPlannedTrip, plannedTripId } from '@/features/customer/hooks/useTripDraft';
 import { bookingFor } from '@/features/customer/hooks/useTripScreen';
 import { TripFlowScreen } from '@/features/customer/screens/TripFlowScreen';
 import { TripScreen } from '@/features/customer/screens/TripScreen';
@@ -11,7 +11,8 @@ jest.mock('@/features/customer/hooks/useTrips', () => ({
   ...jest.requireActual<object>('@/features/customer/hooks/useTrips'),
   useCreateTrip: jest.fn(),
 }));
-jest.mock('expo-crypto', () => ({ randomUUID: () => 'trip-uuid' }));
+let mockN = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => `trip-${String((mockN += 1))}` }));
 jest.mock('@/shared/api/instance', () => ({
   api: {},
   clock: { serverNow: () => Date.parse('2026-11-26T10:00:00Z') },
@@ -36,7 +37,8 @@ const trip = (over: Partial<Trip> = {}): Trip => ({
 describe('TripFlowScreen', () => {
   const mutate = jest.fn();
   beforeEach(() => {
-    useTripDraft.getState().start();
+    forgetPlannedTrip();
+    mockN = 0;
     mutate.mockReset();
     jest.mocked(useCreateTrip).mockReturnValue({
       mutate,
@@ -62,7 +64,7 @@ describe('TripFlowScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Create trip' }));
     expect(mutate).toHaveBeenCalledWith(
       {
-        tripId: 'trip-uuid',
+        tripId: 'trip-1',
         draft: expect.objectContaining({
           destination: 'Lagos',
           startDate: '2026-12-18',
@@ -72,6 +74,13 @@ describe('TripFlowScreen', () => {
       },
       expect.anything(),
     );
+  });
+
+  it('closing and coming back is still the same trip; only a created one starts another', () => {
+    expect(plannedTripId()).toBe('trip-1');
+    expect(plannedTripId()).toBe('trip-1');
+    forgetPlannedTrip();
+    expect(plannedTripId()).toBe('trip-2');
   });
 
   it('says Skip while an optional step has no answer', async () => {

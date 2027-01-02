@@ -209,6 +209,8 @@ describe('CarRequestScreen', () => {
     expect(screen.getByText('₦114,000 to ₦156,000')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'See 2 quotes' }));
     expect(onSeeQuotes).toHaveBeenCalled();
+    // Nobody has to choose a quote to be able to call it off.
+    expect(screen.getByRole('button', { name: 'Cancel request' })).toBeTruthy();
   });
 
   it('no quotes: nothing charged, and Ask again keeps the answers with the change', async () => {

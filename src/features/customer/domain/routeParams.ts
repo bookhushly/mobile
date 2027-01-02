@@ -80,7 +80,14 @@ export function categoryParam(raw: unknown): Category | null {
   return c.success ? c.data : null;
 }
 
-export type ResultsQuery = { category: Category; q: string; state?: string; city?: string };
+export type ResultsQuery = {
+  category: Category;
+  q: string;
+  state?: string;
+  city?: string;
+  /** Events only: opens with the weekend filter on (they can take it off). */
+  when?: 'weekend';
+};
 
 const textParam = (raw: unknown): string => (typeof raw === 'string' ? sanitizeSearch(raw) : '');
 
@@ -93,12 +100,14 @@ export function resultsParams(p: {
   q?: unknown;
   region?: unknown;
   city?: unknown;
+  when?: unknown;
 }): ResultsQuery {
   const out: ResultsQuery = { category: categoryParam(p.category) ?? 'hotels', q: textParam(p.q) };
   const state = textParam(p.region);
   const city = textParam(p.city);
   if (state !== '') out.state = state;
   if (city !== '') out.city = city;
+  if (out.category === 'events' && p.when === 'weekend') out.when = 'weekend';
   return out;
 }
 

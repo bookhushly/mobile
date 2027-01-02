@@ -47,6 +47,8 @@ function useRefreshTrips(userId: string) {
 export function useCreateTrip(userId: string) {
   const refresh = useRefreshTrips(userId);
   return useMutation({
+    // With no signal it fails at once and says so, rather than waiting on a busy button.
+    networkMode: 'always',
     mutationFn: (v: { tripId: string; draft: TripDraft }) =>
       unwrap(tripsDb.create(userId, v.tripId, v.draft)),
     onSettled: refresh,
@@ -56,6 +58,8 @@ export function useCreateTrip(userId: string) {
 export function useAddTripService(userId: string) {
   const refresh = useRefreshTrips(userId);
   return useMutation({
+    // With no signal it fails at once and says so, rather than waiting on a busy button.
+    networkMode: 'always',
     mutationFn: (v: { trip: Trip; type: TripServiceType }) =>
       unwrap(tripsDb.addService(v.trip, v.type)),
     onSettled: refresh,
@@ -65,6 +69,8 @@ export function useAddTripService(userId: string) {
 export function useTripStatus(userId: string) {
   const refresh = useRefreshTrips(userId);
   return useMutation({
+    // With no signal it fails at once and says so, rather than waiting on a busy button.
+    networkMode: 'always',
     mutationFn: (v: { id: string; status: 'completed' | 'cancelled' }) =>
       unwrap(tripsDb.setStatus(userId, v.id, v.status)),
     onSettled: refresh,

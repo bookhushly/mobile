@@ -41,6 +41,8 @@ const rows = (p: Partial<ActionRows> = {}): ActionRows => ({
 });
 const HOTEL = booking({ kind: 'hotel', id: 'h1', title: 'Harbour Suites', time: '14:00' });
 
+const DAY = '2026-10-13';
+
 describe('bookingAction', () => {
   it('follows the ticket (C6) and check-in code (C10) rules on fresh rows', () => {
     expect(bookingAction(booking(), rows())).toBe('tickets');
@@ -66,12 +68,12 @@ describe('bookingAction', () => {
 
 describe('todayBanner', () => {
   it('is the first Today booking with a door action, with its line', () => {
-    expect(todayBanner([booking()], rows())).toEqual({
+    expect(todayBanner([booking()], rows(), DAY)).toEqual({
       booking: booking(),
       action: 'tickets',
       text: 'Your event starts at 7:00 pm',
     });
-    expect(todayBanner([HOTEL], rows())).toEqual({
+    expect(todayBanner([HOTEL], rows(), DAY)).toEqual({
       booking: HOTEL,
       action: 'checkInCode',
       text: 'Check-in today from 2:00 pm',
@@ -81,24 +83,34 @@ describe('todayBanner', () => {
   it('skips bookings with nothing to show at the door', () => {
     const apartment = booking({ kind: 'apartment', id: 'a1' });
     const unpaid = booking({ id: 'e2' });
-    expect(todayBanner([apartment, unpaid, HOTEL], rows())?.booking.id).toBe('h1');
+    expect(todayBanner([apartment, unpaid, HOTEL], rows(), DAY)?.booking.id).toBe('h1');
     // Already in the room: the code isn't needed any more.
-    expect(todayBanner([{ ...HOTEL, status: 'Checked in' }], rows())).toBeNull();
+    expect(todayBanner([{ ...HOTEL, status: 'Checked in' }], rows(), DAY)).toBeNull();
   });
 
   it('untimed bookings get a plain line', () => {
-    expect(todayBanner([booking({ time: null })], rows())?.text).toBe('Your event is today');
-    expect(todayBanner([{ ...HOTEL, time: null }], rows())?.text).toBe('Your stay starts today');
+    expect(todayBanner([booking({ time: null })], rows(), DAY)?.text).toBe('Your event is today');
+    expect(todayBanner([{ ...HOTEL, time: null }], rows(), DAY)?.text).toBe(
+      'Your stay starts today',
+    );
   });
 
   it('only today counts, and nothing at all is null', () => {
-    expect(todayBanner([booking({ when: 'upcoming' })], rows())).toBeNull();
-    expect(todayBanner([], rows())).toBeNull();
+    expect(todayBanner([booking({ when: 'upcoming' })], rows(), DAY)).toBeNull();
+    expect(todayBanner([], rows(), DAY)).toBeNull();
   });
 
   it('offline (no fresh rows) a saved entry with tickets still leads to them', () => {
-    expect(todayBanner([booking()], null)).toBeNull();
+    expect(todayBanner([booking()], null, DAY)).toBeNull();
     const saved = { ...booking(), tickets: [{ id: 't1' }] };
-    expect(todayBanner([saved], null)?.action).toBe('tickets');
+    expect(todayBanner([saved], null, DAY)?.action).toBe('tickets');
+  });
+
+  it('past the first day it never says the start is today', () => {
+    const later = '2026-10-14';
+    const festival = booking({ end: '2026-10-15' });
+    expect(todayBanner([festival], rows(), later)?.text).toBe('Your event is on');
+    const stay = { ...HOTEL, end: '2026-10-15', next: 'Check-out Thu 15 Oct' };
+    expect(todayBanner([stay], rows(), later)?.text).toBe('Check-out Thu 15 Oct');
   });
 });

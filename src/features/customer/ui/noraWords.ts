@@ -37,7 +37,7 @@ export const SUPPORT_EMAIL = 'support@bookhushly.com';
 export const EMAIL_SUPPORT = `Or email ${SUPPORT_EMAIL}`;
 /** Under the greeting, and above the composer until the first message is sent. */
 export const AI_NOTICE =
-  'Replies come from an AI assistant. Don’t share card details or passwords.';
+  'Replies come from an AI assistant. An outside AI provider processes what you write, so don’t share card details or passwords.';
 export const sendingLabel = (text: string) => `Sending: ${text}`;
 export const noraSaid = (text: string) => `${NORA_LABEL}: ${text}`;
 export const supportSaid = (text: string) => `${AGENT_LABEL}: ${text}`;

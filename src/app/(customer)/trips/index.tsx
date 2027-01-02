@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { loadFailed } from '@/features/customer/hooks/loadState';
 import { useTrips } from '@/features/customer/hooks/useTrips';
 import { TripsScreen } from '@/features/customer/screens/TripsScreen';
 import { SignedOutTrips } from '@/features/customer/ui/trips/SignedOutTrips';
@@ -35,7 +36,7 @@ function Trips({ userId }: { userId: string }) {
                 });
               },
             }
-          : q.isError
+          : loadFailed(q)
             ? { status: 'error', retry: () => void q.refetch() }
             : { status: 'loading' }
       }

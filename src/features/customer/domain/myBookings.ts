@@ -281,6 +281,9 @@ type Stay = {
   inHouse: boolean;
 };
 
+const checkOut = (end: IsoDate, today: IsoDate): string =>
+  daysBetween(today, end) <= 0 ? 'Check-out today' : `Check-out ${shortDate(end)}`;
+
 function fromStay(s: Stay, today: IsoDate): MyBooking {
   const base: Word =
     s.terminal ?? (s.inHouse ? 'Checked in' : s.paid ? 'Confirmed' : 'Pending payment');
@@ -299,10 +302,12 @@ function fromStay(s: Stay, today: IsoDate): MyBooking {
   else if (when === 'past') next = stayRange(s.start, s.end);
   else if (pending) next = payNext();
   else if (s.inHouse) {
-    next = daysBetween(today, s.end) <= 0 ? 'Check-out today' : `Check-out ${shortDate(s.end)}`;
+    next = checkOut(s.end, today);
+  } else if (daysBetween(today, s.start) < 0) {
+    // Check-in day has gone by: what's left is the check-out.
+    next = checkOut(s.end, today);
   } else {
-    const head =
-      daysBetween(today, s.start) <= 0 ? 'Check-in today' : `Check-in ${shortDate(s.start)}`;
+    const head = s.start === today ? 'Check-in today' : `Check-in ${shortDate(s.start)}`;
     next = withTime(head, s.checkInTime, ' from ');
   }
 

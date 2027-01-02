@@ -149,12 +149,16 @@ function ProfileForm({
     [navigation, dirty],
   );
 
+  // A number saved elsewhere (one from abroad, say) that they haven't touched is kept as it is, and
+  // never stops them saving something else.
+  const phoneNow = (v: string) => (v === start.phone ? undefined : phoneError(v));
+
   const set = (p: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...p }));
   };
 
   const submit = async () => {
-    const next = { name: nameError(draft.name), phone: phoneError(draft.phone) };
+    const next = { name: nameError(draft.name), phone: phoneNow(draft.phone) };
     setErrors(next);
     if (next.name !== undefined || next.phone !== undefined) return;
     if (!dirty) {
@@ -165,7 +169,7 @@ function ProfileForm({
     const address = draft.address.trim();
     const input: ProfileInput = {
       name: draft.name.trim(),
-      phone: phone === null ? null : phone.ok ? phone.e164 : null,
+      phone: draft.phone === start.phone ? profile.phone : phone?.ok === true ? phone.e164 : null,
       state: draft.state,
       address: address === '' ? null : address.slice(0, ADDRESS_MAX),
     };
@@ -224,7 +228,7 @@ function ProfileForm({
             setErrors((e) => ({ ...e, phone: undefined }));
           }}
           onBlur={() => {
-            const e = phoneError(draft.phone);
+            const e = phoneNow(draft.phone);
             setErrors((prev) => ({ ...prev, phone: e }));
             const p = parseNigerianPhone(draft.phone);
             if (e === undefined && p.ok) set({ phone: formatNigerianPhone(p.e164) });

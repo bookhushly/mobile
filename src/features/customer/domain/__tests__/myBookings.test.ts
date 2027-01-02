@@ -461,6 +461,12 @@ describe('fromHotel', () => {
     expect(b.next).toBe('Check-in today from 2:00 pm');
   });
 
+  it('not checked in, a day after check-in → the check-out, not "Check-in today"', () => {
+    const stay = ho({ check_in_date: '2026-10-12', check_out_date: '2026-10-15' });
+    expect(fromHotel(stay, TODAY).next).toBe('Check-out Thu 15 Oct');
+    expect(fromHotel({ ...stay, check_out_date: TODAY }, TODAY).next).toBe('Check-out today');
+  });
+
   it('checked in, out tomorrow → today, Checked in, "Check-out Wed 14 Oct"', () => {
     const b = fromHotel(
       ho({

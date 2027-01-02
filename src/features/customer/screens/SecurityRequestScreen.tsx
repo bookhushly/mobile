@@ -24,6 +24,7 @@ import { SecurityBookedView } from '@/features/customer/ui/security/SecurityBook
 import { SECURITY_SERVICE, teamWords } from '@/features/customer/ui/security/securityWords';
 import { clock } from '@/shared/api/instance';
 import { dateRange } from '@/features/customer/ui/car/carWords';
+import { paidAnyway } from '@/features/customer/ui/car/quoteTerms';
 import { lagosToday } from '@/shared/lib/lagosDay';
 import { space } from '@/shared/theme';
 import { Button, Header, IconButton, refreshColors, Screen, SkeletonRows, Text } from '@/shared/ui';
@@ -119,11 +120,14 @@ export function SecurityRequestScreen({
       break;
     case 'quotes':
       footer = (
-        <Button
-          label={quotes.length === 1 ? 'See the quote' : `See ${String(quotes.length)} quotes`}
-          onPress={onSeeQuotes}
-          testID="car-see-quotes"
-        />
+        <View style={{ gap: space.s3 }}>
+          <Button
+            label={quotes.length === 1 ? 'See the quote' : `See ${String(quotes.length)} quotes`}
+            onPress={onSeeQuotes}
+            testID="car-see-quotes"
+          />
+          {cancelLink}
+        </View>
       );
       break;
     case 'noQuotes':
@@ -272,7 +276,7 @@ export function SecurityRequestScreen({
             </Text>
             {stage === 'booked' || stage === 'onTrip' ? (
               <Text variant="bodySm" tone="textSecondary">
-                {`Confirm the job’s done so ${company} is paid. Until then your money stays held.`}
+                {`Confirm the job’s done so ${company} is paid. ${paidAnyway(company)}`}
               </Text>
             ) : null}
             <Button

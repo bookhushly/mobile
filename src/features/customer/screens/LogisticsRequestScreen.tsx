@@ -21,7 +21,7 @@ import { RequestFooter } from '@/features/customer/ui/car/RequestFooter';
 import { RequestLoadError } from '@/features/customer/ui/car/RequestLoadError';
 import { RfqStatusView } from '@/features/customer/ui/car/RfqStatusView';
 import { stateName } from '@/features/customer/ui/car/StateSheet';
-import { LOGISTICS_TERMS } from '@/features/customer/ui/car/quoteTerms';
+import { LOGISTICS_TERMS, paidAnyway } from '@/features/customer/ui/car/quoteTerms';
 import { TrackingView } from '@/features/customer/ui/logistics/TrackingView';
 import {
   LOGISTICS_VEHICLE,
@@ -130,11 +130,14 @@ export function LogisticsRequestScreen({
       break;
     case 'quotes':
       footer = (
-        <Button
-          label={quotes.length === 1 ? 'See the quote' : `See ${String(quotes.length)} quotes`}
-          onPress={onSeeQuotes}
-          testID="car-see-quotes"
-        />
+        <View style={{ gap: space.s3 }}>
+          <Button
+            label={quotes.length === 1 ? 'See the quote' : `See ${String(quotes.length)} quotes`}
+            onPress={onSeeQuotes}
+            testID="car-see-quotes"
+          />
+          {cancelLink}
+        </View>
       );
       break;
     case 'noQuotes':
@@ -281,7 +284,7 @@ export function LogisticsRequestScreen({
             </Text>
             {stage === 'booked' || stage === 'onTrip' ? (
               <Text variant="bodySm" tone="textSecondary">
-                {`Confirm it arrived so ${company} is paid. Until then your money stays held.`}
+                {`Confirm it arrived so ${company} is paid. ${paidAnyway(company)}`}
               </Text>
             ) : null}
             <Button

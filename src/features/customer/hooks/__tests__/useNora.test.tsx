@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 
@@ -339,6 +340,14 @@ it('a failed load is an error, not an empty chat', async () => {
   await waitFor(() => {
     expect(result.current.loadFailed).toBe(true);
   });
+});
+
+it('with no signal the chat says it couldn’t load, never loading forever', async () => {
+  onlineManager.setOnline(false);
+  const { result } = await setup();
+  expect(result.current.loading).toBe(false);
+  expect(result.current.loadFailed).toBe(true);
+  onlineManager.setOnline(true);
 });
 
 const C = 'c1';
