@@ -1,3 +1,4 @@
+import { PAYMENT_TAKEN } from '@/features/customer/domain/checkout/walletPay';
 import { plural } from '@/features/customer/domain/detailText';
 
 // What Review and pay says at every step (owner, 2026-12-26: the states rule). The page and the
@@ -36,6 +37,8 @@ type Facts = {
   firstName: string | null;
   /** Paystack says a payment is still clearing (V4). */
   clearing: boolean;
+  /** Paystack took it, but it doesn't match: our team is checking it. Comes with `clearing`. */
+  taken?: boolean;
   /** The payment being checked, or sent back, is from their wallet. */
   wallet?: boolean;
   /** Sent back, and not there yet. */
@@ -67,11 +70,8 @@ const NONE = { icon: null, line: null, steps: [], help: null } as const;
 const SLOW = 'A bank transfer or USSD can take a few minutes';
 
 /** Why they are back on the page: nothing was taken, and something isn't as it was shown. */
-export const noticeWords = (words: string): PayWords => ({
-  ...NONE,
-  icon: 'warning',
-  ...split(words),
-});
+export const noticeWords = (words: string): PayWords =>
+  words === PAYMENT_TAKEN ? TAKEN : { ...NONE, icon: 'warning', ...split(words) };
 /** Good news that takes the heading's place. */
 export const helloWords = (title: string, line: string): PayWords => ({ ...NONE, title, line });
 
@@ -102,8 +102,23 @@ const confirming = ({ event, firstName }: Facts, long: boolean): PayWords => ({
   help: long ? 'If you’re worried about your money' : null,
 });
 
+/** Nothing they do here moves it on, so there are no steps: who has it, and who can help. */
+const TAKEN: PayWords = {
+  icon: 'warning',
+  ...split(PAYMENT_TAKEN),
+  steps: [],
+  help: 'If you’re worried about your money',
+};
+const TAKEN_STATES: ReadonlySet<PayWordsState> = new Set([
+  'startError',
+  'unconfirmed',
+  'stillChecking',
+  'pendingElsewhere',
+]);
+
 export function payWords(state: PayWordsState, f: Facts): PayWords {
   const { event, firstName: first } = f;
+  if (f.taken === true && TAKEN_STATES.has(state)) return TAKEN;
   switch (state) {
     case 'review':
       return {
@@ -200,9 +215,13 @@ export function payWords(state: PayWordsState, f: Facts): PayWords {
         ...NONE,
         icon: 'warning',
         title: named('We’re no longer holding these dates', first),
-        line: f.clearing
-          ? 'Your payment may still go through. Check Bookings before you book them again.'
-          : 'Start again to book them.',
+        line:
+          f.taken === true
+            ? PAYMENT_TAKEN
+            : f.clearing
+              ? 'Your payment may still go through. Check Bookings before you book them again.'
+              : 'Start again to book them.',
+        help: f.taken === true ? TAKEN.help : null,
       };
     case 'cancelled':
       return {

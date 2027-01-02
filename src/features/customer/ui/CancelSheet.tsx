@@ -108,7 +108,7 @@ export function CancelSheet(p: Props) {
         <BookingSummary title={p.title} when={p.when}>
           <Money quote={quote} paid={p.paid} money={p.money} kind={p.kind} />
         </BookingSummary>
-        <Text variant="bodyStrong">This can’t be undone.</Text>
+        {closed ? null : <Text variant="bodyStrong">This can’t be undone.</Text>}
         {state.kind === 'checking' ? (
           <Inline gap="s2">
             <Spinner tone="textSecondary" />

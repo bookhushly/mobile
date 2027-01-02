@@ -259,50 +259,78 @@ describe('afterPendingVerify', () => {
   const at = (ms: number) => Date.parse(created) + ms;
 
   it('paid is done', () => {
-    expect(afterPendingVerify('paid', null, created, at(MIN))).toBe('done');
+    expect(afterPendingVerify('paid', null, created, at(MIN), false)).toBe('done');
   });
 
   it('failed initialises anew', () => {
-    expect(afterPendingVerify('failed', 'failed', created, at(MIN))).toBe('initialize');
+    expect(afterPendingVerify('failed', 'failed', created, at(MIN), false)).toBe('initialize');
   });
 
   it('pending at 14 min waits', () => {
-    expect(afterPendingVerify('pending', null, created, at(14 * MIN))).toBe('wait');
+    expect(afterPendingVerify('pending', null, created, at(14 * MIN), false)).toBe('wait');
   });
 
   it('pending at 15 min initialises', () => {
-    expect(afterPendingVerify('pending', null, created, at(15 * MIN))).toBe('initialize');
+    expect(afterPendingVerify('pending', null, created, at(15 * MIN), false)).toBe('initialize');
   });
 
   it('unknown follows the same age rule', () => {
-    expect(afterPendingVerify('unknown', null, created, at(14 * MIN))).toBe('wait');
-    expect(afterPendingVerify('unknown', undefined, created, at(16 * MIN))).toBe('initialize');
+    expect(afterPendingVerify('unknown', null, created, at(14 * MIN), false)).toBe('wait');
+    expect(afterPendingVerify('unknown', undefined, created, at(16 * MIN), false)).toBe(
+      'initialize',
+    );
   });
 
   it.each(['ongoing', 'pending', 'processing', 'queued'])(
     'Paystack %s waits at any age: a transfer or USSD may still land (V2)',
     (ps) => {
-      expect(afterPendingVerify('pending', ps, created, at(5 * HOUR))).toBe('wait');
-      expect(afterPendingVerify('unknown', ps, created, at(HOUR))).toBe('wait');
+      expect(afterPendingVerify('pending', ps, created, at(5 * HOUR), false)).toBe('wait');
+      expect(afterPendingVerify('unknown', ps, created, at(HOUR), false)).toBe('wait');
     },
   );
 
   it('taken but not matched waits at any age, whatever the row says', () => {
-    expect(afterPendingVerify('pending', 'success', created, at(5 * HOUR))).toBe('wait');
-    expect(afterPendingVerify('failed', 'success', created, at(5 * HOUR))).toBe('wait');
+    expect(afterPendingVerify('pending', 'success', created, at(5 * HOUR), false)).toBe('wait');
+    expect(afterPendingVerify('failed', 'success', created, at(5 * HOUR), false)).toBe('wait');
   });
 
   it('a payment that is settled, or sent back, is not held up by Paystack’s "success"', () => {
-    expect(afterPendingVerify('paid', 'success', created, at(HOUR))).toBe('done');
-    expect(afterPendingVerify('refunded', 'success', created, at(HOUR))).toBe('initialize');
+    expect(afterPendingVerify('paid', 'success', created, at(HOUR), false)).toBe('done');
+    expect(afterPendingVerify('refunded', 'success', created, at(HOUR), false)).toBe('initialize');
+  });
+
+  it('waits at any age while nobody could ask Paystack', () => {
+    expect(afterPendingVerify('pending', null, created, at(5 * HOUR), true)).toBe('wait');
+    expect(afterPendingVerify('unknown', null, created, at(5 * HOUR), true)).toBe('wait');
+  });
+
+  it('a status we don’t know waits too: it may be money on its way', () => {
+    expect(afterPendingVerify('pending', 'brand_new', created, at(5 * HOUR), false)).toBe('wait');
+    expect(afterPendingVerify('pending', 'abandoned', created, at(HOUR), false)).toBe('initialize');
   });
 
   it('an unreadable created_at waits, never initialises', () => {
-    expect(afterPendingVerify('pending', null, 'garbage', at(HOUR))).toBe('wait');
+    expect(afterPendingVerify('pending', null, 'garbage', at(HOUR), false)).toBe('wait');
   });
 });
 
 describe('flow', () => {
+  it('taken but not matched: stops at once, there is nothing to poll for', () => {
+    const checking = flow(
+      { step: 'inBrowser', reference: 'r', paymentStartedAt: 1 },
+      { type: 'returned', now: 5 },
+    );
+    expect(
+      flow(checking, {
+        type: 'verified',
+        verdict: 'pending',
+        definitive: false,
+        taken: true,
+        now: 6,
+      }),
+    ).toEqual({ step: 'unconfirmed', reference: 'r', paymentStartedAt: 1 });
+  });
+
   const review: FlowState = { step: 'review' };
   // The payment itself started at 0 unless a test says otherwise.
   const checking = (

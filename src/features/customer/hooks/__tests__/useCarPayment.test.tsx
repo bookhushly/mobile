@@ -182,11 +182,52 @@ describe('paymentOpen (before a cancel)', () => {
     await expect(result.current.paymentOpen()).resolves.toBe('open');
   });
 
-  it('an older payment that was taken but not matched counts as open', async () => {
+  it('an older payment that was taken but not matched is told apart from one still clearing', async () => {
     mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:00:00Z'));
     mocked.verify.mockResolvedValue(takenUnmatched);
     const { result } = await hook();
+    await act(async () => {
+      await expect(result.current.paymentOpen()).resolves.toBe('taken');
+    });
+    // So the page says it too, with how to reach us.
+    expect(result.current.state).toEqual({ kind: 'notYet', taken: true });
+  });
+
+  it('a recent one is asked about too, and stays open while nobody knows', async () => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:55:00Z'));
+    const { result } = await hook();
+    mocked.verify.mockResolvedValue({ ok: false, error: { kind: 'timeout' } });
     await expect(result.current.paymentOpen()).resolves.toBe('open');
+    mocked.verify.mockResolvedValue({
+      ok: true,
+      value: { verified: false, status: 'pending', provider_status: 'abandoned' },
+    });
+    await expect(result.current.paymentOpen()).resolves.toBe('open');
+    mocked.verify.mockResolvedValue(takenUnmatched);
+    await act(async () => {
+      await expect(result.current.paymentOpen()).resolves.toBe('taken');
+    });
+  });
+
+  const says = (value: object) =>
+    ({ ok: true, value: { verified: false, status: 'pending', ...value } }) as never;
+
+  it('an older one nobody could ask Paystack about is unknown, never clear', async () => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:00:00Z'));
+    mocked.verify.mockResolvedValue(says({ provider_status: null, error: 'API error: 503' }));
+    const { result } = await hook();
+    await expect(result.current.paymentOpen()).resolves.toBe('unknown');
+  });
+
+  it.each([
+    ['a page never opened', { provider_status: null, error: 'Transaction reference not found' }],
+    ['a page they left', { provider_status: 'abandoned' }],
+    ['one already sent back', { status: 'refunded', refunded: true }],
+  ])('an older one nothing will come of is clear: %s', async (_name, value) => {
+    mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:00:00Z'));
+    mocked.verify.mockResolvedValue(says(value));
+    const { result } = await hook();
+    await expect(result.current.paymentOpen()).resolves.toBe('clear');
   });
 
   it('says unknown when the server cannot answer', async () => {
@@ -393,6 +434,56 @@ it.each(['pay', 'payWithWallet'] as const)(
   },
 );
 
+it('taken but not matched: the page says our team is checking it, not "check in a minute"', async () => {
+  jest.useFakeTimers();
+  mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:00:00Z'));
+  mocked.verify.mockResolvedValue(takenUnmatched);
+  mocked.get.mockResolvedValue({ ok: true, value: { status: 'matched' } } as never);
+  const { result } = await hook();
+  await act(async () => {
+    result.current.pay();
+    await jest.advanceTimersByTimeAsync(30_000);
+  });
+  expect(result.current.state).toEqual({ kind: 'notYet', taken: true });
+  jest.useRealTimers();
+});
+
+it('closing Paystack without paying gives Pay and Cancel back, and keeps that page to reopen', async () => {
+  jest.useFakeTimers();
+  mocked.check.mockResolvedValue(none);
+  mocked.verify.mockResolvedValue({
+    ok: true,
+    value: { verified: false, status: 'pending', provider_status: 'abandoned' },
+  });
+  mocked.get.mockResolvedValue({ ok: true, value: { status: 'matched' } } as never);
+  const { result } = await hook();
+  await act(async () => {
+    result.current.pay();
+    await jest.advanceTimersByTimeAsync(30_000);
+  });
+  expect(mocked.browser).toHaveBeenCalledTimes(1);
+  expect(result.current.state).toEqual({ kind: 'idle' });
+  expect(mocked.store.drop.mock.calls).toEqual([]);
+  jest.useRealTimers();
+});
+
+it('no second charge over an older payment nobody could ask Paystack about', async () => {
+  mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:00:00Z'));
+  mocked.verify.mockResolvedValue({
+    ok: true,
+    value: { verified: false, status: 'pending', provider_status: null },
+  });
+  const { result } = await hook();
+  await act(async () => {
+    result.current.pay();
+    await Promise.resolve();
+  });
+  expect(mocked.init).not.toHaveBeenCalled();
+  expect(result.current.state).toMatchObject({
+    words: expect.stringMatching(/couldn’t check your earlier payment/) as string,
+  });
+});
+
 it('an earlier payment nobody can speak for stops the wallet', async () => {
   mocked.check.mockResolvedValue(pendingAt('2026-12-01T09:55:00Z'));
   mocked.verify.mockResolvedValue({
@@ -474,7 +565,7 @@ describe('they leave while it is being started', () => {
     expect(back.result.current.unsure).toBe(true);
     // Cancelling now could lose sight of money that was taken.
     mocked.check.mockResolvedValueOnce(none);
-    expect(await back.result.current.paymentOpen()).toBe('unknown');
+    expect(await back.result.current.paymentOpen()).toBe('open');
     await act(() => {
       back.result.current.payWithWallet(114000);
     });

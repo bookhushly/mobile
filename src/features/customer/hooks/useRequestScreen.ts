@@ -140,6 +140,11 @@ export function useRequestScreen<R extends RfqRow, B>(
         cancelChecking.current = false;
         setChecking(false);
       });
+      if (open === 'taken') {
+        // The page behind says it, with how to reach us.
+        setCancelling(false);
+        return;
+      }
       if (open !== 'clear') {
         setProblem(
           open === 'open'

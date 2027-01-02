@@ -15,15 +15,22 @@ import type { WalletPaid } from '@/features/customer/schemas/checkout';
 /** Past the longest a wallet payment may take to answer (45 s). */
 const LONGEST_WAIT_MS = 60_000;
 
-const unclear = new Set<string>();
+/**
+ * By now one that was lost has either been written down by the server or never will be: longer than
+ * the server lets a request run (5 minutes).
+ */
+export const CANT_LAND_AFTER_MS = 6 * 60_000;
+
+/** Each with when it was last sent (phone clock). */
+const unclear = new Map<string, number>();
 const sending = new Map<string, Promise<unknown>>();
 const watching = new Set<() => void>();
 
 function mark(key: string, isUnclear: boolean): void {
-  if (unclear.has(key) === isUnclear) return;
-  if (isUnclear) unclear.add(key);
+  const was = unclear.has(key);
+  if (isUnclear) unclear.set(key, Date.now());
   else unclear.delete(key);
-  for (const tell of watching) tell();
+  if (was !== isUnclear) for (const tell of watching) tell();
 }
 
 export const walletTryKey = (userId: string, type: string, id: string) => `${userId}:${type}:${id}`;
@@ -31,6 +38,17 @@ export const walletTryKey = (userId: string, type: string, id: string) => `${use
 export const walletTries = {
   /** One is being sent, or got no clear answer: it may have been taken. */
   isUnclear: (key: string): boolean => unclear.has(key),
+  /**
+   * For when the server has just said there is no payment: could one still turn up? Once it can't,
+   * nothing was taken, and the mark goes, or a lost try would stop a cancel for good.
+   */
+  mayStillLand(key: string): boolean {
+    const sentAt = unclear.get(key);
+    if (sentAt === undefined) return false;
+    if (sending.has(key) || Date.now() - sentAt < CANT_LAND_AFTER_MS) return true;
+    mark(key, false);
+    return false;
+  },
   /** The server said how it stands. */
   clear(key: string): void {
     mark(key, false);

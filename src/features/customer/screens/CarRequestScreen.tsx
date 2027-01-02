@@ -129,6 +129,9 @@ export function CarRequestScreen({
             onAddMoney();
           }}
           onCheckAgain={pay.checkAgain}
+          onReport={() => {
+            v.reportProblem('Car rental');
+          }}
           cancel={cancelLink}
         />
       );
@@ -244,6 +247,7 @@ export function CarRequestScreen({
       <CarCancelSheet
         visible={v.cancelling}
         paid={paid}
+        chosen={stage === 'chosen'}
         busy={v.cancelBusy}
         problem={v.cancelling ? v.problem : null}
         onCancel={(reason) => void v.cancel(reason)}

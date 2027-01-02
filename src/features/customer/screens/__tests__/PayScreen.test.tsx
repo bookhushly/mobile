@@ -1,3 +1,4 @@
+import { PAYMENT_TAKEN } from '@/features/customer/domain/checkout/walletPay';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, BackHandler, Dimensions, ScrollView } from 'react-native';
@@ -185,6 +186,7 @@ function setPayment(state: FlowState, over: Partial<Pay> = {}) {
     holdEndsAt: null,
     canPay: true,
     providerPending: false,
+    taken: false,
     unsure: false,
     entry: null,
     ...over,
@@ -837,6 +839,43 @@ it('a failed check while money may be on its way warns, and offers only to check
   expect(pay.checkAgain).toHaveBeenCalledTimes(1);
 });
 
+it.each([
+  { step: 'unconfirmed' as const, reference: 'r', paymentStartedAt: 0 },
+  { step: 'pendingElsewhere' as const },
+  {
+    step: 'startError' as const,
+    words: 'Couldn’t start payment. Try again',
+    action: 'tryAgain' as const,
+  },
+])('taken but not matched ($step): says who is checking it, and offers Nora', async (state) => {
+  setPayment(state, { providerPending: true, taken: true });
+  await renderPay('hotel');
+  expect(screen.getByText('We’ve got your payment, but something doesn’t match')).toBeTruthy();
+  expect(screen.getByText('Our team is checking it, so please don’t pay again.')).toBeTruthy();
+  expect(screen.getByText('If you’re worried about your money')).toBeTruthy();
+  expect(screen.queryByText(/still going through|weren’t charged/)).toBeNull();
+});
+
+it('taken but not matched, on Review: the row says it, unless the heading just did', async () => {
+  setPayment({ step: 'review' }, { providerPending: true, taken: true });
+  await renderPay('hotel');
+  expect(screen.getByTestId('pay-provider-pending')).toBeTruthy();
+  expect(screen.getByText('Our team is checking it, so please don’t pay again')).toBeTruthy();
+  setPayment({ step: 'review' }, { providerPending: true, taken: true, notice: PAYMENT_TAKEN });
+  await renderPay('hotel');
+  expect(screen.getByText('Our team is checking it, so please don’t pay again.')).toBeTruthy();
+  expect(screen.getByText('If you’re worried about your money')).toBeTruthy();
+  expect(screen.queryByTestId('pay-provider-pending')).toBeNull();
+});
+
+it('taken but not matched, and the hold has ended: still offers Nora, and Bookings', async () => {
+  setPayment({ step: 'holdEnded' }, { providerPending: true, taken: true });
+  await renderPay('hotel');
+  expect(screen.getByText(PAYMENT_TAKEN)).toBeTruthy();
+  expect(screen.getByText('If you’re worried about your money')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull();
+});
+
 it('a hold that ended while money may be on its way leads to Bookings, not to paying again', async () => {
   setPayment({ step: 'holdEnded' }, { providerPending: true });
   await renderPay('hotel');
@@ -1012,7 +1051,7 @@ describe('the wallet', () => {
     expect(mockWay).toHaveBeenLastCalledWith(
       'u1',
       { type: 'hotel', id: ID },
-      { total: 102500, name: 'Ada', clearing: false, unsure: false },
+      { total: 102500, name: 'Ada', clearing: false, taken: false, unsure: false },
     );
     expect(screen.getByRole('radio', { name: /^Card, transfer, USSD and more/ })).toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: /^Wallet, ₦110,500/ }));

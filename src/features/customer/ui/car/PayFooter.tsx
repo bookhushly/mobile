@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import type { CarPayState } from '@/features/customer/hooks/useCarPayment';
+import { PAYMENT_TAKEN } from '@/features/customer/domain/checkout/walletPay';
 import type { WalletStep } from '@/features/customer/domain/checkout/walletChoice';
 import { formatNaira } from '@/shared/lib/formatNaira';
 import { space } from '@/shared/theme';
@@ -29,6 +30,8 @@ type Props = {
   onPay: () => void;
   onAdd: () => void;
   onCheckAgain: () => void;
+  /** Our team has to look at the payment: how to reach them. */
+  onReport: () => void;
   /** Cancel, when it's allowed (never while a payment may be under way). */
   cancel: ReactNode;
 };
@@ -44,14 +47,18 @@ export function PayFooter({
   onPay,
   onAdd,
   onCheckAgain,
+  onReport,
   cancel,
 }: Props) {
+  const taken = state.kind === 'notYet' && state.taken === true;
   const words =
     state.kind === 'error'
       ? state.words
-      : state.kind === 'refunded' && state.wallet !== undefined
-        ? `This was cancelled, and your money is ${state.wallet === 'back' ? 'back in' : 'on its way back to'} your wallet.`
-        : PAY_WORDS[state.kind];
+      : taken
+        ? PAYMENT_TAKEN
+        : state.kind === 'refunded' && state.wallet !== undefined
+          ? `This was cancelled, and your money is ${state.wallet === 'back' ? 'back in' : 'on its way back to'} your wallet.`
+          : PAY_WORDS[state.kind];
   const idle = state.kind === 'idle' || state.kind === 'failed' || state.kind === 'error';
   return (
     <View style={{ gap: space.s3 }}>
@@ -97,6 +104,14 @@ export function PayFooter({
           testID="car-pay"
         />
       )}
+      {taken ? (
+        <Button
+          label="Report a problem"
+          variant="ghost"
+          onPress={onReport}
+          testID="car-pay-report"
+        />
+      ) : null}
       {cancel}
     </View>
   );

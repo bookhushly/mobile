@@ -1,4 +1,5 @@
 import type { Refusal } from '@/features/customer/domain/actionOutcome';
+import { PAYMENT_TAKEN } from '@/features/customer/domain/checkout/walletPay';
 import type { MoneyLine } from '@/features/customer/domain/bookingActions';
 import type { ActionResult } from '@/features/customer/hooks/actionState';
 import type { CancelQuote, CancelResult } from '@/features/customer/schemas/actions';
@@ -111,6 +112,12 @@ export function cancelNotice<T>(o: Failed<T>): Notice {
     CANCEL_UNSURE,
     (r) => {
       if (r === 'hasSharedTickets') return warning(HAS_SHARED_TICKETS);
+      if (r === 'paymentTaken') return warning(PAYMENT_TAKEN);
+      if (r === 'paymentInProgress') {
+        return warning(
+          'We’re still confirming a payment for this booking, so it can’t be cancelled yet. Check again in a few minutes.',
+        );
+      }
       if (r === 'eventPassed')
         return danger('This event has already started, so it can’t be cancelled.');
       if (r === 'checkInPassed')

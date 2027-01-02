@@ -175,6 +175,7 @@ export function BookingActions({
     open === 'cancel' &&
       (unsettledCancel === null || cancel.state.kind === 'sending') &&
       cancel.state.kind !== 'done',
+    f.money === 'nothingCharged',
   );
   const profile = qc.getQueryData<ProfileRow | null>(customerKeys.profile(userId));
   const ownEmails = [email, profile?.email ?? ''].filter((e) => e !== '');

@@ -1,9 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { Linking, StyleSheet, type ViewStyle } from 'react-native';
 
 import { useCarActions, useCarReview } from '@/features/customer/hooks/useCarActions';
 import { useCarDraft } from '@/features/customer/hooks/useCarDraft';
-import { useCarPayment, usePayOnOpen } from '@/features/customer/hooks/useCarPayment';
+import {
+  useCarPayment,
+  usePayOnOpen,
+  type CarPayState,
+} from '@/features/customer/hooks/useCarPayment';
 import { useCarRequest } from '@/features/customer/hooks/useCarRequests';
 import type { CarOffer, CarRequest } from '@/features/customer/schemas/carRental';
 import { CarQuoteScreen } from '@/features/customer/screens/CarQuoteScreen';
@@ -122,7 +126,7 @@ const request = (over: Partial<CarRequest>): CarRequest => ({
 
 let actions: { select: jest.Mock; cancel: jest.Mock; confirmDone: jest.Mock; busy: null };
 let pay: {
-  state: { kind: 'idle' };
+  state: CarPayState;
   pay: jest.Mock;
   payWithWallet: jest.Mock;
   unsure: boolean;
@@ -420,5 +424,42 @@ describe('paying a chosen quote from the wallet', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Add ₦8,000' }));
     expect(onAddMoney).toHaveBeenCalledTimes(1);
     expect(pay.payWithWallet).not.toHaveBeenCalled();
+  });
+});
+
+describe('a payment that was taken but not matched', () => {
+  const TAKEN =
+    'We’ve got your payment, but something doesn’t match. Our team is checking it, so please don’t pay again.';
+  const chosen = () => request({ status: 'matched', selectedOffer: offer({ status: 'accepted' }) });
+
+  it('says our team is checking it, and how to reach them', async () => {
+    const mail = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    pay.state = { kind: 'notYet', taken: true };
+    show(chosen());
+    await render(screenFor());
+    expect(screen.getByText(TAKEN)).toBeTruthy();
+    expect(screen.queryByText(/Check again in a minute/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('car-pay-report'));
+    expect(mail).toHaveBeenCalledWith(expect.stringMatching(/^mailto:/));
+    mail.mockRestore();
+  });
+
+  it('one that is only not confirmed yet keeps its words', async () => {
+    pay.state = { kind: 'notYet' };
+    show(chosen());
+    await render(screenFor());
+    expect(screen.getByText(/Check again in a minute/)).toBeTruthy();
+    expect(screen.queryByTestId('car-pay-report')).toBeNull();
+  });
+
+  it('can’t be cancelled: the sheet closes on the page that says why', async () => {
+    pay.paymentOpen.mockResolvedValue('taken');
+    show(chosen());
+    await render(screenFor());
+    await fireEvent.press(screen.getByTestId('car-cancel'));
+    expect(screen.queryByText(/Nothing has been charged/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('car-cancel-confirm'));
+    expect(actions.cancel).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('car-cancel-confirm')).toBeNull();
   });
 });

@@ -26,18 +26,21 @@ import {
   type RowPayState,
 } from '@/features/customer/domain/checkout/paymentFlow';
 import {
-  chargeOpen,
+  cantSay,
+  chargeHeld,
   fromPaymentState,
   fromVerified,
   isDefinitiveFailure,
   startErrorAction,
   startErrorWords,
+  type ChargeHeld,
   type PayVerdict,
 } from '@/features/customer/domain/checkout/paymentStatus';
 import {
   CANT_CHECK_EARLIER,
   NOT_SURE,
   NOT_TAKEN,
+  PAYMENT_TAKEN,
   STILL_CLEARING,
 } from '@/features/customer/domain/checkout/walletPay';
 import { openCheckout } from '@/features/customer/hooks/checkoutBrowser';
@@ -148,6 +151,8 @@ export function usePayment(
   canPay: boolean;
   /** The latest verify says Paystack is clearing this payment, or took it: Review warns (V4). */
   providerPending: boolean;
+  /** It was taken, but it doesn't match: our team is checking it. Comes with `providerPending`. */
+  taken: boolean;
   /** A wallet payment got no clear answer: it may have been taken. */
   unsure: boolean;
   entry: CheckoutEntry | null;
@@ -166,7 +171,7 @@ export function usePayment(
   const [sawPay, setSawPay] = useState(false);
   const [loaded, setLoaded] = useState(false);
   /** From the latest verify for this booking, if any (V4). */
-  const [providerPending, setProviderPending] = useState(false);
+  const [held, setHeld] = useState<ChargeHeld | null>(null);
   const appSub = useRef<NativeEventSubscription | null>(null);
   const [fromWallet, setFromWallet] = useState(false);
   const [usedWallet, setUsedWallet] = useState(false);
@@ -272,13 +277,27 @@ export function usePayment(
   const verifyOnce = useCallback(
     async (
       reference: string,
-    ): Promise<{ verdict: PayVerdict; definitive: boolean; provider: string | null }> => {
+    ): Promise<{
+      verdict: PayVerdict;
+      definitive: boolean;
+      provider: string | null;
+      held: ChargeHeld | null;
+      unsaid: boolean;
+    }> => {
       const v = await verifyPayment(api, reference);
-      if (!v.ok) return { verdict: 'unknown', definitive: false, provider: null };
+      if (!v.ok)
+        return { verdict: 'unknown', definitive: false, provider: null, held: null, unsaid: true };
       const provider = v.value.provider_status ?? null;
       const verdict = fromVerified(v.value);
-      if (alive()) setProviderPending(chargeOpen(verdict, provider));
-      return { verdict, definitive: isDefinitiveFailure(v.value), provider };
+      const now = chargeHeld(verdict, provider);
+      if (alive()) setHeld(now);
+      return {
+        verdict,
+        definitive: isDefinitiveFailure(v.value),
+        provider,
+        held: now,
+        unsaid: cantSay(v.value),
+      };
     },
     [alive],
   );
@@ -485,7 +504,13 @@ export function usePayment(
         const v = await verifyOnce(plan.reference);
         if (!alive()) return;
         const createdAtIso = 'payment' in check ? check.payment.created_at : '';
-        const next = afterPendingVerify(v.verdict, v.provider, createdAtIso, clock.serverNow());
+        const next = afterPendingVerify(
+          v.verdict,
+          v.provider,
+          createdAtIso,
+          clock.serverNow(),
+          v.unsaid,
+        );
         if (next === 'done') {
           send({
             type: 'paid',
@@ -561,8 +586,8 @@ export function usePayment(
           });
           return;
         }
-        if (chargeOpen(v.verdict, v.provider)) {
-          lookAgain(STILL_CLEARING);
+        if (v.held !== null) {
+          lookAgain(v.held === 'taken' ? PAYMENT_TAKEN : STILL_CLEARING);
           return;
         }
         if (earlierUnclear(v.verdict, v.provider, createdAtIso, clock.serverNow())) {
@@ -777,6 +802,7 @@ export function usePayment(
             type: 'verified',
             verdict: v.verdict,
             definitive: v.definitive,
+            taken: v.held === 'taken',
             now: clock.serverNow(),
           });
         }
@@ -847,7 +873,8 @@ export function usePayment(
     willCancelOnLeave,
     holdEndsAt,
     canPay,
-    providerPending,
+    providerPending: held !== null,
+    taken: held === 'taken',
     unsure,
     entry,
   };
