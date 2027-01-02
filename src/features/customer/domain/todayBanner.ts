@@ -51,7 +51,8 @@ export type TodayBanner = {
 
 function line(b: MyBooking, day: IsoDate): string {
   // Past its first day, "starts at 8 pm" and "check-in today" are no longer true.
-  if (b.start < day) return b.kind === 'event' ? 'Your event is on' : b.next;
+  if (b.start < day)
+    return b.kind === 'event' ? 'Your event continues today' : 'Your stay has started';
   const at = clockLabel(b.time);
   if (b.kind === 'event') return at === null ? 'Your event is today' : `Your event starts at ${at}`;
   return at === null ? 'Your stay starts today' : `Check-in today from ${at}`;

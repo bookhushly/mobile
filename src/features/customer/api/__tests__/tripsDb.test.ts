@@ -105,6 +105,7 @@ describe('tripsDb', () => {
   it('a retry after a lost answer finds the trip there and adds only missing services', async () => {
     const { db, calls } = fake([
       { data: null, error: { code: '23505' } },
+      { data: [{ id: 't9' }], error: null },
       { data: [{ service_type: 'hotel' }], error: null },
       { data: [{ id: 'b' }], error: null },
     ]);
@@ -114,7 +115,9 @@ describe('tripsDb', () => {
       name: 'x',
     });
     expect(r).toEqual({ ok: true, value: 't9' });
-    expect(calls[2]?.values).toEqual([{ trip_id: 't9', service_type: 'event', status: 'planned' }]);
+    // The answers may have changed since the first try.
+    expect(calls[1]?.values).toMatchObject({ name: 'x', services_needed: ['hotel', 'event'] });
+    expect(calls[3]?.values).toEqual([{ trip_id: 't9', service_type: 'event', status: 'planned' }]);
   });
 
   it('a failed services write is reported, so the retry can finish it', async () => {

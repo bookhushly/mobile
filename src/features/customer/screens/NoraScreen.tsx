@@ -4,6 +4,8 @@ import { FlatList, Linking, Platform, View } from 'react-native';
 
 import type { ChatItem } from '@/features/customer/domain/nora';
 import { useNora } from '@/features/customer/hooks/useNora';
+import { useNoraConsent } from '@/features/customer/hooks/useNoraConsent';
+import { NoraConsent } from '@/features/customer/ui/NoraConsent';
 import { NoraBubble } from '@/features/customer/ui/NoraBubble';
 import { NoraComposer } from '@/features/customer/ui/NoraComposer';
 import { NoraStatusBar } from '@/features/customer/ui/NoraStatusBar';
@@ -79,9 +81,28 @@ function useAnnounceNew(text: string | null, ready: boolean): void {
   }, [text, ready]);
 }
 
+/** The chat, once they've agreed to an AI answering: nothing is read or sent before that. */
+export function NoraScreen(p: Props) {
+  const { agreed, agree } = useNoraConsent(p.userId);
+  if (agreed === true) return <NoraChat {...p} />;
+  const header = (
+    <Header
+      title={NORA_TITLE}
+      left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={p.onBack} />}
+    />
+  );
+  if (agreed === null)
+    return (
+      <Screen header={header}>
+        <SkeletonRows count={4} />
+      </Screen>
+    );
+  return <NoraConsent header={header} onAgree={agree} />;
+}
+
 // Nora, the support assistant: a full-screen chat for signed-in customers. Newest at the bottom
 // (an inverted list), the composer in the footer above the keyboard.
-export function NoraScreen({ userId, onBack, conversationId = null }: Props) {
+function NoraChat({ userId, onBack, conversationId = null }: Props) {
   const n = useNora(userId, undefined, conversationId);
   const [draft, setDraft] = useState('');
   const items = n.thread.items;

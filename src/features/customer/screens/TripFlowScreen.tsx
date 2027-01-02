@@ -10,11 +10,7 @@ import {
   type TripStep,
 } from '@/features/customer/domain/trips/trips';
 import { CustomerLoadError } from '@/features/customer/hooks/customerKeys';
-import {
-  forgetPlannedTrip,
-  plannedTripId,
-  useTripDraft,
-} from '@/features/customer/hooks/useTripDraft';
+import { plannedTripId, useTripDraft } from '@/features/customer/hooks/useTripDraft';
 import { useCreateTrip } from '@/features/customer/hooks/useTrips';
 import { StepHeader } from '@/features/customer/ui/car/StepHeader';
 import { NextBlocked } from '@/features/customer/ui/NextBlocked';
@@ -151,7 +147,6 @@ export function TripFlowScreen({ userId, onClose, onCreated }: Props) {
                 { tripId: plannedTripId(), draft },
                 {
                   onSuccess: (id) => {
-                    forgetPlannedTrip();
                     onCreated(id);
                   },
                 },

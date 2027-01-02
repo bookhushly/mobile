@@ -93,7 +93,7 @@ export function RfqStatusView({ request: r, stage, today, nowMs, copy, askAgain 
     case 'chosen':
       eyebrow = 'Quote chosen';
       title = copy.payTitle;
-      lead = `You chose ${copy.chosen}. Pay to book it; ${heldUntil(copy.doneWords)}.`;
+      lead = `You chose ${copy.chosen}. Pay to book it. ${heldUntil(copy.doneWords)}`;
       break;
     case 'cancelled':
       // A quote had been chosen: it may have been paid, so the words cover the money either way.
@@ -161,7 +161,7 @@ export function RfqStatusView({ request: r, stage, today, nowMs, copy, askAgain 
             },
             {
               title: 'You pick one and pay',
-              line: `Held safely until ${copy.doneWords}`,
+              line: `The company is paid once ${copy.doneWords}`,
               mark: marks[2],
             },
             { title: copy.lastStep, line: null, mark: marks[3] },

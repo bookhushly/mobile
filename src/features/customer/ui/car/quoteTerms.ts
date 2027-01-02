@@ -52,7 +52,7 @@ export type QuoteTerms<R extends RfqRow, B> = {
  */
 export const PAID_ANYWAY_HOURS = 72;
 export const heldUntil = (doneWords: string): string =>
-  `your money is held until you confirm ${doneWords}, or until ${String(PAID_ANYWAY_HOURS)} hours after the company says it is`;
+  `We hold your money until you confirm ${doneWords}. If you don’t, the company is paid ${String(PAID_ANYWAY_HOURS)} hours after marking it done.`;
 export const paidAnyway = (company: string): string =>
   `If you don’t, ${company} is paid ${String(PAID_ANYWAY_HOURS)} hours after marking it done, so report any problem before then.`;
 

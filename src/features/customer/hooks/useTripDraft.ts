@@ -13,8 +13,9 @@ let id: string | null = null;
  * can't make a second trip, even after closing the page and coming back.
  */
 export const plannedTripId = (): string => (id ??= Crypto.randomUUID());
-/** It was created, or forgotten at sign-out: the next one is another trip. */
-export function forgetPlannedTrip(): void {
+/** It was created (`only` that one), or forgotten at sign-out: the next one is another trip. */
+export function forgetPlannedTrip(only?: string): void {
+  if (only !== undefined && only !== id) return;
   id = null;
   useTripDraft.getState().start();
 }

@@ -260,7 +260,7 @@ export function QuoteScreen<R extends RfqRow, B>({
       >
         <View style={{ gap: space.s5 }}>
           <Text variant="body">
-            {`${others === 0 ? '' : others === 1 ? 'The other quote will be declined. ' : `The other ${String(others)} quotes will be declined. `}Next you pay; ${heldUntil(terms.doneWords)}.`}
+            {`${others === 0 ? '' : others === 1 ? 'The other quote will be declined. ' : `The other ${String(others)} quotes will be declined. `}Next you pay. ${heldUntil(terms.doneWords)}`}
           </Text>
           <View style={{ flexDirection: 'row', gap: space.s3 }}>
             <Text variant="body" style={{ flex: 1 }}>

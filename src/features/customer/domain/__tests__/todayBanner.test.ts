@@ -109,8 +109,8 @@ describe('todayBanner', () => {
   it('past the first day it never says the start is today', () => {
     const later = '2026-10-14';
     const festival = booking({ end: '2026-10-15' });
-    expect(todayBanner([festival], rows(), later)?.text).toBe('Your event is on');
-    const stay = { ...HOTEL, end: '2026-10-15', next: 'Check-out Thu 15 Oct' };
-    expect(todayBanner([stay], rows(), later)?.text).toBe('Check-out Thu 15 Oct');
+    expect(todayBanner([festival], rows(), later)?.text).toBe('Your event continues today');
+    const stay = { ...HOTEL, end: '2026-10-15' };
+    expect(todayBanner([stay], rows(), later)?.text).toBe('Your stay has started');
   });
 });

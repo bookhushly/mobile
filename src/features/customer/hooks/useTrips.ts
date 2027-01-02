@@ -10,6 +10,7 @@ import {
   type TripServiceType,
 } from '@/features/customer/domain/trips/trips';
 import { CustomerLoadError, customerKeys } from '@/features/customer/hooks/customerKeys';
+import { forgetPlannedTrip } from '@/features/customer/hooks/useTripDraft';
 import { queryClient } from '@/shared/api/queryClient';
 import type { ApiError } from '@/shared/lib/errors';
 import type { Result } from '@/shared/lib/result';
@@ -51,6 +52,10 @@ export function useCreateTrip(userId: string) {
     networkMode: 'always',
     mutationFn: (v: { tripId: string; draft: TripDraft }) =>
       unwrap(tripsDb.create(userId, v.tripId, v.draft)),
+    // Here, not in the screen: it also runs when they left while it was saving.
+    onSuccess: (id) => {
+      forgetPlannedTrip(id);
+    },
     onSettled: refresh,
   });
 }

@@ -457,7 +457,7 @@ describe('pending payment (P21)', () => {
   });
 
   it.each([
-    ['paid', /still confirming a payment for this booking/, 1],
+    ['paid', /got your payment and are confirming/, 1],
     ['clearing', /still confirming a payment for this booking/, 0],
     ['taken', /team/, 0],
     ['unknown', /couldn’t check for an earlier payment/, 0],
