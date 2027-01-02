@@ -82,6 +82,9 @@ function codeOf(body: unknown): string | null {
   return typeof body.code === 'string' ? body.code : null;
 }
 
+/** An answer that has arrived whole: its body is read inside the time limit. */
+type Answer = { res: Response; body: unknown };
+
 export function createApiClient(deps: Deps) {
   const timeoutMs = deps.timeoutMs ?? 15_000;
   const maxRetries = deps.maxRetries ?? 2;
@@ -114,7 +117,7 @@ export function createApiClient(deps: Deps) {
     outerSignal: AbortSignal | undefined,
     limitMs: number,
     extraHeaders?: Record<string, string>,
-  ): Promise<Result<Response, ApiError>> {
+  ): Promise<Result<Answer, ApiError>> {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
@@ -139,12 +142,15 @@ export function createApiClient(deps: Deps) {
       const res = await deps.fetchFn(`${deps.baseUrl}${path}`, init);
       traceResponse(method, path, res);
       recordDate(res);
+      const read = await readBody(res, controller.signal);
       reach(res.status < 500);
-      return ok(res);
-    } catch (e) {
+      return ok({ res, body: read });
+    } catch {
       if (outerSignal?.aborted) return err({ kind: 'aborted' });
       reach(false);
-      const aborted = e instanceof Error && e.name === 'AbortError';
+      // Only the timer aborts from here on. The error's own name can't say: expo/fetch throws a
+      // plain FetchError for an abort too.
+      const aborted = controller.signal.aborted;
       log.debug('api', { method, path: bare(path), failed: aborted ? 'timeout' : 'network' });
       return err(aborted ? { kind: 'timeout' } : { kind: 'network' });
     } finally {
@@ -153,11 +159,21 @@ export function createApiClient(deps: Deps) {
     }
   }
 
-  async function readBody(res: Response): Promise<unknown> {
+  /** null when it isn't JSON. Throws once `signal` aborts: a stalled body must not hang forever. */
+  async function readBody(res: Response, signal: AbortSignal): Promise<unknown> {
+    const read = res.json().catch(() => null) as Promise<unknown>;
+    let stop: () => void = () => undefined;
+    const aborted = new Promise<never>((_resolve, reject) => {
+      stop = () => {
+        reject(new Error('aborted while reading the body'));
+      };
+      signal.addEventListener('abort', stop);
+    });
     try {
-      return (await res.json()) as unknown;
-    } catch {
-      return null;
+      if (signal.aborted) stop();
+      return await Promise.race([read, aborted]);
+    } finally {
+      signal.removeEventListener('abort', stop);
     }
   }
 
@@ -196,9 +212,9 @@ export function createApiClient(deps: Deps) {
       if (!sent.ok) {
         failure = sent.error;
       } else {
-        const res = sent.value;
+        const { res, body } = sent.value;
         if (res.ok) {
-          const parsed = opts.schema.safeParse(await readBody(res));
+          const parsed = opts.schema.safeParse(body);
           return parsed.success ? ok(parsed.data) : err({ kind: 'validation' });
         }
         if (res.status === 401 && withAuth && !refreshed) {
@@ -210,7 +226,6 @@ export function createApiClient(deps: Deps) {
           token = next.token;
           continue;
         }
-        const body = await readBody(res);
         // Only the server's own gate, not any proxy or captive portal that answers 426.
         if (res.status === 426 && codeOf(body) === 'upgrade_required') deps.onUpgradeRequired?.();
         failure = errorFromResponse(res.status, body, res.headers);

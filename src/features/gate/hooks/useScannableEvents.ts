@@ -41,7 +41,8 @@ export function useScannableEvents(userId: string | null): {
   }, [refetch]);
   let state: State = { status: 'loading' };
   if (q.data !== undefined) state = { status: 'ready', events: q.data };
-  else if (q.isError) state = { status: 'error' };
+  // Paused: the phone is offline, so the load never starts. Said, not left loading forever.
+  else if (q.isError || q.fetchStatus === 'paused') state = { status: 'error' };
   return {
     state,
     refreshing: q.isRefetching,

@@ -253,12 +253,18 @@ export function createRosterStore(db: Sql) {
     },
 
     // Events whose offline list finished downloading (a staged full sync is not ready yet).
-    readyEventIds: async (): Promise<string[]> => {
-      const rows = await db.all<{ event_id: string }>(
-        'SELECT event_id FROM roster_meta WHERE ready = 1 ORDER BY event_id',
+    readyEvents: async (): Promise<
+      { id: string; title: string | null; eventDate: string | null }[]
+    > => {
+      const rows = await db.all<{
+        event_id: string;
+        title: string | null;
+        event_date: string | null;
+      }>(
+        'SELECT event_id, title, event_date FROM roster_meta WHERE ready = 1 ORDER BY event_id',
         [],
       );
-      return rows.map((r) => r.event_id);
+      return rows.map((r) => ({ id: r.event_id, title: r.title, eventDate: r.event_date }));
     },
 
     beginSync: (

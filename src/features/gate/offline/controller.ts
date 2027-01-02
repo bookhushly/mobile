@@ -168,6 +168,8 @@ export function createOfflineController(deps: ControllerDeps) {
         const meta = await d.roster.meta(eventId);
         const ends = deps.endsAt() ?? listExpiry(meta?.eventDate ?? null);
         if (ends !== null) await d.roster.setEndsAt(eventId, ends);
+        // The list only comes to someone on the event, so a removal is over.
+        await d.outbox.unblockEvent(eventId);
       }
     } catch (e) {
       fail(e);

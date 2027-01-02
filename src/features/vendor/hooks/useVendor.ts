@@ -51,7 +51,11 @@ export function useVendor(userId: string): VendorState {
       return r.value;
     },
   });
-  if (q.isPending) return { status: 'loading' };
-  if (q.isError) return { status: 'error', retry: () => void q.refetch() };
+  // A background refresh that fails keeps the business open: an error here would close every vendor
+  // screen and lose a quote being typed.
+  if (q.data === undefined)
+    return q.isError || q.fetchStatus === 'paused'
+      ? { status: 'error', retry: () => void q.refetch() }
+      : { status: 'loading' };
   return q.data === null ? { status: 'none' } : { status: 'ready', vendor: q.data };
 }

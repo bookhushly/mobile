@@ -129,6 +129,7 @@ function todayJobs(kind: ServedKind, nowMs: number): TodayJob[] {
       requestType: j.requestType,
       title: j.title,
       startsAt: j.startsAt,
+      timeKnown: j.timeKnown,
       from: j.from,
       to: j.to,
       customerName: j.customer.name,

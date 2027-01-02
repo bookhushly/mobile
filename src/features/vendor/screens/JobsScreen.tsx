@@ -5,11 +5,11 @@ import {
   groupByDay,
   jobHeadline,
   jobStage,
+  jobTime,
   splitJobs,
   type JobTab,
   type VendorJob,
 } from '@/features/vendor/domain/jobs';
-import { lagosTime } from '@/shared/lib/lagosDay';
 import { borderWidth, color, pressedOpacity, radius, space, vendorSize } from '@/shared/theme';
 import {
   EmptyState,
@@ -55,12 +55,12 @@ const yourMove = (j: VendorJob) => {
 };
 
 function JobRow({ job: j, onPress }: { job: VendorJob; onPress: () => void }) {
-  const time = lagosTime(j.startsAt);
+  const time = jobTime(j);
   const where = j.to === null ? j.from : `${j.from} to ${j.to}`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${j.title}, at ${time}, ${where}. ${jobHeadline(j)}`}
+      accessibilityLabel={`${j.title}, ${j.timeKnown ? `at ${time}` : time}, ${where}. ${jobHeadline(j)}`}
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: 'row',

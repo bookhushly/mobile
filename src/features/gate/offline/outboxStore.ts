@@ -280,6 +280,14 @@ export function createOutboxStore(db: Sql, deps: { newDeviceId: () => string }) 
       );
     },
 
+    // The server lets them scan this event again: what it refused before can be sent after all.
+    unblockEvent: async (eventId: string): Promise<void> => {
+      await db.run(
+        "UPDATE outbox SET state = 'pending', next_try_at = 0 WHERE event_id = ? AND state = 'blocked'",
+        [eventId],
+      );
+    },
+
     status: async (eventId: string) => {
       const r = await db.get<{
         pending: number | null;

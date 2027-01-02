@@ -1,5 +1,5 @@
 import { formatNaira } from '@/shared/lib/formatNaira';
-import { lagosToday, shortDate, type IsoDate } from '@/shared/lib/lagosDay';
+import { lagosTime, lagosToday, shortDate, type IsoDate } from '@/shared/lib/lagosDay';
 
 import type { PhotoKey, RequestType } from './today';
 
@@ -14,6 +14,8 @@ export type VendorJob = {
   requestType: RequestType;
   title: string;
   startsAt: string;
+  /** False when only the day is known (`startsAt` is then its midnight in Lagos). */
+  timeKnown: boolean;
   from: string;
   to: string | null;
   /** The destination's short name for the headline ("Yaba"). */
@@ -141,6 +143,13 @@ export function splitJobs(jobs: readonly VendorJob[]): Record<JobTab, VendorJob[
 
 const DAY = 86_400_000;
 
+/** "14:00", or the day when no time was given: midnight is never shown as a start time. */
+export function jobTime(j: Pick<VendorJob, 'startsAt' | 'timeKnown'>): string {
+  if (j.timeKnown) return lagosTime(j.startsAt);
+  const t = Date.parse(j.startsAt);
+  return Number.isFinite(t) ? shortDate(lagosToday(t)) : 'No date';
+}
+
 /** Jobs grouped by Lagos day, earliest first: "Today", "Tomorrow", then "Thu 3 Dec". */
 export function groupByDay(
   jobs: readonly VendorJob[],
@@ -148,13 +157,25 @@ export function groupByDay(
 ): { day: IsoDate; label: string; jobs: VendorJob[] }[] {
   const today = lagosToday(nowMs);
   const tomorrow = lagosToday(nowMs + DAY);
-  const sorted = [...jobs].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  // A job with no date goes last, under its own heading.
+  const at = (j: VendorJob) => {
+    const t = Date.parse(j.startsAt);
+    return Number.isFinite(t) ? t : Infinity;
+  };
+  const sorted = [...jobs].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
   const groups: { day: IsoDate; label: string; jobs: VendorJob[] }[] = [];
   for (const j of sorted) {
-    const day = lagosToday(Date.parse(j.startsAt));
+    const day = Number.isFinite(at(j)) ? lagosToday(at(j)) : '';
     let g = groups.find((x) => x.day === day);
     if (g === undefined) {
-      const label = day === today ? 'Today' : day === tomorrow ? 'Tomorrow' : shortDate(day);
+      const label =
+        day === ''
+          ? 'Date not set'
+          : day === today
+            ? 'Today'
+            : day === tomorrow
+              ? 'Tomorrow'
+              : shortDate(day);
       g = { day, label, jobs: [] };
       groups.push(g);
     }

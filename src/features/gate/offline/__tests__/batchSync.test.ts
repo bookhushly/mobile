@@ -144,6 +144,26 @@ describe('syncOutbox', () => {
     expect(await store.status(EV)).toMatchObject({ pending: 0, blocked: true });
   });
 
+  it.each([
+    { kind: 'forbidden', code: null },
+    { kind: 'notFound', code: null },
+    { kind: 'unknown', status: 418, code: null },
+  ] as unknown as ApiError[])(
+    'a bare $kind (firewall, captive portal) blocks and parks nothing: it goes again',
+    async (error) => {
+      const { store, deps } = await setup(2);
+      expect(await syncOutbox(deps(() => Promise.resolve(err(error))))).toBe('retryLater');
+      expect(await store.status(EV)).toMatchObject({ pending: 2, blocked: false, attention: 0 });
+    },
+  );
+
+  it('added back to the event: what was blocked can be sent', async () => {
+    const { store, deps } = await setup(2);
+    await syncOutbox(deps(() => Promise.resolve(err({ kind: 'forbidden', code: 'forbidden' }))));
+    await store.unblockEvent(EV);
+    expect(await store.status(EV)).toMatchObject({ pending: 2, blocked: false });
+  });
+
   it('a 400 parks the items as errors and reports, without looping', async () => {
     const { store, deps } = await setup(1);
     const d = deps(() =>

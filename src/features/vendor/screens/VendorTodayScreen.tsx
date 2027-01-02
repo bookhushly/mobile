@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { isQuoteKind } from '@/features/vendor/domain/vendorProfile';
 import { useVendorSession } from '@/features/vendor/hooks/VendorContext';
 import { useVendorToday } from '@/features/vendor/hooks/useVendorToday';
@@ -8,6 +6,7 @@ import { ApartmentToday } from '@/features/vendor/containers/ApartmentToday';
 import { EventToday } from '@/features/vendor/containers/EventToday';
 import { HotelToday } from '@/features/vendor/containers/HotelToday';
 import { KIND_WORD } from '@/features/vendor/ui/kindWords';
+import { useLoad } from '@/features/vendor/hooks/useVendorScreen';
 import { clock } from '@/shared/api/instance';
 import { lagosToday } from '@/shared/lib/lagosDay';
 
@@ -24,8 +23,7 @@ type Nav = {
 
 function QuoteToday({ onOpenRequests, onOpenRequest, onOpenJobs, onOpenJob, onOpenEarnings }: Nav) {
   const { vendor } = useVendorSession();
-  const q = useVendorToday(vendor.id, vendor.kind);
-  const [refreshing, setRefreshing] = useState(false);
+  const load = useLoad(useVendorToday(vendor.id, vendor.kind));
   const nowMs = clock.serverNow();
   return (
     <QuoteTodayScreen
@@ -33,23 +31,7 @@ function QuoteToday({ onOpenRequests, onOpenRequest, onOpenJobs, onOpenJob, onOp
       kindWord={KIND_WORD[vendor.kind]}
       today={lagosToday(nowMs)}
       nowMs={nowMs}
-      state={
-        q.isPending
-          ? { status: 'loading' }
-          : q.isError
-            ? { status: 'error', retry: () => void q.refetch() }
-            : {
-                status: 'ready',
-                data: q.data,
-                refreshing,
-                refresh: () => {
-                  setRefreshing(true);
-                  void q.refetch().finally(() => {
-                    setRefreshing(false);
-                  });
-                },
-              }
-      }
+      state={load}
       onOpenRequests={onOpenRequests}
       onOpenRequest={(r) => {
         onOpenRequest(r.id);

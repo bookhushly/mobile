@@ -16,6 +16,8 @@ export type TodayJob = {
   requestType: RequestType;
   title: string;
   startsAt: string;
+  /** False when only the day is known (`startsAt` is then its midnight in Lagos). */
+  timeKnown: boolean;
   from: string;
   /** Null for work in one place (security, a chauffeur's day). */
   to: string | null;
@@ -99,10 +101,12 @@ function clock(ms: number): string {
   return `${String(d.getUTCHours())}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 
-/** The job card's pill: "9:00 · in 40 min", or "8:00 · now" once its time has come. */
-export function startsLabel(startsAt: string, nowMs: number): string {
+/** The job card's pill: "9:00 · in 40 min", or "8:00 · now" once its time has come.
+ * "Today" when no time was given. */
+export function startsLabel(startsAt: string, nowMs: number, timeKnown = true): string {
   const t = Date.parse(startsAt);
   if (!Number.isFinite(t)) return '';
+  if (!timeKnown) return 'Today';
   const wait = t - nowMs;
   if (wait <= 0) return `${clock(t)} · now`;
   const h = Math.floor(wait / HOUR);

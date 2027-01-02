@@ -43,7 +43,7 @@ import { isQuoteKind } from '@/features/vendor/domain/vendorProfile';
 import { api } from '@/shared/api/instance';
 import { VENDOR_LIVE_DATA } from '@/shared/config/features';
 import type { ApiError } from '@/shared/lib/errors';
-import { ok, type Result } from '@/shared/lib/result';
+import { err, ok, type Result } from '@/shared/lib/result';
 
 /**
  * Every vendor read goes through here. Today it's sample data (vendor mode is dev-only); each read
@@ -132,7 +132,10 @@ const sampleSource: VendorSource = {
   events: (nowMs) => Promise.resolve(ok(sampleEvents(nowMs))),
 };
 
-/** Live routes where they exist; sample data for hotel, apartment and event vendors' Today and Earnings. */
+/**
+ * Live routes. Hotel, apartment and event vendors have no earnings route yet (web to-do): their
+ * Earnings tab sends them to the website, and sample figures are never shown to a real vendor.
+ */
 function liveSource(): VendorSource {
   const http = createVendorHttp(api);
   return {
@@ -151,7 +154,7 @@ function liveSource(): VendorSource {
     milestone: (kind, id, m, photoUri) => http.milestone(kind, id, m, photoUri),
     completeJob: (kind, id) => http.completeJob(kind, id),
     earnings: (kind, nowMs) =>
-      isQuoteKind(kind) ? http.earnings(nowMs) : sampleSource.earnings(kind, nowMs),
+      isQuoteKind(kind) ? http.earnings(nowMs) : Promise.resolve(err({ kind: 'notFound' })),
     bookings: (kind) => http.bookings(kind),
     booking: (kind, id) => http.booking(kind, id),
     moveBooking: (kind, id, from, to) => http.moveBooking(kind, id, from, to),

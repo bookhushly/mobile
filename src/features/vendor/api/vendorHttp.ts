@@ -109,6 +109,7 @@ export function createVendorHttp(raw: Requester, now: () => number = () => Date.
           requestType: x.requestType,
           title: x.title,
           startsAt: x.startsAt,
+          timeKnown: x.timeKnown,
           from: x.from,
           to: x.to,
           customerName: x.customer.name,
